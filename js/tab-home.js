@@ -1313,13 +1313,13 @@ function makeBar(p, ctx = {}, copyAll = '') {
   const isVid = f === 'youtube';
 
   if (isVid && isMusicPlatform(p)) {
-    items.push(copyBtn('📝 Suno 프롬프트 복사', ctx.suno || copyAll));
+    items.push(copyBtn(ctx.suno ? '📝 Suno 프롬프트 복사' : '📋 결과 전체 복사', ctx.suno || copyAll));
     items.push(linkBtn('🎵 수노 BGM', 'https://suno.com/create', true));
     items.push(linkBtn('🎥 클링 영상', 'https://app.klingai.com/'));
     items.push(linkBtn('✂️ 브루/캡컷 편집', 'https://vrew.ai/'));
     items.push(linkBtn('📺 유튜브 스튜디오 업로드', 'https://studio.youtube.com/'));
   } else if (isVid) {
-    items.push(copyBtn('📝 나레이션 대본 복사', ctx.narration || copyAll));
+    items.push(copyBtn(ctx.narration ? '📝 나레이션 대본 복사' : '📋 결과 전체 복사', ctx.narration || copyAll));
     items.push(linkBtn('🎙️ 타입캐스트 음성', 'https://typecast.ai/', true));
     items.push(copyBtn('🖼️ 장면 프롬프트 복사', ctx.scene || ''));
     items.push(linkBtn('🎥 클링 영상', 'https://app.klingai.com/'));

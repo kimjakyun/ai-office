@@ -79,7 +79,7 @@ export const DEFAULTS = () => ({
     { id: 'tool-suno', name: '수노(Suno)', kind: '음악', account: '', url: 'https://suno.com/', billingUrl: 'https://suno.com/pricing', plan: '유료', freeNote: '무료 플랜 일일 생성 한도', paidNote: '', cost: '£8.80 (Pro)' },
     { id: 'tool-vrew', name: '브루(Vrew)', kind: '편집', account: '', url: 'https://vrew.ai/', billingUrl: 'https://vrew.ai/pricing', plan: '무료', freeNote: '무료 플랜 워터마크·길이 제한', paidNote: '', cost: '' },
     { id: 'tool-typecast', name: '타입캐스트', kind: '음성', account: '', url: 'https://typecast.ai/', billingUrl: 'https://typecast.ai/pricing', plan: '무료', freeNote: '무료 월 글자수 한도', paidNote: '', cost: '' },
-    { id: 'tool-capcut', name: '캡컷', kind: '편집', account: '', url: 'https://www.capcut.com/ko-kr/', billingUrl: 'https://www.capcut.com/ko-kr/pricing', plan: '무료', freeNote: '무료 편집·자동자딕지원', paidNote: '', cost: '' },
+    { id: 'tool-capcut', name: '캡컷', kind: '편집', account: '', url: 'https://www.capcut.com/ko-kr/', billingUrl: 'https://www.capcut.com/ko-kr/pricing', plan: '무료', freeNote: '무료 편집·자동 자막 지원', paidNote: '', cost: '' },
     { id: 'tool-miricanvas', name: '미리캔버스', kind: '디자인', account: '', url: 'https://www.miricanvas.com/', billingUrl: 'https://www.miricanvas.com/pricing', plan: '무료', freeNote: '무료 템플릿 + 일부 유료', paidNote: '', cost: '' }
   ],
   team: [
