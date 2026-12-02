@@ -549,7 +549,7 @@ export function demoMusicWrite({ topic = '겨울 카페 재즈' } = {}) {
     imagePrompt: 'cozy korean cafe interior at dusk, warm hanging lamps, snow falling outside the window, wooden table with coffee steam, cinematic, 16:9',
     videoPrompt: 'slow pan across a warm cafe table with steam rising from coffee, snow outside, soft bokeh, 4k',
     youtube: {
-      title: `${kw} | 1시간 잔잔한 카페 재즈 BGM (공부·작업·수면)',
+      title: `${kw} | 1시간 잔잔한 카페 재즈 BGM (공부·작업·수면)`,
       description: `잔잔한 카페 재즈 1시간\n\n00:00 Winter Window\n03:08 Warm Cup\n…\n\n#카페음악 #재즈 #공부BGM`,
       tags: ['#카페음악', '#재즈', '#공부BGM', '#작업용음악', '#잔잔한음악', '#1시간', '#플레이리스트', '#lofi', '#cafemusic', '#jazz']
     },
