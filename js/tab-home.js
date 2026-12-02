@@ -759,6 +759,7 @@ function runLabel() {
 
 function extraFields() {
   if (view.field !== 'youtube' || currentAction !== 'write') return '';
+  if (isMusicPlatform(findPlatform(view.field, view.pid))) return '';
   return `<div class="field"><label for="pLen">길이</label>
     <select id="pLen">
       <option value="50">쇼츠 45~55초 (저작권 안전)</option>
@@ -1173,7 +1174,8 @@ function renderWrite(p, field, d, mode) {
   if (d.note) parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.note)}</p></div>`, ''));
   if (d.meta?.note && field !== 'youtube') parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.meta.note)}</p></div>`, ''));
 
-  return resultShell('✍️ 완성 원고', `${p.name}에 맞춰 만들었습니다. 블록별 [복사]로 하나씩 가져가세요.`, parts.join(''), writePlain(p, field, d), mode, '', ctx);
+  const isMusic = field === 'youtube' && isMusicPlatform(p);
+  return resultShell(isMusic ? '🎵 곡·플레이리스트 패키지' : '✍️ 완성 원고', `${p.name}에 맞춰 만들었습니다. 블록별 [복사]로 하나씩 가져가세요.`, parts.join(''), writePlain(p, field, d), mode, '', ctx);
 }
 
 /* --- 3. 레퍼런스 --- */
