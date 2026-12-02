@@ -99,8 +99,8 @@ function boot() {
   applyTheme();
   wireCopyButtons();
 
-  const todayLine = $('#todayLine');
-  if (todayLine) todayLine.textContent = `${todayKo()} · 유튜브·SNS·상품·응모 실행실`;
+  const todayDate = $('#todayDate');
+  if (todayDate) todayDate.textContent = todayKo();
 
   initHome();
   initMeeting();
