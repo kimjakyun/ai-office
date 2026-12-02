@@ -81,11 +81,13 @@ export const DEFAULTS = () => ({
     { id: 'tool-miricanvas', name: '미리캔버스', kind: '디자인', account: '', url: 'https://www.miricanvas.com/' }
   ],
   team: [
-    { id: 'tm-1', name: '총괄 매니저', role: '일정 정리·업로드·보고 총괄', status: 'wait' },
-    { id: 'tm-2', name: '블로그 작가', role: '네이버 블로그·티스토리 글 작성', status: 'wait' },
-    { id: 'tm-3', name: '영상 제작', role: '쇼츠·롱폼 대본·편집·업로드', status: 'wait' },
-    { id: 'tm-4', name: '본업 마케팅', role: '플레이스·당끈·홈페이지 SEO', status: 'wait' },
-    { id: 'tm-5', name: '수익화 담당', role: '체험단·제휴·애드포스트', status: 'wait' }
+    { id: 'tm-1', name: '메인 피클', role: '총괄 · API 업로드 · 소통 · 보고', status: 'wait' },
+    { id: 'tm-2', name: '피클 1', role: '유튜브 제작 · 편집 · 업로드', status: 'wait' },
+    { id: 'tm-3', name: '피클 2', role: '블로그 · 티스토리 원고', status: 'wait' },
+    { id: 'tm-4', name: '피클 3', role: '체험단 · 응모 · 제휴 수익화', status: 'wait' },
+    { id: 'tm-5', name: '피클 4', role: '채널 점검 · 데이터 정리', status: 'wait' },
+    { id: 'tm-6', name: '키링', role: 'AI 비서 · 역할 배정 전', status: 'wait' },
+    { id: 'tm-7', name: 'Vooy', role: 'AI 비서 · 역할 배정 전', status: 'wait' }
   ],
   keyStatus: {}
 });
