@@ -3,21 +3,16 @@ import { state, save, getKey, setKey, exportJson, importJson, wipe } from './sto
 import { $, $$, esc, toast, download, dateKey } from './ui.js';
 import { testProvider, modeLabel, resolveMode, PROVIDER_LABEL } from './providers.js';
 
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.2.0';
 
 const PROVIDERS = [
   { id: 'gemini', label: 'Google Gemini' },
   { id: 'openai', label: 'OpenAI (GPT)' },
-  { id: 'anthropic', label: 'Anthropic (Claude)' }
+  { id: 'anthropic', label: 'Anthropic (Claude)' },
+  { id: 'custom', label: '커스텀 AI' }
 ];
 
-const TOOLS = [
-  { id: 'kling', emoji: '🎬', name: '클링 AI', url: 'https://app.klingai.com/', hint: '이미지→영상 생성' },
-  { id: 'suno', emoji: '🎵', name: '수노(Suno)', url: 'https://suno.com/', hint: 'BGM·노래 생성' },
-  { id: 'typecast', emoji: '🎙️', name: '타입캐스트', url: 'https://typecast.ai/', hint: 'AI 나레이션' },
-  { id: 'capcut', emoji: '✂️', name: '캡컷', url: 'https://www.capcut.com/ko-kr/', hint: '영상 편집' },
-  { id: 'miricanvas', emoji: '🖼️', name: '미리캔버스', url: 'https://www.miricanvas.com/', hint: '썸네일·카드뉴스' }
-];
+const TOOL_EMOJI = { '영상': '🎬', '음악': '🎵', '음성': '🎙️', '편집': '✂️', '디자인': '🖼️', '텍스트': '💬', '검색': '🔎' };
 
 let testing = false;
 
@@ -26,6 +21,7 @@ export function initSettings() {
   bindKeys();
   bindMode();
   renderTools();
+  bindCustom();
   bindData();
   const ver = $('#appVersion');
   if (ver) ver.textContent = APP_VERSION;
@@ -41,6 +37,12 @@ function fillInputs() {
   });
   const yt = document.getElementById('key-youtube');
   if (yt) yt.value = getKey('youtube');
+  const cb = document.getElementById('customBase');
+  if (cb) cb.value = state.settings.custom?.baseUrl || '';
+  const ck = document.getElementById('customKey');
+  if (ck) ck.value = state.settings.custom?.key || '';
+  const cm = document.getElementById('customModel');
+  if (cm) cm.value = state.settings.custom?.model || '';
   const pref = $('#preferredProvider');
   if (pref) pref.value = state.settings.provider || 'auto';
   $$('#modeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === state.settings.mode)));
@@ -156,24 +158,117 @@ function updateModeNotice() {
   }
 }
 
-/* ---------------- 제작 툴 ---------------- */
+/* ---------------- 제작 툴 (직접 추가·수정·삭제) ---------------- */
 function renderTools() {
   const box = $('#toolLauncher');
   if (!box) return;
-  if (!state.tools) state.tools = {};
-  box.innerHTML = TOOLS.map((t) => {
-    if (!state.tools[t.id]) state.tools[t.id] = { memo: '' };
-    return `<div class="tool-row" data-tool="${t.id}">
-      <a class="btn btn-sm" href="${t.url}" target="_blank" rel="noopener"><span>${t.emoji}</span>${esc(t.name)} ↗</a>
-      <div class="toolmeta tiny muted">${esc(t.hint)}</div>
-      <input type="text" data-tool-memo="${t.id}" placeholder="계정·크레딧 메모" value="${esc(state.tools[t.id].memo || '')}" aria-label="${esc(t.name)} 메모">
-    </div>`;
-  }).join('');
-  $$('[data-tool-memo]', box).forEach((el) => el.addEventListener('change', () => {
-    state.tools[el.dataset.toolMemo] = { ...(state.tools[el.dataset.toolMemo] || {}), memo: el.value.trim().slice(0, 160) };
-    save();
-    toast('메모를 저장했습니다');
+  if (!Array.isArray(state.aiTools)) state.aiTools = [];
+  box.innerHTML = state.aiTools.map((t) => `
+    <div class="ai-tool" data-ai-tool="${esc(t.id)}">
+      <div class="ai-row">
+        <span class="ai-em">${TOOL_EMOJI[t.kind] || '🔌'}</span>
+        <div class="ai-main">
+          <b>${esc(t.name || '이름 없음')}</b> <span class="tiny muted">${esc(t.kind || '')}</span>
+          <div class="tiny muted">${esc(t.account || '계정 메모 없음')}</div>
+        </div>
+        ${t.url ? `<a class="btn btn-sm" href="${esc(t.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
+        <button class="mini-ic" type="button" data-ai-edit="${esc(t.id)}" title="수정">✏️</button>
+        <button class="mini-ic" type="button" data-ai-del="${esc(t.id)}" title="삭제">🗑</button>
+      </div>
+      <div class="ai-edit hidden" data-ai-form="${esc(t.id)}">
+        <div class="field"><label>이름</label><input type="text" data-f="name" value="${esc(t.name || '')}" placeholder="예: 그록, 퍼플렉시티"></div>
+        <div class="field"><label>종류</label><input type="text" data-f="kind" value="${esc(t.kind || '')}" placeholder="텍스트 / 영상 / 음악 / 음성 / 검색"></div>
+        <div class="field"><label>API 키·로그인 계정 메모</label><input type="text" data-f="account" value="${esc(t.account || '')}" placeholder="예: free4253 / 크레딧 300"></div>
+        <div class="field"><label>바로가기 URL</label><input type="text" data-f="url" value="${esc(t.url || '')}" placeholder="https://"></div>
+        <div class="row"><button class="btn btn-sm btn-primary" type="button" data-ai-save="${esc(t.id)}">저장</button><button class="btn btn-sm btn-ghost" type="button" data-ai-cancel="${esc(t.id)}">취소</button></div>
+      </div>
+    </div>`).join('') || '<div class="empty"><span class="big">🔌</span>등록된 AI·툴이 없습니다.<br>＋ 새 AI/툴 추가로 만드세요.</div>';
+
+  $$('[data-ai-edit]', box).forEach((b) => b.addEventListener('click', () => {
+    box.querySelector(`[data-ai-form="${b.dataset.aiEdit}"]`)?.classList.toggle('hidden');
   }));
+  $$('[data-ai-cancel]', box).forEach((b) => b.addEventListener('click', () => {
+    box.querySelector(`[data-ai-form="${b.dataset.aiCancel}"]`)?.classList.add('hidden');
+  }));
+  $$('[data-ai-save]', box).forEach((b) => b.addEventListener('click', () => {
+    const form = box.querySelector(`[data-ai-form="${b.dataset.aiSave}"]`);
+    if (!form) return;
+    const t = state.aiTools.find((x) => x.id === b.dataset.aiSave);
+    if (!t) return;
+    form.querySelectorAll('[data-f]').forEach((inp) => { t[inp.dataset.f] = inp.value.trim().slice(0, 200); });
+    save();
+    toast('저장했습니다');
+    renderTools();
+  }));
+  $$('[data-ai-del]', box).forEach((b) => b.addEventListener('click', () => {
+    const t = state.aiTools.find((x) => x.id === b.dataset.aiDel);
+    if (!t) return;
+    if (!confirm(`"${t.name}"을(를) 목록에서 삭제할까요?`)) return;
+    state.aiTools = state.aiTools.filter((x) => x.id !== t.id);
+    save();
+    renderTools();
+    toast('삭제했습니다');
+  }));
+}
+
+function bindCustom() {
+  $('#aiToolAdd')?.addEventListener('click', () => {
+    if (!Array.isArray(state.aiTools)) state.aiTools = [];
+    const t = { id: `tool-${Date.now().toString(36)}`, name: '새 AI/툴', kind: '텍스트', account: '', url: '' };
+    state.aiTools.push(t);
+    save();
+    renderTools();
+    const form = document.querySelector(`[data-ai-form="${t.id}"]`);
+    form?.classList.remove('hidden');
+    form?.querySelector('[data-f="name"]')?.focus();
+  });
+
+  const base = $('#customBase');
+  const key = $('#customKey');
+  const model = $('#customModel');
+  const commit = () => {
+    if (!state.settings.custom) state.settings.custom = {};
+    state.settings.custom.baseUrl = (base?.value || '').trim();
+    state.settings.custom.key = (key?.value || '').trim();
+    state.settings.custom.model = (model?.value || '').trim();
+    save();
+  };
+  [base, key, model].forEach((el) => el?.addEventListener('change', commit));
+  $('#customSave')?.addEventListener('click', () => {
+    commit();
+    toast('커스텀 AI 설정을 저장했습니다');
+    updateModeNotice();
+    document.dispatchEvent(new CustomEvent('mode:changed'));
+  });
+  $('#customReveal')?.addEventListener('click', () => {
+    if (!key) return;
+    const showing = key.type === 'text';
+    key.type = showing ? 'password' : 'text';
+    $('#customReveal').textContent = showing ? '보기' : '숨기기';
+  });
+  $('#customTest')?.addEventListener('click', async (e) => {
+    commit();
+    const btn = e.currentTarget;
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '확인 중…';
+    markKey('custom', 'wait', '확인 중');
+    try {
+      const r = await testProvider('custom');
+      markKey('custom', r.ok ? 'ok' : 'err', r.ok ? '연결됨' : '실패');
+      const hint = document.getElementById('hint-custom');
+      if (hint) hint.textContent = r.message;
+      toast(r.ok ? '커스텀 AI 연결 성공' : `커스텀 AI: ${r.message}`);
+    } catch (err) {
+      markKey('custom', 'err', '실패');
+      toast(err.message || '연결에 실패했습니다');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prev;
+      updateModeNotice();
+      document.dispatchEvent(new CustomEvent('mode:changed'));
+    }
+  });
 }
 
 /* ---------------- 데이터 관리 ---------------- */

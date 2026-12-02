@@ -9,6 +9,7 @@ let busy = false;
 
 export function initMeeting() {
   renderPersonas();
+  renderTeam();
   renderHistory();
   if (!state.meetings) state.meetings = [];
 
@@ -16,6 +17,18 @@ export function initMeeting() {
     if (busy) return;
     $('#chat').innerHTML = '';
     introMessage();
+  });
+
+  $('#teamAdd')?.addEventListener('click', () => {
+    if (!Array.isArray(state.team)) state.team = [];
+    const t = { id: `tm-${Date.now().toString(36)}`, name: '새 비서', role: '', status: 'wait' };
+    state.team.push(t);
+    save();
+    renderTeam();
+    const form = document.querySelector(`[data-team-form="${t.id}"]`);
+    form?.classList.remove('hidden');
+    form?.querySelector('[data-tf="name"]')?.focus();
+    toast('새 비서를 추가했습니다 — 이름을 적어 주세요');
   });
 
   $$('[data-directive]').forEach((b) => b.addEventListener('click', () => {
@@ -49,6 +62,155 @@ function renderPersonas() {
       <span>${p.emoji}</span><b style="font-size:12px">${p.name}</b>
       <span class="tiny muted">${p.role}</span>
     </span>`).join('');
+}
+
+/* ================= AI 비서 팀원 보드 ================= */
+const TEAM_STATUS = [
+  { id: 'wait', label: '대기' },
+  { id: 'doing', label: '진행' },
+  { id: 'done', label: '완료' }
+];
+
+function renderTeam() {
+  const box = $('#teamBoard');
+  if (!box) return;
+  if (!Array.isArray(state.team)) state.team = [];
+  box.innerHTML = `<div class="team-grid">${state.team.map(teamCard).join('')}</div>`;
+  wireTeam(box);
+}
+
+function teamCard(t) {
+  const st = TEAM_STATUS.find((s) => s.id === t.status) || TEAM_STATUS[0];
+  return `<div class="team-card" data-team="${esc(t.id)}">
+    <div class="team-head">
+      <span class="team-ava">🤖</span>
+      <div class="team-id"><b>${esc(t.name || '이름 없음')}</b><small>${esc(t.role || '맡은 일을 적어두세요')}</small></div>
+      <button class="mini-ic" type="button" data-team-edit="${esc(t.id)}" title="이름·업무 수정">✏️</button>
+      <button class="mini-ic" type="button" data-team-del="${esc(t.id)}" title="삭제">🗑</button>
+    </div>
+    <div class="seg team-status" data-team-seg="${esc(t.id)}">
+      ${TEAM_STATUS.map((s) => `<button type="button" data-team-status="${s.id}" aria-pressed="${s.id === st.id}">${s.label}</button>`).join('')}
+    </div>
+    <div class="ai-edit hidden" data-team-form="${esc(t.id)}">
+      <div class="field"><label>이름</label><input type="text" data-tf="name" value="${esc(t.name || '')}" placeholder="예: 유나, 완, 아버지"></div>
+      <div class="field"><label>맡은 일</label><input type="text" data-tf="role" value="${esc(t.role || '')}" placeholder="예: 유튜브 업로드·블로그 글"></div>
+      <div class="row"><button class="btn btn-sm btn-primary" type="button" data-team-save="${esc(t.id)}">저장</button><button class="btn btn-sm btn-ghost" type="button" data-team-cancel="${esc(t.id)}">취소</button></div>
+    </div>
+    <button class="btn btn-sm btn-primary btn-block mt10" type="button" data-team-task="${esc(t.id)}">📋 새 일 시키기</button>
+    <div class="team-form hidden" data-team-work="${esc(t.id)}">
+      <div class="field"><label>${esc(t.name || '')}에게 시킬 일</label>
+        <textarea data-tf="work" placeholder="예: 이번 주 플레이스 새소식 2개 써서 올려줘"></textarea>
+      </div>
+      <div class="row tight">
+        <button class="btn btn-sm" type="button" data-team-assign="${esc(t.id)}">✅ 오늘 할 일에 추가</button>
+        <button class="btn btn-sm" type="button" data-team-copy="${esc(t.id)}">📋 지시 문안 복사</button>
+        <button class="btn btn-sm btn-primary" type="button" data-team-send="${esc(t.id)}">🗣️ 회의방 지시로</button>
+      </div>
+      <div class="team-out" data-team-out="${esc(t.id)}"></div>
+    </div>
+  </div>`;
+}
+
+function wireTeam(box) {
+  const byId = (id) => state.team.find((t) => t.id === id);
+
+  $$('[data-team-task]', box).forEach((b) => b.addEventListener('click', () => {
+    const form = box.querySelector(`[data-team-work="${b.dataset.teamTask}"]`);
+    form?.classList.toggle('hidden');
+    if (form && !form.classList.contains('hidden')) form.querySelector('[data-tf="work"]')?.focus();
+  }));
+  $$('[data-team-edit]', box).forEach((b) => b.addEventListener('click', () => {
+    box.querySelector(`[data-team-form="${b.dataset.teamEdit}"]`)?.classList.toggle('hidden');
+  }));
+  $$('[data-team-cancel]', box).forEach((b) => b.addEventListener('click', () => {
+    box.querySelector(`[data-team-form="${b.dataset.teamCancel}"]`)?.classList.add('hidden');
+  }));
+  $$('[data-team-save]', box).forEach((b) => b.addEventListener('click', () => {
+    const t = byId(b.dataset.teamSave);
+    const form = box.querySelector(`[data-team-form="${b.dataset.teamSave}"]`);
+    if (!t || !form) return;
+    const name = form.querySelector('[data-tf="name"]')?.value.trim();
+    if (!name) { toast('이름을 적어 주세요'); return; }
+    t.name = name.slice(0, 20);
+    t.role = (form.querySelector('[data-tf="role"]')?.value || '').trim().slice(0, 80);
+    save();
+    renderTeam();
+    toast('저장했습니다');
+  }));
+  $$('[data-team-del]', box).forEach((b) => b.addEventListener('click', () => {
+    const t = byId(b.dataset.teamDel);
+    if (!t) return;
+    if (!confirm(`"${t.name}"을(를) 팀에서 뺈까요?`)) return;
+    state.team = state.team.filter((x) => x.id !== t.id);
+    save();
+    renderTeam();
+  }));
+  $$('[data-team-status]', box).forEach((b) => b.addEventListener('click', () => {
+    const wrap = b.closest('[data-team-seg]');
+    if (!wrap) return;
+    const t = byId(wrap.dataset.teamSeg);
+    if (!t) return;
+    t.status = b.dataset.teamStatus;
+    save();
+    $$('button', wrap).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    toast(`${t.name} · ${TEAM_STATUS.find((s) => s.id === t.status)?.label}`);
+  }));
+
+  const workOf = (id) => box.querySelector(`[data-team-work="${id}"] [data-tf="work"]`)?.value.trim() || '';
+
+  $$('[data-team-assign]', box).forEach((b) => b.addEventListener('click', () => {
+    const t = byId(b.dataset.teamAssign);
+    const text = workOf(b.dataset.teamAssign);
+    if (!t) return;
+    if (!text) { toast('시킬 일을 먼저 적어 주세요'); return; }
+    assignTask(t, text);
+  }));
+
+  $$('[data-team-copy]', box).forEach((b) => b.addEventListener('click', () => {
+    const t = byId(b.dataset.teamCopy);
+    const text = workOf(b.dataset.teamCopy);
+    if (!t) return;
+    if (!text) { toast('시킬 일을 먼저 적어 주세요'); return; }
+    const doc = teamBrief(t, text);
+    const out = box.querySelector(`[data-team-out="${b.dataset.teamCopy}"]`);
+    if (out) {
+      out.innerHTML = `<div class="blk"><div class="bh"><b>📋 붙여넣기용 지시 문안</b><div class="right"><button class="btn btn-sm" type="button" data-copy-text="${esc(doc)}" data-copy-label="지시 문안 복사했습니다 ✅">복사</button></div></div><div class="bb"><div class="md small"><p>${esc(doc).replace(/\n/g, '<br>')}</p></div></div></div>`;
+    }
+    navigator.clipboard?.writeText(doc).catch(() => {});
+    toast('지시 문안을 만들었습니다 (복사 버튼으로 복사)');
+  }));
+
+  $$('[data-team-send]', box).forEach((b) => b.addEventListener('click', () => {
+    const t = byId(b.dataset.teamSend);
+    const text = workOf(b.dataset.teamSend);
+    if (!t) return;
+    if (!text) { toast('시킬 일을 먼저 적어 주세요'); return; }
+    const inp = $('#directiveInput');
+    if (inp) {
+      inp.value = `[${t.name} · ${t.role || '업무'}] ${text}`;
+      inp.focus();
+      document.querySelector('#view-meeting .card:nth-of-type(2)')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    toast('아래 지시창에 넣었습니다 — 전송을 누르면 회의가 시작됩니다');
+  }));
+}
+
+function assignTask(t, text) {
+  const k = dateKey();
+  if (!state.tasks) state.tasks = {};
+  if (!state.tasks[k]) state.tasks[k] = [];
+  const label = `${t.name}: ${text}`;
+  if (state.tasks[k].some((x) => x.text === label)) { toast('이미 오늘 할 일에 있어요'); return; }
+  state.tasks[k].push({ id: uid(), text: label, done: false, from: 'team' });
+  t.status = 'doing';
+  save();
+  document.dispatchEvent(new CustomEvent('tasks:changed'));
+  renderTeam();
+  toast(`✅ 오늘 할 일에 추가했습니다 — ${t.name}`);
+}
+
+function teamBrief(t, text) {
+  return `안녕, ${t.name}. 오늘 네가 맡을 일이야.\n\n[너의 업무] ${t.role || '지시한 업무'}\n[이번 지시] ${text}\n[사업 맥락] 반짝반짝홈케어 — 대전·세종 에어컨·냉난방기 분해세척 출장 (대표 010-3430-6000)\n[진행 방식] 1) 먼저 이해한 내용을 한 줄로 확인 2) 초안 작성 3) 완성본과 올릴 링크까지\n[마무리] 끝나면 결과 요약과 내가 확인할 링크를 같이 보내줘.`;
 }
 
 function introMessage() {

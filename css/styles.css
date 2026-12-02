@@ -679,6 +679,37 @@ td .ti { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertic
   .ref-channels { grid-template-columns: 1fr 1fr; }
 }
 
+/* ---------- 설정: 내 AI · 제작 툴 (직접 편집) ---------- */
+.ai-tool {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  padding: 10px 11px;
+  margin-bottom: 8px;
+}
+.ai-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-em { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--surface-3); font-size: 17px; }
+.ai-main { flex: 1; min-width: 110px; display: flex; flex-direction: column; gap: 1px; }
+.ai-main b { font-size: 13px; }
+.ai-edit { margin-top: 9px; border-top: 1px dashed var(--line); padding-top: 9px; }
+.ai-edit.hidden { display: none; }
+
+/* ---------- 회의방: AI 비서 팀원 보드 ---------- */
+.team-grid { display: grid; gap: 10px; }
+@media (min-width: 760px) { .team-grid { grid-template-columns: 1fr 1fr; } }
+.team-card { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface-2); padding: 11px; }
+.team-head { display: flex; align-items: center; gap: 8px; }
+.team-ava { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--surface-3); font-size: 16px; }
+.team-id { flex: 1; min-width: 0; }
+.team-id b { display: block; font-size: 13px; }
+.team-id small { font-size: 11px; color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-status { margin-top: 9px; }
+.team-status button { padding: 5px 10px; font-size: 11.5px; }
+.team-form { margin-top: 8px; }
+.team-form.hidden { display: none; }
+.team-form textarea { width: 100%; min-height: 62px; }
+.team-out { margin-top: 8px; }
+
 /* 토스트 */
 #toast {
   position: fixed;

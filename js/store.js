@@ -3,6 +3,7 @@
 const STORAGE_KEY = 'ai-office.v1';
 
 export const FIELDS = [
+  { id: 'biz', label: '본업 마케팅', emoji: '🏠', desc: '플레이스·당근·홈페이지·카카오·숨고' },
   { id: 'youtube', label: '유튜브', emoji: '📺', desc: '쇼츠·롱폼·리뷰·이슈 채널별 제작' },
   { id: 'sns', label: 'SNS', emoji: '📱', desc: '블로그·티스토리·스레드·인스타' },
   { id: 'shop', label: '상품 소싱', emoji: '🛍️', desc: '쿠팡·네이버·오늘의집·토스·알리' },
@@ -11,6 +12,12 @@ export const FIELDS = [
 
 export function defaultPlatforms() {
   return {
+    biz: [
+      { id: 'bz-place', name: '네이버 스마트플레이스', desc: '새소식·리뷰 답글·대표키워드', guide: '지역명+서비스명 키워드를 자연스럽게 반복, 반말·짧은 문장, 과장·최상급 금지, 사진 3장 이상, 마지막에 예약 유도' },
+      { id: 'bz-danggn', name: '당근 비즈프로필', desc: '동네 새소식·후기 답글', guide: '동네 말투(반말), 우리 지역명 노출, 가능 시간·가격 명확히, 이웃에게 말 걸 듯' },
+      { id: 'bz-home', name: '홈페이지 상위노출(SEO)', desc: '검색 유입 글·메타태그·구조', guide: '대전·세종+에어컨청소 키워드, 제목 30자 이내, H2 소제목 구조, 지역명 자연 삽입, 메타 디스크립션 80~150자' },
+      { id: 'bz-kakao', name: '카카오채널 · 숨고', desc: '소식·견적서 문안·프로필', guide: '짧은 안내문, 예약·상담 유도, 견적서는 항목·금액·일정을 명확히, 전문가 신뢰감 있는 문체' }
+    ],
     youtube: [
       { id: 'yt-shorts-review', name: '쇼츠 리뷰·생활꿀템', desc: '제품·살림템 45~55초 리뷰', guide: '실사용 후기, 전후 비교, 구매 링크는 고정댓글에', channelId: '' },
       { id: 'yt-shorts-story', name: '감동실화 쇼츠', desc: '사연·감동 60초 스토리', guide: '1인칭 사연, 반전 결말, 자막 중심, 잔잔한 BGM', channelId: '' },
@@ -48,6 +55,7 @@ export const DEFAULTS = () => ({
     provider: 'auto',        // auto | gemini | openai | anthropic
     theme: 'dark',           // dark | light | auto
     keys: { gemini: '', openai: '', anthropic: '', youtube: '' },
+    custom: { baseUrl: '', key: '', model: '' },
     models: {
       gemini: 'gemini-3.5-flash-lite',
       openai: 'gpt-4o-mini',
@@ -65,6 +73,20 @@ export const DEFAULTS = () => ({
   milestones: [],
   meetings: [],
   tools: {},
+  aiTools: [
+    { id: 'tool-kling', name: '클링 AI', kind: '영상', account: '', url: 'https://app.klingai.com/' },
+    { id: 'tool-suno', name: '수노(Suno)', kind: '음악', account: '', url: 'https://suno.com/' },
+    { id: 'tool-typecast', name: '타입캐스트', kind: '음성', account: '', url: 'https://typecast.ai/' },
+    { id: 'tool-capcut', name: '캡컷', kind: '편집', account: '', url: 'https://www.capcut.com/ko-kr/' },
+    { id: 'tool-miricanvas', name: '미리캔버스', kind: '디자인', account: '', url: 'https://www.miricanvas.com/' }
+  ],
+  team: [
+    { id: 'tm-1', name: '총괄 매니저', role: '일정 정리·업로드·보고 총괄', status: 'wait' },
+    { id: 'tm-2', name: '블로그 작가', role: '네이버 블로그·티스토리 글 작성', status: 'wait' },
+    { id: 'tm-3', name: '영상 제작', role: '쇼츠·롱폼 대본·편집·업로드', status: 'wait' },
+    { id: 'tm-4', name: '본업 마케팅', role: '플레이스·당끈·홈페이지 SEO', status: 'wait' },
+    { id: 'tm-5', name: '수익화 담당', role: '체험단·제휴·애드포스트', status: 'wait' }
+  ],
   keyStatus: {}
 });
 
@@ -146,6 +168,7 @@ export function wipe() {
 
 /* ---------- API 키 ---------- */
 export function getKey(name) {
+  if (name === 'custom') return String(state.settings.custom?.key || '').trim();
   return (state.settings.keys[name] || '').trim();
 }
 export function setKey(name, value) {

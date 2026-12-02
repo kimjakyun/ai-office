@@ -25,7 +25,7 @@
       <img src="icons/icon.svg" alt="" width="34" height="34">
       <div>
         <h1>AI 비서실</h1>
-        <div class="sub" id="todayLine"><span id="todayDate">오늘</span><span class="sub-extra"> · 유튜브·SNS·상품·응모 실행실</span></div>
+        <div class="sub" id="todayLine"><span id="todayDate">오늘</span><span class="sub-extra"> · 본업·유튜브·SNS·상품·응모 실행실</span></div>
       </div>
     </div>
     <div class="top-actions">
@@ -50,7 +50,7 @@
   <div class="hero">
     <div class="eyebrow">One-click Hub</div>
     <h2>분야 → 플랫폼 → 버튼 4개, 끝.</h2>
-    <p>유튜브 · SNS · 상품 소싱 · 응모·협찬, 어디를 눌러도 <b>소재 찾기 · 글/대본 쓰기 · 레퍼런스 · 현황·메모</b>가 똑같이 열립니다. 내 채널과 플랫폼은 직접 추가·수정할 수 있습니다.</p>
+    <p><b>본업 마케팅</b>(플레이스·당근·홈페이지SEO·카카오·숨고) · 유튜브 · SNS · 상품 소싱 · 응모·협찬, 어디를 눌러도 <b>소재 찾기 · 글/대본 쓰기 · 레퍼런스 · 현황·메모</b>가 똑같이 열립니다. 상위노출 관리창 바로가기까지 한 화면에 있습니다.</p>
     <div class="hero-chips" id="heroChips"></div>
   </div>
   <div id="hubRoot"></div>
@@ -58,6 +58,15 @@
 
 <!-- ============================ 2. AI 회의방 ============================ -->
 <section class="view" id="view-meeting" role="tabpanel" aria-labelledby="tab-meeting">
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">👥</div>
+      <div><h3>AI 비서 팀원 보드</h3><div class="desc">누가 무슨 일을 맡았는지 · 지금 무슨 일을 시킬지 한 화면에 (이름·업무 수정 가능)</div></div>
+      <div class="right"><button class="btn btn-sm btn-primary" id="teamAdd" type="button">＋ 새 비서</button></div>
+    </div>
+    <div id="teamBoard"></div>
+  </div>
+
   <div class="card">
     <div class="card-head">
       <div class="ic">🗣️</div>
@@ -176,6 +185,7 @@
         <option value="gemini">Google Gemini</option>
         <option value="openai">OpenAI (GPT)</option>
         <option value="anthropic">Anthropic (Claude)</option>
+        <option value="custom">커스텀 AI (OpenAI 호환)</option>
       </select>
     </div>
   </div>
@@ -265,8 +275,24 @@
 
   <div class="card">
     <div class="card-head">
+      <div class="ic">🧩</div>
+      <div><h3>커스텀 AI (OpenAI 호환)</h3><div class="desc">Base URL + API 키 + 모델명을 넣으면 글쓰기·회의·분석에 실제 AI로 씁니다</div></div>
+      <div class="right"><span class="sts" id="st-custom" data-s="wait"><i></i><span>미확인</span></span></div>
+    </div>
+    <div class="field"><label for="customBase">Base URL</label><input type="url" id="customBase" placeholder="https://api.example.com/v1 (끝에 /chat/completions 생략 가능)" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="customKey">API Key <span class="muted">(필요한 경우)</span></label>
+      <div class="keyrow"><input type="password" id="customKey" placeholder="sk-…" autocomplete="off" spellcheck="false"><button class="btn btn-sm btn-ghost" id="customReveal" type="button">보기</button></div>
+    </div>
+    <div class="field"><label for="customModel">모델명</label><input type="text" id="customModel" placeholder="예: gpt-4o-mini, llama-3.3-70b"></div>
+    <div class="row"><button class="btn btn-sm btn-primary" id="customSave" type="button">저장</button><button class="btn btn-sm" id="customTest" type="button">연결 테스트</button></div>
+    <div class="hint mt6" id="hint-custom">Groq·OpenRouter·Together·Ollama 등 OpenAI 호환 API면 무엇이든 됩니다. 키는 이 기기 브라우저에만 저장됩니다.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
       <div class="ic">🧰</div>
-      <div><h3>외부 제작 툴 런처</h3><div class="desc">계정·크레딧 메모를 적어두면 다음에 바로 확인</div></div>
+      <div><h3>내 AI · 제작 툴</h3><div class="desc">클링·수노·타입캐스트·캡컷·미리캔버스 기본 제공 · 이름·종류·계정 메모·바로가기를 직접 추가·수정</div></div>
+      <div class="right"><button class="btn btn-sm btn-primary" id="aiToolAdd" type="button">＋ 새 AI/툴 추가</button></div>
     </div>
     <div id="toolLauncher"></div>
   </div>

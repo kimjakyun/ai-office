@@ -1,8 +1,8 @@
 /* AI 제공자 연결 — 브라우저에서 각 사 API로 직접 호출 (서버 없음) */
 import { state, getKey } from './store.js';
 
-export const PROVIDER_LABEL = { gemini: 'Gemini', openai: 'OpenAI', anthropic: 'Claude' };
-export const PROVIDER_ORDER = ['gemini', 'openai', 'anthropic'];
+export const PROVIDER_LABEL = { gemini: 'Gemini', openai: 'OpenAI', anthropic: 'Claude', custom: '커스텀 AI' };
+export const PROVIDER_ORDER = ['gemini', 'openai', 'anthropic', 'custom'];
 
 export class NoKeyError extends Error {
   constructor() { super('실전 모드인데 API 키가 없습니다. 설정실에서 키를 넣거나 데모 모드로 전환하세요.'); this.name = 'NoKeyError'; }
@@ -159,12 +159,40 @@ async function callAnthropic({ system, prompt, maxTokens, json }) {
   return { text, model };
 }
 
+/* OpenAI 호환 커스텀 엔드포인트 (Base URL + API Key + 모델명) */
+async function callCustom({ system, prompt, maxTokens, json }) {
+  const cfg = state.settings.custom || {};
+  const key = getKey('custom');
+  const base = String(cfg.baseUrl || '').trim().replace(/\/+$/, '');
+  if (!base) throw new AiError('설정실 > 커스텀 AI에 Base URL을 먼저 넣어 주세요.', { provider: 'custom' });
+  const url = /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`;
+  const body = {
+    model: String(cfg.model || 'gpt-4o-mini').trim(),
+    messages: [
+      ...(system ? [{ role: 'system', content: system }] : []),
+      { role: 'user', content: prompt }
+    ],
+    temperature: 0.85
+  };
+  if (json) body.response_format = { type: 'json_object' };
+  const res = await request(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+    body: JSON.stringify(body)
+  }, 'custom');
+  const data = await res.json();
+  const text = (data?.choices?.[0]?.message?.content || data?.message?.content || '').trim();
+  if (!text) throw new AiError('응답이 비어 있습니다. 모델명과 엔드포인트를 확인해 주세요.', { provider: 'custom' });
+  return { text, model: body.model };
+}
+
 export async function callText({ provider, system, prompt, maxTokens = 1800, json = false, useSearch = false }) {
   const p = provider || pickProvider();
   if (!p) throw new NoKeyError();
   if (p === 'gemini') return callGemini({ system, prompt, maxTokens, json, useSearch });
   if (p === 'openai') return callOpenAI({ system, prompt, maxTokens, json });
   if (p === 'anthropic') return callAnthropic({ system, prompt, maxTokens, json });
+  if (p === 'custom') return callCustom({ system, prompt, maxTokens, json });
   throw new AiError('알 수 없는 제공자입니다.', { provider: p });
 }
 
@@ -292,6 +320,17 @@ export async function testProvider(name) {
       const data = await res.json();
       const title = data?.items?.[0]?.snippet?.title;
       return { ok: true, message: `연결 OK · 인기 영상 확인${title ? `: ${title.slice(0, 40)}` : ''}` };
+    }
+    if (name === 'custom') {
+      const cfg = state.settings.custom || {};
+      const base = String(cfg.baseUrl || '').trim().replace(/\/+$/, '');
+      if (!base) return { ok: false, message: 'Base URL을 먼저 입력해 주세요.' };
+      const res = await request(`${base}/models`, {
+        headers: { ...(String(cfg.key || '').trim() ? { Authorization: `Bearer ${String(cfg.key).trim()}` } : {}) }
+      }, 'custom');
+      const data = await res.json();
+      const ids = (data?.data || []).map((m) => m.id).filter(Boolean);
+      return { ok: true, message: `연결 OK · 모델 ${ids.length}개${cfg.model ? ` · 사용: ${cfg.model}` : ''}`, count: ids.length };
     }
     return { ok: false, message: '알 수 없는 대상입니다.' };
   } catch (e) {

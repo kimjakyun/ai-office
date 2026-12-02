@@ -36,6 +36,15 @@ function actionsFor(p) {
       ...BASE_ACTIONS.slice(2)
     ];
   }
+  // 본업 마케팅은 "소재·키워드 / 글·답글 / 상위노출 레퍼런스 / 현황·바로가기"로 부른다
+  if (view.field === 'biz') {
+    return [
+      { id: 'topic', em: '🔍', label: '소재·키워드 찾기', desc: '지역·서비스 키워드' },
+      { id: 'write', em: '✍️', label: '소식·글·답글 쓰기', desc: '플랫폼 맞춤 문안' },
+      { id: 'bench', em: '🔥', label: '상위노출 레퍼런스', desc: '잘 되는 업체 공식' },
+      { id: 'status', em: '📋', label: '현황·바로가기', desc: '관리창·체크' }
+    ];
+  }
   // 응모·협찬 분야는 "소재"가 아니라 실제 응모 공고를 찾는다
   if (view.field === 'giveaway') {
     return BASE_ACTIONS.map((a) => (a.id === 'topic' ? { ...a, em: '🎯', label: '공고·경품 찾기', desc: '지금 응모 가능한 공고' } : a));
@@ -45,6 +54,7 @@ function actionsFor(p) {
 
 /* 데모 모드에서 주제를 비워두면 화면이 자연스럽도록 쓰는 예시 키워드 */
 const SAMPLES = {
+  biz: '대전 유성구 에어컨 분해세척',
   youtube: '겨울 에어컨 곰팡이',
   sns: '원룸 곰팡이 제거 후기',
   shop: '무선 미니 가습기',
@@ -77,12 +87,38 @@ const GIVEAWAY_LINKS = [
   { label: '레뷰', url: 'https://www.revu.net/' }
 ];
 
+/* 본업 채널별 관리·점검 바로가기 */
+const BIZ_LINKS = {
+  'bz-place': [
+    { label: '스마트플레이스 관리센터', url: () => 'https://new.smartplace.naver.com/' },
+    { label: '내 플레이스 공개페이지', url: () => 'https://m.place.naver.com/' },
+    { label: '네이버 검색 순위 확인', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}` }
+  ],
+  'bz-danggn': [
+    { label: '당근 비즈프로필', url: () => 'https://business.daangn.com/' },
+    { label: '당근마켓', url: () => 'https://www.daangn.com/' },
+    { label: '네이버 검색 순위 확인', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}` }
+  ],
+  'bz-home': [
+    { label: '네이버 서치어드바이저', url: () => 'https://searchadvisor.naver.com/' },
+    { label: '구글 서치 콘솔', url: () => 'https://search.google.com/search-console' },
+    { label: '빙 웹마스터', url: () => 'https://www.bing.com/webmasters' },
+    { label: '네이버 검색 순위 확인', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}` }
+  ],
+  'bz-kakao': [
+    { label: '카카오톡 채널 관리자', url: () => 'https://center-pf.kakao.com/' },
+    { label: '숨고 프로', url: () => 'https://soomgo.com/' },
+    { label: '네이버 검색 순위 확인', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}` }
+  ]
+};
+
 /* ---------------- 공통 ---------------- */
 function fieldOf(id) { return FIELDS.find((f) => f.id === id); }
 
 function systemFor(field, p) {
   const base = '너는 한국의 1인 사업자·크리에이터를 돕는 실전 콘텐츠 전략가다. 교과서적인 말 대신 오늘 바로 실행할 수 있는 구체적인 한국어로 답한다.';
   const map = {
+    biz: `대상은 자균 님의 본업 '반짝반짝홈케어'(대전·세종 에어컨·냉난방기 분해세척 전문)이고, 지금 쓰는 채널은 "${p.name}"(${p.desc || ''})다. ${p.guide || ''} 지역 검색 노출과 문의 전환을 최우선으로 생각한다.`,
     youtube: `대상 채널은 유튜브 "${p.name}"(${p.desc || ''})다. ${p.guide || ''} 시청 지속시간과 클릭률을 최우선으로 생각한다.`,
     sns: `대상 플랫폼은 "${p.name}"이다. ${p.guide || ''} 이 플랫폼의 알고리즘·문체·길이 관습을 정확히 따른다.`,
     shop: `대상 판매 채널은 "${p.name}"이다. ${p.guide || ''} 과장 없이 실제 구매 전환을 만드는 카피를 쓴다.`,
@@ -240,7 +276,7 @@ function fieldCard(f) {
       ${list.map((p) => platBtn(f.id, p, today)).join('') || '<div class="empty">아직 없습니다. ＋ 추가로 만드세요.</div>'}
     </div>
     <div class="addpanel" id="add-${f.id}">
-      <div class="field"><label>이름</label><input type="text" name="name" placeholder="${f.id === 'youtube' ? '예: 쇼츠 브이로그' : f.id === 'sns' ? '예: 유튜브 커뮤니티' : f.id === 'shop' ? '예: 11번가' : '예: 지역 맛집 체험단'}"></div>
+      <div class="field"><label>이름</label><input type="text" name="name" placeholder="${f.id === 'biz' ? '예: 네이버 예약, 인스타 계정' : f.id === 'youtube' ? '예: 쇼츠 브이로그' : f.id === 'sns' ? '예: 유튜브 커뮤니티' : f.id === 'shop' ? '예: 11번가' : '예: 지역 맛집 체험단'}"></div>
       <div class="field"><label>한 줄 설명</label><input type="text" name="desc" placeholder="이 플랫폼에서 하는 일"></div>
       <div class="field"><label>이 플랫폼만의 규칙 (AI에게 지시할 말)</label><input type="text" name="guide" placeholder="예: 반말 유지, 30초 이내, 단점 1개 필수"></div>
       ${f.id === 'youtube' ? '<div class="field"><label>채널 @핸들 (선택)</label><input type="text" name="channelId" placeholder="@myhandle 또는 UC…"></div>' : ''}
@@ -578,10 +614,14 @@ function panelDesc() {
     if (f === 'giveaway') {
       return '지금 실제로 응모할 수 있는 체험단·경품·협찬 공고를 찾아 <b>제품 · 응모 방법 · 마감일</b>까지 카드로 정리합니다. 마음에 드는 건 [📌 응모 장부에 담기]로 현황판 D-Day에 넣으세요.';
     }
+    if (f === 'biz') {
+      return `${p.name}에 이번 주 바로 올릴 <b>소재·키워드 5개</b>를 뽑습니다. 지역명(대전·세종·유성구 등)과 서비스명을 조합해 검색 유입을 노리고, 각 카드에서 바로 글·답글 쓰기로 넘어갑니다.`;
+    }
     return `${p.name}에서 오늘 바로 만들 수 있는 주제 5개를 뽑습니다. 비워두면 플랫폼 성격에 맞춰 제안합니다.`;
   }
   if (currentAction === 'write') {
     const map = {
+      biz: '새소식·공지 · 리뷰 답글 · 견적/상담 문안 · 홈페이지 SEO 본문까지, 이 채널 문체와 길이에 맞춰 씁니다.',
       youtube: '후킹 3안 · 컷별 장면표 · 대본 · 제목 · #태그 15개 · 고정댓글까지 한 번에.',
       shop: '후킹 포인트 3 · 단점 1가지 · 짧은/긴 전환 카피 · 해시태그.',
       giveaway: '지원 한마디 + 후기 초안(공정위 문구 포함).',
@@ -592,7 +632,11 @@ function panelDesc() {
     };
     return map[f] || '플랫폼 문체에 맞춰 바로 올릴 수 있는 원고를 만듭니다.';
   }
-  return `지금 ${p.name}에서 반응 좋은 계정·콘텐츠의 공통 패턴과 벤치마킹 포인트를 뽑습니다.${view.field === 'youtube' && ytReady() ? ' 실제 유튜브 데이터도 함께 조회합니다.' : ''}`;
+  return currentAction === 'bench'
+    ? (f === 'biz'
+      ? `지금 ${p.name}에서 상위노출·반응 좋은 업체들의 공통 공식(제목 구조 · 키워드 배치 · 사진 · 후기 답글)을 뽑아 우리가 바로 베낄 포인트로 정리합니다.`
+      : `지금 ${p.name}에서 반응 좋은 계정·콘텐츠의 공통 패턴과 벤치마킹 포인트를 뽑습니다.${view.field === 'youtube' && ytReady() ? ' 실제 유튜브 데이터도 함께 조회합니다.' : ''}`)
+    : '';
 }
 
 function inputLabel() {
@@ -605,6 +649,7 @@ function inputPlaceholder() {
   if (currentAction === 'bench') return '예: 겨울 가전 관리, 자취 살림';
   if (currentAction === 'topic' && f === 'giveaway') return '예: 가습기, 캡슐세제, 대전 맛집 (비우면 전체 카테고리)';
   return f === 'youtube' ? '예: 겨울에 에어컨 안 켜도 곰팡이 생기는 이유'
+    : f === 'biz' ? '예: 유성구 원룸 에어컨청소, 4way 냄새'
     : f === 'sns' ? '예: 원룸 곰팡이 제거 후기'
     : f === 'shop' ? '예: 무선 미니 가습기'
     : '예: 캡슐세제 체험단';
@@ -801,6 +846,9 @@ async function runWrite(p, input) {
     const n = Math.max(photos.length, 6);
     schema = `{"titles":["제목 3개"],"meta":{"keyword":"핵심 키워드","length":"예상 글자수","photos":${n}},"body":"본문 마크다운(## 소제목 5개, 경험담 포함). 문단 사이에 [사진 1]부터 [사진 ${n}]까지 마커를 정확히 넣어라","photoPlan":[{"after":"넣을 위치","shot":"사진 설명","caption":"캡션"}],"tags":["#태그 15개"],"note":"주의 1가지"}`;
     demoFn = () => demoWrite({ platform: p, field, input: demoInput });
+  } else if (field === 'biz') {
+    schema = `{"titles":["공지·글 제목 3개"],"body":"본문 마크다운(플레이스 새소식이면 300~500자 짧은 글, 블로그·홈페이지면 ## 소제목 4개로 긴 글)","tags":["#키워드·태그 10개"],"cta":"예약·문의 유도 한 줄","note":"주의 1가지"}`;
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   }
 
   if (!schema) {
@@ -875,6 +923,13 @@ function writePlain(p, field, d) {
     add('제목', d.title); add('SEO 제목', d.seoTitle); add('메타', d.metaDescription);
     add('도입', d.intro); add('본문', d.body); add('태그', (d.tags || []).join(' '));
     add('FAQ', (d.faq || []).map((f) => `Q. ${f.q}\nA. ${f.a}`).join('\n'));
+    return L.join('\n\n');
+  }
+  if (field === 'biz') {
+    add('제목', (d.titles || []).join(' / '));
+    add('본문', d.body);
+    add('키워드·태그', (d.tags || []).join(' '));
+    add('예약·문의 유도', d.cta);
     return L.join('\n\n');
   }
   add('제목', (d.titles || []).join(' / '));
@@ -993,12 +1048,25 @@ function renderWrite(p, field, d, mode) {
         <div class="tiny muted mt6">네이버는 블로그 글쓰기 공식 API를 제공하지 않아 앱에서 직접 발행할 수 없습니다. 제목·본문을 붙여넣고 사진만 순서대로 넣으면 됩니다.</div>
       </div>
     </div>`);
-  } else {
-    parts.push(blk('제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
+  } else if (field === 'biz') {
+    parts.push(blk('공지·글 제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
     parts.push(blk('본문', `<div class="md">${mdToHtml(d.body || '')}</div>`, d.body || ''));
-    parts.push(blk('사진 배치', `<div class="md"><ul>${(d.photoPlan || []).map((x) => `<li><strong>${esc(x.after)}</strong> — ${esc(x.shot)} <span class="muted">(${esc(x.caption || '')})</span></li>`).join('')}</ul></div>`, (d.photoPlan || []).map((x) => `- ${x.after}: ${x.shot} (${x.caption || ''})`).join('\n')));
-    parts.push(blk(`#태그 ${(d.tags || []).length}개`, `<div class="pill-list">${(d.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.tags || []).join(' ')));
-  }
+    const tags = d.tags || [];
+    if (tags.length) parts.push(blk(`#키워드 ${tags.length}개`, `<div class="pill-list">${tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, tags.join(' ')));
+    if (d.cta) parts.push(blk('예약·문의 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
+    const firstLink = (BIZ_LINKS[p.id] || [])[0];
+    parts.push(`<div class="blk">
+      <div class="bh"><b>📋 올리러 가기</b><div class="right"><span class="tag">원클릭</span></div></div>
+      <div class="bb">
+        <div class="row tight">
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.body || '')}" data-copy-label="본문 복사했습니다 ✅">📝 본문 복사</button>
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(tags.join(' '))}" data-copy-label="키워드 복사했습니다 ✅">#️⃣ 키워드 복사</button>
+          ${firstLink ? `<a class="btn btn-sm btn-primary" href="${esc(firstLink.url(p.name))}" target="_blank" rel="noopener">${esc(firstLink.label)} 열기 ↗</a>` : ''}
+        </div>
+        <div class="tiny muted mt6">네이버·당근 모두 앱에서 자동 등록은 막혀 있어(공식 API 없음), 복사해 붙여넣는 방식이 가장 빠릅니다.</div>
+      </div>
+    </div>`);
+  } else {
   if (d.note) parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.note)}</p></div>`, ''));
   if (d.meta?.note && field !== 'youtube') parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.meta.note)}</p></div>`, ''));
 
@@ -1142,7 +1210,7 @@ function statusPanelHtml() {
     week.push({ k, on: !!meta.done[k], label: '일월화수목금토'[d.getDay()], day: d.getDate() });
   }
   const logs = logsOf(p.id, 8);
-  const linkRow = view.field === 'shop' ? shopLinksHtml(p) : view.field === 'giveaway' ? giveawayLinksHtml() : '';
+  const linkRow = view.field === 'shop' ? shopLinksHtml(p) : view.field === 'giveaway' ? giveawayLinksHtml() : view.field === 'biz' ? bizLinksHtml(p) : '';
 
   return `
     <div class="panel-title">📋 현황 · 메모</div>
@@ -1203,6 +1271,16 @@ function shopLinksHtml(p) {
       <input type="text" id="shopLinkQ" value="${esc(q)}" style="max-width:190px" aria-label="검색어">
       ${uniq.map((l, i) => `<a class="btn btn-sm" href="${esc(l.url(q))}" target="_blank" rel="noopener" data-shoplink="${i}">${esc(l.label)} ↗</a>`).join('')}
     </div>`;
+}
+
+function bizLinksHtml(p) {
+  const links = BIZ_LINKS[p.id] || [{ label: '네이버 검색으로 관리창 찾기', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q + ' 관리')}` }];
+  const q = p.name || '';
+  return `<div class="tiny muted mb10">관리·상위노출 점검 바로가기</div>
+    <div class="row tight">
+      ${links.map((l) => `<a class="btn btn-sm" href="${esc(l.url(q))}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}
+    </div>
+    <div class="tiny muted mt6">올릴 글은 [✍️ 소식·글·답글 쓰기], 잘 되는 업체 공식은 [🔥 상위노출 레퍼런스]에서 바로 나옵니다.</div>`;
 }
 
 function giveawayLinksHtml() {
