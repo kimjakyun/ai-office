@@ -82,7 +82,7 @@ async function request(url, options, provider) {
 /* ---------- 실제 호출 ---------- */
 async function callGemini({ system, prompt, maxTokens, json }) {
   const key = getKey('gemini');
-  const model = (state.settings.models.gemini || 'gemini-2.5-flash').replace(/^models\//, '');
+  const model = (state.settings.models.gemini || 'gemini-3.5-flash-lite').replace(/^models\//, '');
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: { temperature: 0.85, maxOutputTokens: Math.max(256, maxTokens || 1800) }
@@ -231,7 +231,14 @@ export async function testProvider(name) {
       const data = await res.json();
       const models = (data.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'));
       const ids = models.map((m) => m.name.replace(/^models\//, ''));
-      const good = ids.find((id) => /2\.5-flash/.test(id)) || ids.find((id) => /flash/.test(id) && !/lite|8b/.test(id)) || ids.find((id) => /flash/.test(id)) || ids[0];
+      // TTS·이미지·임베딩 모델은 일반 텍스트 요청에 쓸 수 없으므로 제외
+      const isText = (id) => !/(tts|image|audio|embed|vision|computer-use|robotics|deep-research|lyria|antigravity|nano-banana|transcribe)/i.test(id);
+      const textIds = ids.filter(isText);
+      const preferred = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+      const good = preferred.find((p) => textIds.includes(p))
+        || textIds.filter((id) => /^gemini/.test(id) && /flash/.test(id)).sort().pop()
+        || textIds.find((id) => /^gemini/.test(id))
+        || textIds[0];
       if (good) state.settings.models.gemini = good;
       return { ok: true, message: `연결 OK · 사용 가능한 모델 ${ids.length}개${good ? ` · 선택: ${good}` : ''}`, model: good, count: ids.length };
     }

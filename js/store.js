@@ -49,7 +49,7 @@ export const DEFAULTS = () => ({
     theme: 'dark',           // dark | light | auto
     keys: { gemini: '', openai: '', anthropic: '', youtube: '' },
     models: {
-      gemini: 'gemini-2.5-flash',
+      gemini: 'gemini-3.5-flash-lite',
       openai: 'gpt-4o-mini',
       anthropic: 'claude-sonnet-4-5'
     },
