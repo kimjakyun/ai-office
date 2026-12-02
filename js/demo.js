@@ -393,6 +393,7 @@ export function demoWrite({ platform, field, input, preset }) {
   const kw = clean(input) || clean(platform?.desc) || platform?.name || '주제';
   const name = platform?.name || '채널';
   if (field === 'youtube') {
+    if (platform?.id === 'yt-bgm') return demoMusicWrite({ topic: kw, platform });
     const lenByPreset = { 'yt-senior-long': 'long', 'yt-webtoon': 'long', 'yt-bgm': 'long', 'yt-shorts-story': '60', 'yt-shorts-movie': '50' };
     return demoVideo({ topic: kw, preset: platform?.id || 'shorts-info', length: preset || lenByPreset[platform?.id] || '50' });
   }
@@ -525,6 +526,34 @@ export function demoGiveawayEvents({ kind = 'gw-free', input = '' } = {}) {
     summary: `${kind === 'gw-prize' ? '경품 응모' : kind === 'gw-brand' ? '브랜드 협찬' : '무료 체험단'}은 마감일이 가까운 것부터 처리하세요. 데모 목록입니다 — 실전 모드에서는 실제 공고를 검색합니다.`,
     events: kw ? events : events,
     note: '데모 결과입니다. 실전 API 모드에서는 구글 검색으로 실제 공고를 찾아 마감일과 응모 방법까지 정리합니다.'
+  };
+}
+
+export function demoMusicWrite({ topic = '겨울 카페 재즈' } = {}) {
+  const kw = clean(topic) || '겨울 카페 재즈';
+  const names = [
+    ['Winter Window', '3:08', '창가에 앉은 오후'], ['Warm Cup', '2:54', '식은 커피를 다시 데우는 마음'],
+    ['Snow Outside', '3:22', '창밖 눈, 안은 따뜻'], ['Quiet Corner', '3:01', '구석 자리에서 책'],
+    ['Slow Evening', '3:35', '해 질 무렵의 게으름'], ['Small Lamp', '2:47', '램프 하나 켜두고'],
+    ['Paper & Rain', '3:12', '종이 냄새와 빗소리'], ['Half Moon', '3:18', '귀가길의 반달'],
+    ['Wool Sweater', '2:59', '털 니트 소매'], ['One More Song', '3:26', '한 곡만 더'],
+    ['Late Night Bus', '3:40', '막차 창가'], ['Home, Slowly', '3:05', '천천히 돌아가기']
+  ];
+  return {
+    titles: [`${kw} — 1시간 잔잔한 플레이리스트`, `${kw} | 공부·작업용 BGM`, `${kw} ☕ 비 오는 날 카페 음악`],
+    mood: '따뜻하고 잔잔한 카페 재즈. 브러시 드럼·업라이트 베이스·부드러운 피아노에 바이닐 잡음 약간. 70bpm, 연주곡.',
+    sunoStyle: 'warm cozy cafe jazz, brushed drums, upright bass, soft jazz piano, vinyl crackle, mellow instrumental, 70 bpm, no vocals',
+    sunoTags: ['jazz', 'cafe bgm', 'lofi', 'instrumental', 'cozy'],
+    lyrics: '',
+    tracks: names.map((n, i) => ({ no: i + 1, name: n[0], length: n[1], vibe: n[2] })),
+    imagePrompt: 'cozy korean cafe interior at dusk, warm hanging lamps, snow falling outside the window, wooden table with coffee steam, cinematic, 16:9',
+    videoPrompt: 'slow pan across a warm cafe table with steam rising from coffee, snow outside, soft bokeh, 4k',
+    youtube: {
+      title: `${kw} | 1시간 잔잔한 카페 재즈 BGM (공부·작업·수면)',
+      description: `잔잔한 카페 재즈 1시간\n\n00:00 Winter Window\n03:08 Warm Cup\n…\n\n#카페음악 #재즈 #공부BGM`,
+      tags: ['#카페음악', '#재즈', '#공부BGM', '#작업용음악', '#잔잔한음악', '#1시간', '#플레이리스트', '#lofi', '#cafemusic', '#jazz']
+    },
+    note: 'Suno는 유료 플랜에서 상업적 사용 권리가 달라질 수 있으니 업로드 전 약관을 확인하세요. 실제 가수 목소리를 흉내내지 마세요.'
   };
 }
 

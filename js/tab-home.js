@@ -9,7 +9,7 @@ import {
 } from './ui.js';
 import { askJson, askText, resolveMode, pickProvider } from './providers.js';
 import {
-  demoTopics, demoBench, demoWrite, demoVideo, demoShop, demoApply, demoNeighbor, demoCommentReply, demoGiveawayEvents
+  demoTopics, demoBench, demoWrite, demoVideo, demoShop, demoApply, demoNeighbor, demoCommentReply, demoGiveawayEvents, demoMusicWrite
 } from './demo.js';
 import { ytReady, getChannel, searchTrending, getRecentVideos, durationText, getComments, videoUrl, studioVideoUrl } from './youtube.js';
 
@@ -28,6 +28,11 @@ const BASE_ACTIONS = [
   { id: 'status', em: '📋', label: '현황·메모', desc: '완료 체크·기록' }
 ];
 
+/* 음악·BGM 성격 플랫폼인지 */
+function isMusicPlatform(p) {
+  return !!p && (p.id === 'yt-bgm' || /bgm|음악|music|플레이리스트/i.test(`${p.name || ''} ${p.desc || ''}`));
+}
+
 function actionsFor(p) {
   if (p?.id === 'sn-blog') {
     return [
@@ -35,6 +40,10 @@ function actionsFor(p) {
       { id: 'neighbor', em: '💬', label: '이웃소통·답글', desc: '댓글·답글 초안' },
       ...BASE_ACTIONS.slice(2)
     ];
+  }
+  // 음악·BGM 채널은 대본이 아니라 "곡 프롬프트·가사"를 만든다
+  if (isMusicPlatform(p)) {
+    return BASE_ACTIONS.map((a) => (a.id === 'write' ? { ...a, em: '🎵', label: '곡 프롬프트·가사 만들기', desc: 'Suno 프롬프트·가사' } : a));
   }
   // 본업 마케팅은 "소재·키워드 / 글·답글 / 상위노출 레퍼런스 / 현황·바로가기"로 부른다
   if (view.field === 'biz') {
@@ -622,7 +631,7 @@ function panelDesc() {
   if (currentAction === 'write') {
     const map = {
       biz: '새소식·공지 · 리뷰 답글 · 견적/상담 문안 · 홈페이지 SEO 본문까지, 이 채널 문체와 길이에 맞춰 씁니다.',
-      youtube: '후킹 3안 · 컷별 장면표 · 대본 · 제목 · #태그 15개 · 고정댓글까지 한 번에.',
+      youtube: isMusicPlatform(p) ? 'Suno 스타일 프롬프트(영문) · 가사/무드 · 1시간 트랙리스트 · 배경 프롬프트 · 유튜브 제목·설명·태그까지.' : '후킹 3안 · 컷별 장면표 · 대본 · 제목 · #태그 15개 · 고정댓글까지 한 번에.',
       shop: '후킹 포인트 3 · 단점 1가지 · 짧은/긴 전환 카피 · 해시태그.',
       giveaway: '지원 한마디 + 후기 초안(공정위 문구 포함).',
       sns: p.id === 'sn-threads' ? '스레드용 짧은 연속글 3~4개 + 댓글 유도.'
@@ -824,7 +833,10 @@ async function runWrite(p, input) {
   const demoInput = input || SAMPLES[field] || p.name;
   let schema;
   let demoFn;
-  if (field === 'youtube') {
+  if (field === 'youtube' && isMusicPlatform(p)) {
+    schema = `{"titles":["플레이리스트 제목 3안"],"mood":"분위기·계기 설명(한국어 2줄)","sunoStyle":"Suno 스타일 프롬프트 한 줄(영문, 장르·악기·템포·분위기·instrumental)","sunoTags":["장르 추천 태그 5개"],"lyrics":"가사(잔잔한 1절~후렴구, 연주곡이면 빈 문자열)","tracks":[{"no":1,"name":"트랙명","length":"3:00","vibe":"분위기"}],"imagePrompt":"배경 이미지 프롬프트(영문, 16:9)","videoPrompt":"배경 영상 프롬프트(영문, 클링용 짧은 문장)","youtube":{"title":"유튜브 제목","description":"유튜브 설명(트랙리스트 포함)","tags":["#태그 15개"]},"note":"저작권 주의 1가지"}`;
+    demoFn = () => demoMusicWrite({ topic: demoInput, platform: p });
+  } else if (field === 'youtube') {
     schema = `{"hook":{"lines":["0~2초 대사 3안"],"visual":"첫 프레임 지시"},"scenes":[{"cut":1,"time":"0:00-0:02","visual":"화면","narration":"나레이션·자막","sound":"사운드"}],"script":"전체 대본(줄바꿈 포함)","titles":["제목 3개"],"tags":["#태그 15개"],"pinnedComment":"고정댓글 질문","meta":{"length":"총 길이","cta":"유도 문장","note":"제작 주의 1가지"}}`;
     demoFn = () => demoWrite({ platform: p, field, input: demoInput, preset: $('#pLen')?.value || '50' });
   } else if (field === 'shop') {
@@ -857,8 +869,11 @@ async function runWrite(p, input) {
   }
 
   const lenHint = field === 'youtube' ? `\n[길이] ${$('#pLen')?.selectedOptions?.[0]?.textContent || '쇼츠 50초'}` : '';
+  const musicHint = field === 'youtube' && isMusicPlatform(p)
+    ? '\n[음악 채널] 대본 대신 Suno에 그대로 붙여넣을 영문 스타일 프롬프트, 분위기 설명, 1시간 분량 트랙리스트(12~15곱), 배경 이미지·영상 프롬프트, 유튜브 제목·설명·태그를 만들어라. 기존 곡을 복제하지 말고 분위기만 묘사하라(저작권 안전).'
+    : '';
   const photoHint = p.id === 'sn-blog' && photos.length ? `\n[사진] ${photos.length}장이 준비되어 있습니다. 본문에 [사진 1]~[사진 ${photos.length}] 위치를 표시하세요. 사진 설명은 파일명을 참고하세요: ${photos.map((x, i) => `[사진 ${i + 1}] ${x.name}`).join(', ')}` : '';
-  const prompt = `[지시] ${p.name}에 바로 올릴 결과물을 만들어라.${lenHint}${photoHint}
+  const prompt = `[지시] ${p.name}에 바로 올릴 결과물을 만들어라.${musicHint}${field === 'youtube' && isMusicPlatform(p) ? '' : lenHint}${photoHint}
 [주제] ${input || p.desc || p.name}
 [조건] 실제로 올릴 수 있는 완성도. 광고 문구가 아니라 사람이 쓴 것처럼. 한국어.
 [스키마] ${schema}`;
@@ -879,6 +894,18 @@ function writeTitle(d, field) {
 function writePlain(p, field, d) {
   const L = [];
   const add = (k, v) => { if (v) L.push(`[${k}]\n${v}`); };
+  if (field === 'youtube' && isMusicPlatform(p)) {
+    add('제목', (d.titles || []).join(' / '));
+    add('분위기', d.mood);
+    add('Suno 프롬프트', d.sunoStyle);
+    add('Suno 태그', (d.sunoTags || []).join(', '));
+    add('가사', d.lyrics);
+    add('트랙리스트', (d.tracks || []).map((t) => `${t.no}. ${t.name} (${t.length}) — ${t.vibe || ''}`).join('\n'));
+    add('배경 이미지 프롬프트', d.imagePrompt);
+    add('배경 영상 프롬프트', d.videoPrompt);
+    add('유튜브', [d.youtube?.title, d.youtube?.description, (d.youtube?.tags || []).join(' ')].filter(Boolean).join('\n'));
+    return L.join('\n\n');
+  }
   if (field === 'youtube') {
     add('후킹', (d.hook?.lines || []).map((x, i) => `${i + 1}) ${x}`).join('\n'));
     add('첫 프레임', d.hook?.visual);
@@ -950,7 +977,38 @@ function blk(label, inner, copyValue) {
 
 function renderWrite(p, field, d, mode) {
   const parts = [];
-  if (field === 'youtube') {
+  if (field === 'youtube' && isMusicPlatform(p)) {
+    const tracks = d.tracks || [];
+    parts.push(blk('플레이리스트 제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
+    if (d.mood) parts.push(blk('분위기·계기', `<div class="md"><p>${esc(d.mood)}</p></div>`, d.mood));
+    parts.push(blk('🎧 Suno 스타일 프롬프트 (영문)', `<div class="md"><p style="font-family:ui-monospace,monospace;font-size:12.5px">${esc(d.sunoStyle || '')}</p>${(d.sunoTags || []).length ? `<div class="pill-list mt6">${(d.sunoTags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>` : ''}</div>`, d.sunoStyle || ''));
+    if (d.lyrics) parts.push(blk('가사', `<div class="md">${esc(d.lyrics).replace(/\n/g, '<br>')}</div>`, d.lyrics));
+    if (tracks.length) {
+      parts.push(blk(`1시간 트랙리스트 (${tracks.length}곱)`, `<div class="table-wrap"><table><thead><tr><th>#</th><th>트랙</th><th>길이</th><th>분위기</th></tr></thead><tbody>${tracks.map((t) => `<tr><td class="num">${esc(t.no)}</td><td>${esc(t.name || '')}</td><td class="num">${esc(t.length || '')}</td><td class="tiny muted">${esc(t.vibe || '')}</td></tr>`).join('')}</tbody></table></div>`, tracks.map((t) => `${t.no}. ${t.name} (${t.length}) — ${t.vibe || ''}`).join('\n')));
+    }
+    parts.push(blk('🎨 배경 이미지 프롬프트 (영문)', `<div class="md"><p style="font-family:ui-monospace,monospace;font-size:12.5px">${esc(d.imagePrompt || '')}</p>${d.videoPrompt ? `<p class="tiny muted" style="margin-top:7px">영상: ${esc(d.videoPrompt)}</p>` : ''}</div>`, [d.imagePrompt, d.videoPrompt].filter(Boolean).join('\n\n')));
+    const yt = d.youtube || {};
+    parts.push(blk('유튜브 제목·설명·태그', `<div class="md"><p style="font-weight:800">${esc(yt.title || '')}</p><p class="small">${esc(yt.description || '').replace(/\n/g, '<br>')}</p><div class="pill-list mt6">${(yt.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div></div>`, [yt.title, yt.description, (yt.tags || []).join(' ')].filter(Boolean).join('\n\n')));
+    parts.push(`<div class="blk prod-box">
+      <div class="bh"><b>🎬 음악·영상 만들기 실행</b><div class="right"><span class="tag">원클릭</span></div></div>
+      <div class="bb">
+        <div class="tiny muted" style="margin-bottom:9px">① Suno에 프롬프트를 붙여넣어 곡 생성 → ② 배경 이미지/영상 생성 → ③ 1시간 반복 편집 → ④ 업로드</div>
+        <div class="row tight">
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.sunoStyle || '')}" data-copy-label="Suno 프롬프트 복사했습니다 ✅">📝 Suno 프롬프트 복사</button>
+          <a class="btn btn-sm btn-primary" href="https://suno.com/create" target="_blank" rel="noopener">🎵 Suno에서 곡 만들기 ↗</a>
+        </div>
+        <div class="row tight mt6">
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.imagePrompt || '')}" data-copy-label="배경 프롬프트 복사했습니다 ✅">🖼️ 배경 프롬프트 복사</button>
+          <a class="btn btn-sm btn-primary" href="https://app.klingai.com/" target="_blank" rel="noopener">🎨 배경 이미지/클링 영상 만들기 ↗</a>
+        </div>
+        <div class="row tight mt6">
+          <a class="btn btn-sm" href="https://www.capcut.com/ko-kr/" target="_blank" rel="noopener">🎬 편집기 열기 ↗</a>
+          <a class="btn btn-sm" href="https://studio.youtube.com/" target="_blank" rel="noopener">▶️ 유튜브 스튜디오 ↗</a>
+        </div>
+        <div class="tiny muted mt6">올릴 때 AI 생성 음악·이미지 사용 표기를 잊지 마세요.</div>
+      </div>
+    </div>`);
+  } else if (field === 'youtube') {
     parts.push(blk('0~2초 후킹 (3안)', `<div class="md">${(d.hook?.lines || []).map((l, i) => `<p><strong>${i + 1}안</strong> ${esc(l)}</p>`).join('')}${d.hook?.visual ? `<p class="tiny muted">첫 프레임: ${esc(d.hook.visual)}</p>` : ''}</div>`, (d.hook?.lines || []).map((l, i) => `${i + 1}) ${l}`).join('\n')));
     const scenes = d.scenes || [];
     parts.push(blk(`컷별 장면표 (${scenes.length}컷)`, `<div class="table-wrap"><table>
