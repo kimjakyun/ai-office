@@ -82,12 +82,21 @@ function merge(base, extra) {
 
 export const state = DEFAULTS();
 
+/* 신규 사용이 중단된 구버전 기본 모델(2.5 계열 flash)을 현재 모델로 올린다 */
+function migrate(m) {
+  if (!m.settings) m.settings = {};
+  if (!m.settings.models) m.settings.models = {};
+  const gm = m.settings.models.gemini;
+  if (!gm || /^gemini-2\.5-flash(-lite)?$/.test(gm)) m.settings.models.gemini = 'gemini-3.5-flash-lite';
+  return m;
+}
+
 export function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return state;
     const parsed = JSON.parse(raw);
-    const merged = merge(DEFAULTS(), parsed);
+    const merged = migrate(merge(DEFAULTS(), parsed));
     Object.keys(state).forEach((k) => { delete state[k]; });
     Object.assign(state, merged);
   } catch (e) {
@@ -121,7 +130,7 @@ export function exportJson() {
 export function importJson(text) {
   const parsed = JSON.parse(text);
   if (!isObj(parsed)) throw new Error('JSON 객체가 아닙니다.');
-  const merged = merge(DEFAULTS(), parsed);
+  const merged = migrate(merge(DEFAULTS(), parsed));
   Object.keys(state).forEach((k) => { delete state[k]; });
   Object.assign(state, merged);
   saveNow();
