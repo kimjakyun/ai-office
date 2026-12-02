@@ -38,6 +38,14 @@ function actionsFor(p) {
   return BASE_ACTIONS;
 }
 
+/* 데모 모드에서 주제를 비워두면 화면이 자연스럽도록 쓰는 예시 키워드 */
+const SAMPLES = {
+  youtube: '겨울 에어컨 곰팡이',
+  sns: '원룸 곰팡이 제거 후기',
+  shop: '무선 미니 가습기',
+  giveaway: '캡슐세제 체험단'
+};
+
 const SHOP_LINKS = {
   'sh-coupang': [
     { label: '쿠팡 검색', url: (q) => `https://www.coupang.com/np/search?q=${encodeURIComponent(q)}` },
@@ -549,7 +557,7 @@ async function runTopic(p, input) {
 [조건] 서로 각도와 형식이 겹치지 않게. 최근 한국 사용자 반응 기준. 실험적이기보다 바로 실행 가능한 것.
 ${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}`}
 [스키마] {"summary":"한 줄 진단(2문장 이내)","topics":[{"title":"제목 또는 주제","angle":"접근 각도","why":"왜 지금 먹히는지","format":"형식·길이","hook":"첫 문장 또는 첫 컷"}]}`;
-  const { data, mode } = await askJson({ system: systemFor(field, p), prompt, demo: () => demoTopics({ platform: p, field, input }) });
+  const { data, mode } = await askJson({ system: systemFor(field, p), prompt, demo: () => demoTopics({ platform: p, field, input: input || SAMPLES[field] }) });
 
   const topics = Array.isArray(data.topics) ? data.topics.slice(0, 6) : [];
   const blocks = topics.map((t, i) => `
@@ -577,35 +585,36 @@ function copyTextOfTopic(t) {
 /* --- 2. 글·대본 --- */
 async function runWrite(p, input) {
   const field = view.field;
+  const demoInput = input || SAMPLES[field] || p.name;
   let schema;
   let demoFn;
   if (field === 'youtube') {
     schema = `{"hook":{"lines":["0~2초 대사 3안"],"visual":"첫 프레임 지시"},"scenes":[{"cut":1,"time":"0:00-0:02","visual":"화면","narration":"나레이션·자막","sound":"사운드"}],"script":"전체 대본(줄바꿈 포함)","titles":["제목 3개"],"tags":["#태그 15개"],"pinnedComment":"고정댓글 질문","meta":{"length":"총 길이","cta":"유도 문장","note":"제작 주의 1가지"}}`;
-    demoFn = () => demoWrite({ platform: p, field, input, preset: $('#pLen')?.value || '50' });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput, preset: $('#pLen')?.value || '50' });
   } else if (field === 'shop') {
     schema = `{"product":"정리된 상품명","hooks":[{"point":"후킹 포인트","line":"한 줄 카피"}],"weakness":{"point":"단점 1가지","handle":"단점을 다루는 방법"},"copyShort":"릴스·스토리용 2~3문장","copyLong":"블로그·상세 5~6문장","hashtags":["#태그"],"cta":"구매 유도 문장"}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   } else if (field === 'giveaway') {
     schema = `{"intro":"지원 자기소개 3~4문장","reasons":["지원 동기 3개"],"plan":"콘텐츠 계획 3단계","closing":"마무리 한 줄","reviewDraft":{"title":"후기 제목","body":"후기 초안(공정위 문구 포함)"}}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   } else if (p.id === 'sn-threads') {
     schema = `{"posts":[{"text":"짧은 글 3~4개(줄바꿈 포함)"}],"tags":["#태그 1~2개"],"replyBait":"댓글 유도 문장","note":"주의 1가지"}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   } else if (p.id === 'sn-instagram') {
     schema = `{"hook":"첫 줄 후킹","caption":"캡션 전체(줄바꿈 포함)","hashtags":["#해시태그 20개"],"altText":"이미지 대체 텍스트","cta":"저장 유도 문장","note":"주의 1가지"}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   } else if (p.id === 'sn-tistory') {
     schema = `{"title":"제목","seoTitle":"SEO 제목","metaDescription":"메타 디스크립션(80~150자)","intro":"도입 3줄 요약","body":"본문 마크다운(## 소제목, 표 포함)","tags":["#태그 10개"],"faq":[{"q":"질문","a":"답변"}],"note":"주의 1가지"}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   } else if (p.id === 'sn-blog') {
     const n = Math.max(photos.length, 6);
     schema = `{"titles":["제목 3개"],"meta":{"keyword":"핵심 키워드","length":"예상 글자수","photos":${n}},"body":"본문 마크다운(## 소제목 5개, 경험담 포함). 문단 사이에 [사진 1]부터 [사진 ${n}]까지 마커를 정확히 넣어라","photoPlan":[{"after":"넣을 위치","shot":"사진 설명","caption":"캡션"}],"tags":["#태그 15개"],"note":"주의 1가지"}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   }
 
   if (!schema) {
     schema = `{"titles":["제목 3개"],"body":"본문 마크다운(## 소제목 4~5개)","tags":["#태그 10개"],"note":"주의 1가지"}`;
-    demoFn = () => demoWrite({ platform: p, field, input });
+    demoFn = () => demoWrite({ platform: p, field, input: demoInput });
   }
 
   const lenHint = field === 'youtube' ? `\n[길이] ${$('#pLen')?.selectedOptions?.[0]?.textContent || '쇼츠 50초'}` : '';
