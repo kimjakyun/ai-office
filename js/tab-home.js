@@ -747,7 +747,7 @@ function inputPlaceholder() {
     : '예: 캡슐세제 체험단';
 }
 function runLabel() {
-  if (currentAction === 'topic') return view.field === 'giveaway' ? '🎯 응모 공고 찾기' : '🔎 소재 5개 뽑기';
+  if (currentAction === 'topic') return view.field === 'giveaway' ? '🎯 응모 공고 찾기' : view.field === 'biz' ? '🔎 소재·키워드 찾기' : '🔎 소재 5개 뽑기';
   if (currentAction === 'write') {
     const p = findPlatform(view.field, view.pid);
     if (view.field === 'youtube' && isMusicPlatform(p)) return '🎵 곡·플레이리스트 만들기';
@@ -854,6 +854,8 @@ ${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}
 
 /* 소재 카드 → 글·대본 쓰기 주제칸에 넣을 한 줄 재료 */
 function writeTextOfTopic(t) {
+  // 데모는 문장을 그대로 복사해 쓰므로 제목만, 실전은 맥락까지 넘긴다
+  if (resolveMode() === 'demo') return String(t.title || '').slice(0, 120);
   return [t.title, t.hook ? `첫 문장: ${t.hook}` : '', t.angle ? `각도: ${t.angle}` : '', t.format ? `형식: ${t.format}` : '']
     .filter(Boolean).join(' / ').slice(0, 300);
 }

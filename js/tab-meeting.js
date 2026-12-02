@@ -75,7 +75,17 @@ function renderTeam() {
   const box = $('#teamBoard');
   if (!box) return;
   if (!Array.isArray(state.team)) state.team = [];
-  box.innerHTML = `<div class="team-grid">${state.team.map(teamCard).join('')}</div>`;
+  const owner = state.team.find((t) => t.badge === '👑');
+  const lead = state.team.find((t) => t.badge === '🧠');
+  const staff = state.team.filter((t) => t.badge !== '👑' && t.badge !== '🧠');
+  box.innerHTML = `<div class="team-org">
+      <span class="org-node">👑 ${esc(owner?.name || '사장님')}<small>결제·최종 결정</small></span>
+      <span class="org-arrow">→</span>
+      <span class="org-node">🧠 ${esc(lead?.name || '메인 피클')}<small>총괄·검수·업로드</small></span>
+      <span class="org-arrow">→</span>
+      <span class="org-node">👥 실무 ${staff.length}명<small>각자 담당 업무</small></span>
+    </div>
+    <div class="team-grid">${state.team.map(teamCard).join('')}</div>`;
   wireTeam(box);
 }
 
@@ -83,7 +93,7 @@ function teamCard(t) {
   const st = TEAM_STATUS.find((s) => s.id === t.status) || TEAM_STATUS[0];
   return `<div class="team-card" data-team="${esc(t.id)}">
     <div class="team-head">
-      <span class="team-ava">🤖</span>
+      <span class="team-ava">${esc(t.badge || '🤖')}</span>
       <div class="team-id"><b>${esc(t.name || '이름 없음')}</b><small>${esc(t.role || '맡은 일을 적어두세요')}</small></div>
       <button class="mini-ic" type="button" data-team-edit="${esc(t.id)}" title="이름·업무 수정">✏️</button>
       <button class="mini-ic" type="button" data-team-del="${esc(t.id)}" title="삭제">🗑</button>
