@@ -665,7 +665,13 @@ function inputPlaceholder() {
 }
 function runLabel() {
   if (currentAction === 'topic') return view.field === 'giveaway' ? '🎯 응모 공고 찾기' : '🔎 소재 5개 뽑기';
-  return currentAction === 'write' ? '✍️ 원고 생성' : '🔥 레퍼런스 분석';
+  if (currentAction === 'write') {
+    const p = findPlatform(view.field, view.pid);
+    if (view.field === 'youtube' && isMusicPlatform(p)) return '🎵 곡·플레이리스트 만들기';
+    if (view.field === 'youtube') return '✍️ 대본·장면표 만들기';
+    return '✍️ 원고 생성';
+  }
+  return view.field === 'biz' ? '🔥 상위노출 분석' : '🔥 레퍼런스 분석';
 }
 
 function extraFields() {
@@ -824,7 +830,13 @@ async function runGiveaway(p, input) {
     ? `<div class="tiny muted mt6">이번 답변은 실시간 검색 없이 만들었습니다. 공고 링크로 마감일·조건을 꼭 확인하세요.</div>`
     : '';
 
-  return resultShell('🎯 지금 응모 가능한 공고', data.summary, `<div class="ref-channels" style="display:block">${blocks || '<div class="empty">공고를 찾지 못했습니다. 품목을 바꿔 다시 시도해 보세요.</div>'}</div>${srcNote}${fallbackNote}`, plain, mode, data.note);
+  const ev0 = events[0];
+  const ctx0 = ev0 ? {
+    applyUrl: /^https?:\/\//i.test(String(ev0.url || '')) ? String(ev0.url) : `https://search.naver.com/search.naver?query=${encodeURIComponent(String(ev0.searchQuery || `${ev0.brand || ''} ${ev0.product || ''}`).trim())}`,
+    gwTitle: `[${ev0.type || '응모'}] ${ev0.product || '공고'}${ev0.deadline ? ` (마감 ${ev0.deadline})` : ''}`.slice(0, 110),
+    gwDate: normIsoDate(ev0.deadline)
+  } : {};
+  return resultShell('🎯 지금 응모 가능한 공고', data.summary, `<div class="ref-channels" style="display:block">${blocks || '<div class="empty">공고를 찾지 못했습니다. 품목을 바꿔 다시 시도해 보세요.</div>'}</div>${srcNote}${fallbackNote}`, plain, mode, data.note, ctx0);
 }
 
 /* --- 2. 글·대본 --- */
@@ -977,6 +989,7 @@ function blk(label, inner, copyValue) {
 
 function renderWrite(p, field, d, mode) {
   const parts = [];
+  const ctx = {};
   if (field === 'youtube' && isMusicPlatform(p)) {
     const tracks = d.tracks || [];
     parts.push(blk('플레이리스트 제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
@@ -984,30 +997,13 @@ function renderWrite(p, field, d, mode) {
     parts.push(blk('🎧 Suno 스타일 프롬프트 (영문)', `<div class="md"><p style="font-family:ui-monospace,monospace;font-size:12.5px">${esc(d.sunoStyle || '')}</p>${(d.sunoTags || []).length ? `<div class="pill-list mt6">${(d.sunoTags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>` : ''}</div>`, d.sunoStyle || ''));
     if (d.lyrics) parts.push(blk('가사', `<div class="md">${esc(d.lyrics).replace(/\n/g, '<br>')}</div>`, d.lyrics));
     if (tracks.length) {
-      parts.push(blk(`1시간 트랙리스트 (${tracks.length}곱)`, `<div class="table-wrap"><table><thead><tr><th>#</th><th>트랙</th><th>길이</th><th>분위기</th></tr></thead><tbody>${tracks.map((t) => `<tr><td class="num">${esc(t.no)}</td><td>${esc(t.name || '')}</td><td class="num">${esc(t.length || '')}</td><td class="tiny muted">${esc(t.vibe || '')}</td></tr>`).join('')}</tbody></table></div>`, tracks.map((t) => `${t.no}. ${t.name} (${t.length}) — ${t.vibe || ''}`).join('\n')));
+      parts.push(blk(`1시간 트랙리스트 (${tracks.length}곡)`, `<div class="table-wrap"><table><thead><tr><th>#</th><th>트랙</th><th>길이</th><th>분위기</th></tr></thead><tbody>${tracks.map((t) => `<tr><td class="num">${esc(t.no)}</td><td>${esc(t.name || '')}</td><td class="num">${esc(t.length || '')}</td><td class="tiny muted">${esc(t.vibe || '')}</td></tr>`).join('')}</tbody></table></div>`, tracks.map((t) => `${t.no}. ${t.name} (${t.length}) — ${t.vibe || ''}`).join('\n')));
     }
     parts.push(blk('🎨 배경 이미지 프롬프트 (영문)', `<div class="md"><p style="font-family:ui-monospace,monospace;font-size:12.5px">${esc(d.imagePrompt || '')}</p>${d.videoPrompt ? `<p class="tiny muted" style="margin-top:7px">영상: ${esc(d.videoPrompt)}</p>` : ''}</div>`, [d.imagePrompt, d.videoPrompt].filter(Boolean).join('\n\n')));
     const yt = d.youtube || {};
     parts.push(blk('유튜브 제목·설명·태그', `<div class="md"><p style="font-weight:800">${esc(yt.title || '')}</p><p class="small">${esc(yt.description || '').replace(/\n/g, '<br>')}</p><div class="pill-list mt6">${(yt.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div></div>`, [yt.title, yt.description, (yt.tags || []).join(' ')].filter(Boolean).join('\n\n')));
-    parts.push(`<div class="blk prod-box">
-      <div class="bh"><b>🎬 음악·영상 만들기 실행</b><div class="right"><span class="tag">원클릭</span></div></div>
-      <div class="bb">
-        <div class="tiny muted" style="margin-bottom:9px">① Suno에 프롬프트를 붙여넣어 곡 생성 → ② 배경 이미지/영상 생성 → ③ 1시간 반복 편집 → ④ 업로드</div>
-        <div class="row tight">
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.sunoStyle || '')}" data-copy-label="Suno 프롬프트 복사했습니다 ✅">📝 Suno 프롬프트 복사</button>
-          <a class="btn btn-sm btn-primary" href="https://suno.com/create" target="_blank" rel="noopener">🎵 Suno에서 곡 만들기 ↗</a>
-        </div>
-        <div class="row tight mt6">
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.imagePrompt || '')}" data-copy-label="배경 프롬프트 복사했습니다 ✅">🖼️ 배경 프롬프트 복사</button>
-          <a class="btn btn-sm btn-primary" href="https://app.klingai.com/" target="_blank" rel="noopener">🎨 배경 이미지/클링 영상 만들기 ↗</a>
-        </div>
-        <div class="row tight mt6">
-          <a class="btn btn-sm" href="https://www.capcut.com/ko-kr/" target="_blank" rel="noopener">🎬 편집기 열기 ↗</a>
-          <a class="btn btn-sm" href="https://studio.youtube.com/" target="_blank" rel="noopener">▶️ 유튜브 스튜디오 ↗</a>
-        </div>
-        <div class="tiny muted mt6">올릴 때 AI 생성 음악·이미지 사용 표기를 잊지 마세요.</div>
-      </div>
-    </div>`);
+    ctx.suno = d.sunoStyle;
+    ctx.image = d.imagePrompt;
   } else if (field === 'youtube') {
     parts.push(blk('0~2초 후킹 (3안)', `<div class="md">${(d.hook?.lines || []).map((l, i) => `<p><strong>${i + 1}안</strong> ${esc(l)}</p>`).join('')}${d.hook?.visual ? `<p class="tiny muted">첫 프레임: ${esc(d.hook.visual)}</p>` : ''}</div>`, (d.hook?.lines || []).map((l, i) => `${i + 1}) ${l}`).join('\n')));
     const scenes = d.scenes || [];
@@ -1025,25 +1021,8 @@ function renderWrite(p, field, d, mode) {
     /* 소재 → 대본 → 실제 영상 제작 툴까지 한 화면에서 이어지는 실행 박스 */
     const narration = d.script || (d.scenes || []).map((s) => s.narration || '').filter(Boolean).join('\n');
     const scenePrompts = (d.scenes || []).map((s) => `${s.cut}. ${s.time} — ${s.visual || ''}${s.narration ? ` (자막: ${s.narration})` : ''}`).join('\n');
-    parts.push(`<div class="blk prod-box">
-      <div class="bh"><b>🎬 실제 영상 만들기 실행</b><div class="right"><span class="tag">원클릭</span></div></div>
-      <div class="bb">
-        <div class="tiny muted" style="margin-bottom:9px">순서만 따라가면 됩니다: ① 나레이션 음성 → ② 장면 영상 → ③ BGM → ④ 편집·업로드</div>
-        <div class="row tight">
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(narration)}" data-copy-label="나레이션 대본 복사했습니다">📝 나레이션 대본 복사</button>
-          <a class="btn btn-sm btn-primary" href="https://typecast.ai/" target="_blank" rel="noopener">🎙️ 타입캐스트 음성 만들기 열기 ↗</a>
-        </div>
-        <div class="row tight mt6">
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(scenePrompts)}" data-copy-label="장면 프롬프트 복사했습니다">🖼️ 장면 프롬프트 복사</button>
-          <a class="btn btn-sm btn-primary" href="https://app.klingai.com/" target="_blank" rel="noopener">🎥 클링 AI 영상 만들기 열기 ↗</a>
-        </div>
-        <div class="row tight mt6">
-          <a class="btn btn-sm" href="https://suno.com/" target="_blank" rel="noopener">🎵 수노 BGM 열기 ↗</a>
-          <a class="btn btn-sm" href="https://www.capcut.com/ko-kr/" target="_blank" rel="noopener">✂️ 캡컷/편집기 열기 ↗</a>
-        </div>
-        <div class="tiny muted mt6">첫 문장 후킹은 컷 1 자막(0~2초)에 그대로 쓰고, 업로드 후 AI 사용 표기를 잊지 마세요.</div>
-      </div>
-    </div>`);
+    ctx.narration = narration;
+    ctx.scene = scenePrompts;
   } else if (field === 'shop') {
     parts.push(blk('상품', `<div class="md"><p style="font-size:15px;font-weight:800">${esc(d.product || '')}</p></div>`, d.product || ''));
     parts.push(blk('후킹 포인트 3', `<div class="md">${(d.hooks || []).map((h) => `<p><strong>${esc(h.point)}</strong><br>${esc(h.line)}</p>`).join('')}</div>`, (d.hooks || []).map((h) => `- ${h.point}\n  ${h.line}`).join('\n')));
@@ -1052,16 +1031,7 @@ function renderWrite(p, field, d, mode) {
     parts.push(blk('긴 카피 (블로그·상세)', `<div class="md">${mdToHtml(d.copyLong || '')}</div>`, d.copyLong || ''));
     parts.push(blk('해시태그', `<div class="pill-list">${(d.hashtags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.hashtags || []).join(' ')));
     if (d.cta) parts.push(blk('구매 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
-    parts.push(`<div class="blk">
-      <div class="bh"><b>🛍️ 판매·제휴 실행</b><div class="right"><span class="tag">원클릭</span></div></div>
-      <div class="bb">
-        <div class="row tight">
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.product || '')}" data-copy-label="상품명 복사했습니다">📝 상품명 복사</button>
-          <a class="btn btn-sm btn-primary" href="https://partners.coupang.com/" target="_blank" rel="noopener">🛍️ 제휴 링크 생성하러 가기 ↗</a>
-        </div>
-        <div class="tiny muted mt6">상품명을 쿠팡파트너스에서 검색해 링크를 만들고, 링크는 본문이 아니라 고정댓글·프로필에 두면 도달이 줄지 않습니다.</div>
-      </div>
-    </div>`);
+    ctx.product = d.product;
   } else if (field === 'giveaway') {
     parts.push(blk('지원 한마디', `<div class="md">${(d.intro || '').split('\n').map((x) => `<p>${esc(x)}</p>`).join('')}</div>`, d.intro || ''));
     parts.push(blk('지원 동기', `<div class="md"><ul>${(d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`, (d.reasons || []).map((r) => `- ${r}`).join('\n')));
@@ -1069,16 +1039,6 @@ function renderWrite(p, field, d, mode) {
     if (d.reviewDraft) parts.push(blk('후기 초안', `<div class="md"><p><strong>${esc(d.reviewDraft.title || '')}</strong></p>${mdToHtml(d.reviewDraft.body || '')}</div>`, `${d.reviewDraft.title || ''}\n\n${d.reviewDraft.body || ''}`));
     const all = writePlain(p, field, d);
     parts.push(blk('전체 복사용', `<div class="md small"><p class="muted">지원서에 붙여넣기 좋은 형태로 정리했습니다.</p></div>`, all));
-  } else if (p.id === 'sn-threads') {
-    const posts = d.posts || [];
-    parts.push(blk(`스레드 연속글 (${posts.length}개)`, `<div class="md">${posts.map((x, i) => `<p class="tiny muted">${i + 1}/${posts.length}</p><p>${esc(x.text).replace(/\n/g, '<br>')}</p>`).join('<hr>')}</div>`, posts.map((x, i) => `(${i + 1}/${posts.length})\n${x.text}`).join('\n\n')));
-    parts.push(blk('태그', `<div class="pill-list">${(d.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.tags || []).join(' ')));
-    if (d.replyBait) parts.push(blk('댓글 유도', `<div class="md"><p>${esc(d.replyBait)}</p></div>`, d.replyBait));
-  } else if (p.id === 'sn-instagram') {
-    parts.push(blk('캡션', `<div class="md">${esc(d.caption || '').replace(/\n/g, '<br>')}</div>`, d.caption || ''));
-    parts.push(blk(`해시태그 ${(d.hashtags || []).length}개`, `<div class="pill-list">${(d.hashtags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.hashtags || []).join(' ')));
-    if (d.cta) parts.push(blk('저장 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
-    if (d.altText) parts.push(blk('대체 텍스트', `<div class="md small"><p>${esc(d.altText)}</p></div>`, d.altText));
   } else if (p.id === 'sn-tistory') {
     parts.push(blk('제목', `<div class="md"><p style="font-size:15px;font-weight:800">${esc(d.title || '')}</p>${d.seoTitle ? `<p class="tiny muted">SEO: ${esc(d.seoTitle)}</p>` : ''}</div>`, d.title || ''));
     if (d.metaDescription) parts.push(blk('메타 디스크립션', `<div class="md small"><p>${esc(d.metaDescription)}</p></div>`, d.metaDescription));
@@ -1113,17 +1073,8 @@ function renderWrite(p, field, d, mode) {
     if (tags.length) parts.push(blk(`#키워드 ${tags.length}개`, `<div class="pill-list">${tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, tags.join(' ')));
     if (d.cta) parts.push(blk('예약·문의 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
     const firstLink = (BIZ_LINKS[p.id] || [])[0];
-    parts.push(`<div class="blk">
-      <div class="bh"><b>📋 올리러 가기</b><div class="right"><span class="tag">원클릭</span></div></div>
-      <div class="bb">
-        <div class="row tight">
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.body || '')}" data-copy-label="본문 복사했습니다 ✅">📝 본문 복사</button>
-          <button class="btn btn-sm" type="button" data-copy-text="${esc(tags.join(' '))}" data-copy-label="키워드 복사했습니다 ✅">#️⃣ 키워드 복사</button>
-          ${firstLink ? `<a class="btn btn-sm btn-primary" href="${esc(firstLink.url(p.name))}" target="_blank" rel="noopener">${esc(firstLink.label)} 열기 ↗</a>` : ''}
-        </div>
-        <div class="tiny muted mt6">네이버·당근 모두 앱에서 자동 등록은 막혀 있어(공식 API 없음), 복사해 붙여넣는 방식이 가장 빠릅니다.</div>
-      </div>
-    </div>`);
+    ctx.bizLink = firstLink ? firstLink.url(p.name) : '';
+    ctx.bizLinkLabel = firstLink ? firstLink.label : '';
   } else {
     parts.push(blk('제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
     parts.push(blk('본문', `<div class="md">${mdToHtml(d.body || '')}</div>`, d.body || ''));
@@ -1133,7 +1084,7 @@ function renderWrite(p, field, d, mode) {
   if (d.note) parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.note)}</p></div>`, ''));
   if (d.meta?.note && field !== 'youtube') parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.meta.note)}</p></div>`, ''));
 
-  return resultShell('✍️ 완성 원고', `${p.name}에 맞춰 만들었습니다. 블록별 [복사]로 하나씩 가져가세요.`, parts.join(''), writePlain(p, field, d), mode);
+  return resultShell('✍️ 완성 원고', `${p.name}에 맞춰 만들었습니다. 블록별 [복사]로 하나씩 가져가세요.`, parts.join(''), writePlain(p, field, d), mode, '', ctx);
 }
 
 /* --- 3. 레퍼런스 --- */
@@ -1245,7 +1196,72 @@ ${realText ? `[실제 데이터 — 최근 90일 한국 고조회, 채널별 묶
   return html;
 }
 
-function resultShell(title, summary, body, copyAll, mode, note) {
+/* 플랫폼별 글쓰기·관리창 주소 */
+function platformWriteUrl(p) {
+  const map = {
+    'sn-blog': 'https://blog.naver.com/MyBlog.naver',
+    'sn-tistory': 'https://www.tistory.com/manage/newpost',
+    'sn-threads': 'https://www.threads.net/',
+    'sn-instagram': 'https://www.instagram.com/'
+  };
+  if (map[p.id]) return map[p.id];
+  const biz = BIZ_LINKS[p.id];
+  if (biz && biz[0]) return biz[0].url(p.name);
+  return '';
+}
+
+/* 모든 결과 화면 아래에 붙는 공통 실행 바 — 찾기 → 쓰기 → 만들기/실행 */
+function makeBar(p, ctx = {}, copyAll = '') {
+  if (!p) return '';
+  const f = view.field;
+  const copyBtn = (label, text, primary) => (text
+    ? `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-copy-text="${esc(String(text).slice(0, 4000))}" data-copy-label="${esc(label.replace(/^[^ ]+ /, ''))} 완료 ✅">${esc(label)}</button>`
+    : '');
+  const linkBtn = (label, url, primary) => (url
+    ? `<a class="btn btn-sm${primary ? ' btn-primary' : ''}" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`
+    : '');
+  const items = [];
+  const isVid = f === 'youtube';
+
+  if (isVid && isMusicPlatform(p)) {
+    items.push(copyBtn('📝 Suno 프롬프트 복사', ctx.suno || copyAll));
+    items.push(linkBtn('🎵 수노 BGM', 'https://suno.com/create', true));
+    items.push(linkBtn('🎥 클링 영상', 'https://app.klingai.com/'));
+    items.push(linkBtn('✂️ 브루/캡컷 편집', 'https://vrew.ai/'));
+    items.push(linkBtn('📺 유튜브 스튜디오 업로드', 'https://studio.youtube.com/'));
+  } else if (isVid) {
+    items.push(copyBtn('📝 나레이션 대본 복사', ctx.narration || copyAll));
+    items.push(linkBtn('🎙️ 타입캐스트 음성', 'https://typecast.ai/', true));
+    items.push(copyBtn('🖼️ 장면 프롬프트 복사', ctx.scene || ''));
+    items.push(linkBtn('🎥 클링 영상', 'https://app.klingai.com/'));
+    items.push(linkBtn('🎵 수노 BGM', 'https://suno.com/'));
+    items.push(linkBtn('✂️ 브루/캡컷 편집', 'https://www.capcut.com/ko-kr/'));
+    items.push(linkBtn('📺 유튜브 스튜디오 업로드', 'https://studio.youtube.com/'));
+  } else if (f === 'shop') {
+    items.push(linkBtn('🛍️ 제휴 센터 열기', 'https://partners.coupang.com/', true));
+    items.push(copyBtn('📝 상품명 복사', ctx.product || ''));
+    items.push(`<button class="btn btn-sm" type="button" data-open="youtube:yt-shorts-review">🎬 쇼핑 쇼츠 만들기로 넘기기</button>`);
+  } else if (f === 'giveaway') {
+    items.push(linkBtn('🔗 응모 페이지 열기', ctx.applyUrl || '', true));
+    items.push(`<button class="btn btn-sm" type="button" data-gw-save data-gw-title="${esc(ctx.gwTitle || '')}" data-gw-date="${esc(ctx.gwDate || '')}" data-gw-link="${esc(ctx.applyUrl || '')}">📌 장부에 저장</button>`);
+  } else {
+    // SNS · 본업: 원고 복사 + 해당 플랫폼 글쓰기/관리창
+    items.push(copyBtn('📋 원고 전체 복사', copyAll, true));
+    const u = ctx.bizLink || platformWriteUrl(p);
+    const label = ctx.bizLinkLabel || (p.id === 'sn-blog' ? '네이버 글쓰기 열기' : '글쓰기·관리창 열기');
+    items.push(linkBtn(`🚀 ${label}`, u));
+  }
+  items.push(copyBtn('📋 전체 복사', copyAll));
+
+  return `<div class="blk prod-box" style="margin-top:12px">
+    <div class="bh"><b>🚀 바로 만들기 / 실행하기</b><div class="right"><span class="tag">원클릭</span></div></div>
+    <div class="bb"><div class="row tight">${items.filter(Boolean).join('')}</div>
+      <div class="tiny muted mt6">${f === 'youtube' ? '음성 → 영상 → BGM → 편집·업로드 순서로 붙여넣으면 끝납니다.' : f === 'shop' ? '상품명을 제휴 센터에서 검색해 링크를 만들고, 링크는 본문이 아니라 고정댓글·프로필에 두세요.' : f === 'giveaway' ? '카드별 [📌 응모 장부에 담기]로 원하는 공고만 골라 담을 수 있습니다.' : '복사한 원고를 플랫폼에 붙여넣고, 마지막에 AI 사용 여부를 확인하세요.'}</div>
+    </div>
+  </div>`;
+}
+
+function resultShell(title, summary, body, copyAll, mode, note, ctx = {}) {
   return `<div class="result-head">
       <h4>${esc(title)}</h4>
       <div class="right">
@@ -1255,7 +1271,8 @@ function resultShell(title, summary, body, copyAll, mode, note) {
     </div>
     ${summary ? `<div class="md" style="margin-bottom:10px"><p>${esc(summary)}</p></div>` : ''}
     ${body}
-    ${note ? `<div class="tiny muted mt10">${esc(note)}</div>` : ''}`;
+    ${note ? `<div class="tiny muted mt10">${esc(note)}</div>` : ''}
+    ${makeBar(findPlatform(view.field, view.pid), ctx, copyAll)}`;
 }
 
 function wireResultExtras() { /* 복사는 전역 위임 처리 */ }
