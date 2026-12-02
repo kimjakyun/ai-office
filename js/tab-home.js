@@ -127,7 +127,12 @@ function fieldOf(id) { return FIELDS.find((f) => f.id === id); }
 function systemFor(field, p) {
   const base = '너는 한국의 1인 사업자·크리에이터를 돕는 실전 콘텐츠 전략가다. 교과서적인 말 대신 오늘 바로 실행할 수 있는 구체적인 한국어로 답한다.';
   const map = {
-    biz: `대상은 자균 님의 본업 '반짝반짝홈케어'(대전·세종 에어컨·냉난방기 분해세척 전문)이고, 지금 쓰는 채널은 "${p.name}"(${p.desc || ''})다. ${p.guide || ''} 지역 검색 노출과 문의 전환을 최우선으로 생각한다.`,
+    biz: (() => {
+      const bp = state.bizProfile || {};
+      const who = bp.name ? `"${bp.name}"${bp.category ? `(${bp.category})` : ''}` : '자균 님의 본업 반짝반짝홈케어(대전·세종 에어컨·냉난방기 분해세척 전문)';
+      const local = bp.category || '대전·세종';
+      return `대상은 ${who}이고, 지금 쓰는 채널은 "${p.name}"(${p.desc || ''})다. ${p.guide || ''} 지역(${local}) 검색 노출과 문의 전환을 최우선으로 생각한다. 업체명·지역을 자연스럽게 반복해라.`;
+    })(),
     youtube: `대상 채널은 유튜브 "${p.name}"(${p.desc || ''})다. ${p.guide || ''} 시청 지속시간과 클릭률을 최우선으로 생각한다.`,
     sns: `대상 플랫폼은 "${p.name}"이다. ${p.guide || ''} 이 플랫폼의 알고리즘·문체·길이 관습을 정확히 따른다.`,
     shop: `대상 판매 채널은 "${p.name}"이다. ${p.guide || ''} 과장 없이 실제 구매 전환을 만드는 카피를 쓴다.`,
@@ -410,6 +415,7 @@ function renderPanel() {
       <input type="text" id="pInput" placeholder="${inputPlaceholder()}" value="${esc(pendingWrite?.text || '')}">
     </div>
     ${extraFields(p)}
+    ${view.field === 'biz' ? bizProfileHtml(p) : ''}
     ${currentAction === 'write' && p.id === 'sn-blog' ? photoBoxHtml(p) : ''}
     <div class="row">
       <button class="btn btn-primary" id="pRun" type="button">${runLabel()}</button>
@@ -422,6 +428,7 @@ function renderPanel() {
   $('#pRun').addEventListener('click', () => runAction(currentAction));
   $('#pInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runAction(currentAction); });
   if (p.id === 'sn-blog' && currentAction === 'write') wirePhotoBox();
+  if (view.field === 'biz') wireBizProfile(p);
   if (cached) wireResultExtras();
 
   // 소재·레퍼런스에서 넘어온 경우: 주제를 채우고 곧바로 생성
@@ -432,6 +439,82 @@ function renderPanel() {
     if (inp) inp.value = pending.text;
     if (pending.autoRun) runAction(currentAction);
   }
+}
+
+/* ---- 본업 마케팅: 내 업체 정보(이 기기에만 저장) ---- */
+function bizProfileHtml(p) {
+  const bp = state.bizProfile || {};
+  const stored = String((bp.links || {})[p.id] || '');
+  const target = bizManageTarget(p, stored);
+  return `<div class="photobox biz-box">
+    <div class="row" style="justify-content:space-between">
+      <b class="tiny">🏢 내 업체 정보 <span class="muted">(이 기기 브라우저에만 저장)</span></b>
+      <span class="tiny muted">${esc(p.name)}</span>
+    </div>
+    <div class="grid2 mt10" style="gap:8px">
+      <div class="field" style="margin-bottom:6px"><label for="bizName">업체명</label><input type="text" id="bizName" value="${esc(bp.name || '')}" placeholder="예: 반짝반짝홈케어"></div>
+      <div class="field" style="margin-bottom:6px"><label for="bizCat">업종·지역</label><input type="text" id="bizCat" value="${esc(bp.category || '')}" placeholder="예: 대전 에어컨청소"></div>
+    </div>
+    <div class="field" style="margin-bottom:6px">
+      <label for="bizLink">${esc(bizLinkLabel(p))}</label>
+      <input type="text" id="bizLink" value="${esc(stored)}" placeholder="${esc(bizLinkPlaceholder(p))}">
+    </div>
+    <div class="row tight">
+      <a class="btn btn-sm btn-primary" id="bizOpen" href="${esc(target.url)}" target="_blank" rel="noopener">🔐 ${esc(target.label)} ↗</a>
+      ${target.extra ? `<a class="btn btn-sm" href="${esc(target.extra.url)}" target="_blank" rel="noopener">${esc(target.extra.label)} ↗</a>` : ''}
+    </div>
+    <div class="tiny muted mt6" id="bizHint">${esc(target.hint)}</div>
+  </div>`;
+}
+
+function bizLinkLabel(p) {
+  if (p.id === 'bz-place') return '내 플레이스 ID 또는 링크';
+  if (p.id === 'bz-danggn') return '당근 비즈프로필 ID 또는 링크';
+  if (p.id === 'bz-home') return '내 홈페이지 주소';
+  return '카카오채널·숨고 링크(선택)';
+}
+
+function bizLinkPlaceholder(p) {
+  if (p.id === 'bz-place') return '예: 2047663721 또는 https://m.place.naver.com/place/…';
+  if (p.id === 'bz-danggn') return '예: 3054118 또는 https://business.daangn.com/…';
+  if (p.id === 'bz-home') return '예: https://내도메인.kr';
+  return '예: https://pf.kakao.com/_xxxx 또는 숨고 프로필 링크';
+}
+
+/* 저장된 ID·링크에 맞는 관리·로그인 주소 */
+function bizManageTarget(p, stored) {
+  const s = String(stored || '').trim();
+  const isUrl = /^https?:\/\//i.test(s);
+  const base = (BIZ_LINKS[p.id] || [])[0];
+  const manage = base ? base.url(p.name) : '';
+  const label = base ? base.label : '관리페이지·로그인';
+  if (p.id === 'bz-place') {
+    if (isUrl) return { url: s, label: '내 플레이스 보기', hint: '입력한 링크로 바로 열립니다. 관리는 아래 [스마트플레이스 관리센터]에서 하세요.', extra: manage ? { url: manage, label: '스마트플레이스 관리센터' } : null };
+    if (/^\d{6,}$/.test(s)) return { url: `https://m.place.naver.com/place/${s}`, label: '내 플레이스 보기', hint: `플레이스 ID ${s}로 공개 페이지를 엽니다. 새소식·리뷰 답글은 [스마트플레이스 관리센터]에서 로그인해 작성하세요.`, extra: manage ? { url: manage, label: '스마트플레이스 관리센터' } : null };
+    return { url: manage, label: label, hint: '내 플레이스 ID(숫자)를 넣으면 공개 페이지도 바로 열 수 있습니다.' };
+  }
+  if (p.id === 'bz-home') {
+    return { url: isUrl ? s : 'https://searchadvisor.naver.com/', label: isUrl ? '내 홈페이지 열기' : '서치어드바이저 열기', hint: '홈페이지 주소를 넣으면 바로 열립니다. 구글·빙 등록은 [현황·바로가기] 탭에서 열 수 있습니다.' };
+  }
+  return { url: isUrl ? s : manage, label: isUrl ? '내 페이지 열기' : label, hint: '로그인은 아래 관리페이지에서 합니다. 이 앱은 로그인 정보를 저장하지 않습니다.' };
+}
+
+function wireBizProfile(p) {
+  const bp = state.bizProfile || (state.bizProfile = { name: '', category: '', links: {} });
+  if (!bp.links) bp.links = {};
+  const saveField = (el, key) => {
+    if (!el) return;
+    el.addEventListener('change', () => {
+      if (key === 'link') bp.links[p.id] = el.value.trim().slice(0, 200);
+      else bp[key] = el.value.trim().slice(0, 60);
+      save();
+      toast('업체 정보를 저장했습니다');
+      if (key === 'link') renderPanel();
+    });
+  };
+  saveField($('#bizName'), 'name');
+  saveField($('#bizCat'), 'category');
+  saveField($('#bizLink'), 'link');
 }
 
 /* ---- 네이버 블로그 사진 준비 ---- */
@@ -738,7 +821,11 @@ async function runAction(kind) {
 /* --- 1. 소재 찾기 --- */
 async function runTopic(p, input) {
   const field = view.field;
-  const prompt = `[지시] ${p.name}에서 오늘 바로 만들 수 있는 소재 5개를 뽑아라.
+  const bp = state.bizProfile || {};
+  const bizHint = field === 'biz' && (bp.name || bp.category)
+    ? `\n[업체 정보] ${bp.name || ''}${bp.category ? ` · ${bp.category}` : ''} — 업체명·지역을 제목과 첫 문장에 자연스럽게 반영하라.`
+    : '';
+  const prompt = `[지시] ${p.name}에서 오늘 바로 만들 수 있는 소재 5개를 뽑아라.${bizHint}
 [조건] 서로 각도와 형식이 겹치지 않게. 최근 한국 사용자 반응 기준. 실험적이기보다 바로 실행 가능한 것.
 ${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}`}
 [스키마] {"summary":"한 줄 진단(2문장 이내)","topics":[{"title":"제목 또는 주제","angle":"접근 각도","why":"왜 지금 먹히는지","format":"형식·길이","hook":"첫 문장 또는 첫 컷"}]}`;

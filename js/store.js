@@ -64,6 +64,7 @@ export const DEFAULTS = () => ({
     round2: true
   },
   profile: { category: '', region: '', followers: '', link: '', bio: '' },
+  bizProfile: { name: '', category: '', links: {} },
   platforms: defaultPlatforms(),
   platformMeta: {},
   logs: [],
@@ -112,6 +113,9 @@ function migrate(m) {
   if (!m.settings) m.settings = {};
   if (!m.settings.models) m.settings.models = {};
   if (!m.settings.custom) m.settings.custom = { baseUrl: '', key: '', model: '' };
+  // 본업 마케팅 업체 정보(이 기기에만 저장) — 비어 있으면 그대로 둔다
+  if (!m.bizProfile || typeof m.bizProfile !== 'object') m.bizProfile = { name: '', category: '', links: {} };
+  if (!m.bizProfile.links || typeof m.bizProfile.links !== 'object') m.bizProfile.links = {};
   const gm = m.settings.models.gemini;
   if (!gm || /^gemini-2\.5-flash(-lite)?$/.test(gm)) m.settings.models.gemini = 'gemini-3.5-flash-lite';
   // 기본 제공 툴에 나중에 추가된 필드(요금제·결제 URL 등)를 채워 넣는다
