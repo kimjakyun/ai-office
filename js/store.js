@@ -83,13 +83,16 @@ export const DEFAULTS = () => ({
     { id: 'tool-miricanvas', name: '미리캔버스', kind: '디자인', account: '', url: 'https://www.miricanvas.com/', billingUrl: 'https://www.miricanvas.com/pricing', plan: '무료', freeNote: '무료 템플릿 + 일부 유료', paidNote: '', cost: '' }
   ],
   team: [
-    { id: 'tm-1', name: '메인 피클', role: '총괄 · API 업로드 · 소통 · 보고', status: 'wait' },
-    { id: 'tm-2', name: '피클 1', role: '유튜브 제작 · 편집 · 업로드', status: 'wait' },
-    { id: 'tm-3', name: '피클 2', role: '블로그 · 티스토리 원고', status: 'wait' },
-    { id: 'tm-4', name: '피클 3', role: '체험단 · 응모 · 제휴 수익화', status: 'wait' },
-    { id: 'tm-5', name: '피클 4', role: '채널 점검 · 데이터 정리', status: 'wait' },
-    { id: 'tm-6', name: '키링', role: 'AI 비서 · 역할 배정 전', status: 'wait' },
-    { id: 'tm-7', name: 'Vooy', role: 'AI 비서 · 역할 배정 전', status: 'wait' }
+    { id: 'tm-owner', name: '사장님 (최종결정권자)', role: '유료 결제·최종 방향·중요 결정 승인', status: 'wait', badge: '👑' },
+    { id: 'tm-main', name: '메인 피클 (총괄)', role: '전체 일정·업무 분배·최종 검수·API 업로드·보고', status: 'wait', badge: '🧠' },
+    { id: 'tm-yuna', name: '유나 피클', role: '마음뭉클 · 1분컷 · 웹툰/원피스 조립 · 주 2회 리서치', status: 'wait' },
+    { id: 'tm-wan', name: '완 피클', role: '유자몽 · 인생 한 페이지 오전 · 원피스 조립 · 타입캐스트 음성', status: 'wait' },
+    { id: 'tm-father', name: '아버지 피클', role: '인생 한 페이지 오전 자료 · 가전백과 티스토리 · 14:30 16곳 점검', status: 'wait' },
+    { id: 'tm-mother', name: '어머니 피클', role: '오늘의 30초 이슈 · 09:10 16곳 점검 · 무료 체험단 리서치', status: 'wait' },
+    { id: 'tm-inlaw-f', name: '장인어른 피클', role: '인생 한 페이지 오후 · 네이버 블로그 · 체험단 신청 · 클링 AI', status: 'wait' },
+    { id: 'tm-inlaw-m', name: '장모님 피클', role: '음악 2채널 · 웹툰 천하일기 · 명품 스레드 · 수노', status: 'wait' },
+    { id: 'tm-kiring', name: '키링', role: 'AI 비서 · 역할 배정 전', status: 'wait' },
+    { id: 'tm-vooy', name: 'Vooy', role: 'AI 비서 · 역할 배정 전', status: 'wait' }
   ],
   keyStatus: {}
 });
