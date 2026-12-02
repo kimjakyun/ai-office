@@ -1067,6 +1067,11 @@ function renderWrite(p, field, d, mode) {
       </div>
     </div>`);
   } else {
+    parts.push(blk('제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
+    parts.push(blk('본문', `<div class="md">${mdToHtml(d.body || '')}</div>`, d.body || ''));
+    parts.push(blk('사진 배치', `<div class="md"><ul>${(d.photoPlan || []).map((x) => `<li><strong>${esc(x.after)}</strong> — ${esc(x.shot)} <span class="muted">(${esc(x.caption || '')})</span></li>`).join('')}</ul></div>`, (d.photoPlan || []).map((x) => `- ${x.after}: ${x.shot} (${x.caption || ''})`).join('\n')));
+    parts.push(blk(`#태그 ${(d.tags || []).length}개`, `<div class="pill-list">${(d.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.tags || []).join(' ')));
+  }
   if (d.note) parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.note)}</p></div>`, ''));
   if (d.meta?.note && field !== 'youtube') parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.meta.note)}</p></div>`, ''));
 
