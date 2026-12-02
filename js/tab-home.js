@@ -119,10 +119,16 @@ export function initHome() {
   });
 }
 
+function setHeroVisible(on) {
+  const hero = document.querySelector('#view-home .hero');
+  if (hero) hero.style.display = on ? '' : 'none';
+}
+
 function renderHub() {
   const root = $('#hubRoot');
   if (!root) return;
   view = { field: null, pid: null };
+  setHeroVisible(true);
   root.innerHTML = `<div class="hub-grid">${FIELDS.map(fieldCard).join('')}</div>`;
   // 추가 폼 이벤트
   $$('[data-add-toggle]', root).forEach((btn) => {
@@ -195,6 +201,7 @@ function platBtn(field, p, today) {
 function openPlatform(field, pid) {
   view = { field, pid };
   currentAction = 'topic';
+  setHeroVisible(false);
   renderWork();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

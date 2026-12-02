@@ -82,6 +82,10 @@ function initServiceWorker() {
       if (stateEl) stateEl.textContent = ' · 오프라인 캐시 준비됨';
       reg.addEventListener('updatefound', () => {
         if (stateEl) stateEl.textContent = ' · 새 버전 내려받는 중…';
+        const sw = reg.installing;
+        sw?.addEventListener('statechange', () => {
+          if (sw.state === 'activated' && stateEl) stateEl.textContent = ' · 오프라인 캐시 준비됨';
+        });
       });
     }).catch((err) => {
       if (stateEl) stateEl.textContent = ' · 오프라인 캐시 미지원';
