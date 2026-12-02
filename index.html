@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 비서실 — 내 AI 키로 돌리는 4명의 비서</title>
+<meta name="description" content="유튜브 소재 분석, 원클릭 영상 기획, 상품 카피, AI 회의방, 채널 현황판까지. 내 API 키(BYOK)로 브라우저에서 바로 돌아가는 설치형 AI 비서실.">
+<meta name="theme-color" content="#080b18">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI 비서실">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="34" height="34">
+      <div>
+        <h1>AI 비서실</h1>
+        <div class="sub" id="todayLine">내 AI 키로 돌리는 비서 4명</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="mode-badge" id="modeBadge" type="button" title="모드 전환 (설정실)">
+        <span class="dot"></span><span id="modeBadgeText">데모 모드</span>
+      </button>
+      <button class="icon-btn" id="themeBtn" type="button" title="화면 테마" aria-label="화면 테마 전환">🌙</button>
+    </div>
+  </div>
+</div>
+
+<nav class="tabbar" role="tablist" aria-label="주요 메뉴">
+  <button class="tabbtn" role="tab" data-tab="home" aria-selected="true" aria-controls="view-home"><span class="ic">⚡</span><span class="tx">실행실</span></button>
+  <button class="tabbtn" role="tab" data-tab="meeting" aria-selected="false" aria-controls="view-meeting"><span class="ic">🗣️</span><span class="tx">회의방</span></button>
+  <button class="tabbtn" role="tab" data-tab="dash" aria-selected="false" aria-controls="view-dash"><span class="ic">📊</span><span class="tx">현황판</span></button>
+  <button class="tabbtn" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings"><span class="ic">🔑</span><span class="tx">설정실</span></button>
+</nav>
+
+<main class="wrap">
+<!-- ============================ 1. 실행실 (계층형 허브) ============================ -->
+<section class="view active" id="view-home" role="tabpanel" aria-labelledby="tab-home">
+  <div class="hero">
+    <div class="eyebrow">One-click Hub</div>
+    <h2>분야 → 플랫폼 → 버튼 4개, 끝.</h2>
+    <p>유튜브 · SNS · 상품 소싱 · 응모·협찬, 어디를 눌러도 <b>소재 찾기 · 글/대본 쓰기 · 레퍼런스 · 현황·메모</b>가 똑같이 열립니다. 내 채널과 플랫폼은 직접 추가·수정할 수 있습니다.</p>
+    <div class="hero-chips" id="heroChips"></div>
+  </div>
+  <div id="hubRoot"></div>
+</section>
+
+<!-- ============================ 2. AI 회의방 ============================ -->
+<section class="view" id="view-meeting" role="tabpanel" aria-labelledby="tab-meeting">
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">🗣️</div>
+      <div>
+        <h3>AI 회의방 — 비서 4명이 먼저 토론하고 보고합니다</h3>
+        <div class="desc">지시 1줄 → 각 비서 의견 → 상호 피드백 → 총괄 팀장의 [실행 요약 카드]</div>
+      </div>
+      <div class="right">
+        <button class="btn btn-sm btn-ghost" id="meetingClear" type="button">대화 비우기</button>
+      </div>
+    </div>
+    <div class="row tight" id="meetingPersonas"></div>
+    <div id="chat" class="chat mt14" aria-live="polite"></div>
+
+    <div class="directive-bar" id="directiveBar">
+      <div class="row" style="flex-wrap:nowrap">
+        <span class="rb"></span>
+        <input type="text" id="directiveInput" placeholder="사장님 지시 1줄 — 예: 이번 주 쇼츠 3편 소재 뽑아줘" style="border-radius:11px">
+        <button class="btn btn-primary" id="directiveSend" type="button" aria-label="회의 시작">전송</button>
+      </div>
+      <div class="row tight mt6" style="justify-content:space-between">
+        <div class="row tight">
+          <button class="chip" data-directive="이번 주 유튜브 쇼츠 소재 3편 뽑아줘">이번 주 쇼츠 3편</button>
+          <button class="chip" data-directive="이번 달 수익화 1순위 하나만 정해서 실행안 줘">수익화 1순위</button>
+          <button class="chip" data-directive="지금 뜨는 주제로 채널 기획 하나 잡아줘">뜨는 주제</button>
+        </div>
+        <button class="chip" id="round2Toggle" type="button" aria-pressed="true">2라운드 피드백</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="meetingHistoryCard">
+    <div class="card-head">
+      <div class="ic">📌</div>
+      <div><h3>지난 회의 보고서</h3><div class="desc">요약 카드는 현황판 체크리스트로 바로 보낼 수 있습니다</div></div>
+    </div>
+    <div id="meetingHistory"></div>
+  </div>
+</section>
+
+<!-- ============================ 3. 현황판 ============================ -->
+<section class="view" id="view-dash" role="tabpanel" aria-labelledby="tab-dash">
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">📡</div>
+      <div>
+        <h3>내 채널 현황</h3>
+        <div class="desc">YouTube Data API 키 + 채널 @핸들 또는 UC… ID</div>
+      </div>
+      <div class="right"><span class="sts" id="ytKeyState" data-s="wait"><i></i><span>키 확인 필요</span></span></div>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="dashChannel" placeholder="@내채널 또는 UC로 시작하는 채널 ID">
+      <button class="btn btn-primary" id="dashLoad" type="button">불러오기</button>
+    </div>
+    <div class="loader" id="dashLoader"><span class="spin"></span><span>유튜브에서 채널 정보를 가져오는 중…</span></div>
+    <div class="notice mt10" id="dashNotice">채널을 연결하면 구독자·총조회수·최근 영상 반응을 실제 API로 읽어옵니다.</div>
+    <div id="dashChannelBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">✅</div>
+      <div><h3>오늘의 실행 체크리스트</h3><div class="desc" id="checkDateLabel">오늘</div></div>
+      <div class="right"><span class="tiny muted" id="checkProgress">0 / 0</span></div>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="checkInput" placeholder="할 일을 입력하고 Enter">
+      <button class="btn btn-primary" id="checkAdd" type="button">추가</button>
+    </div>
+    <div id="checkList" class="mt10"></div>
+    <div class="row mt10">
+      <button class="btn btn-sm btn-ghost" id="checkClearDone" type="button">완료 항목 정리</button>
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-ghost" id="checkFromMeeting" type="button">회의 보고서에서 가져오기</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">⏳</div>
+      <div><h3>체험단 · 수익화 D-Day</h3><div class="desc">발표일·정산일·목표일을 한 화면에</div></div>
+    </div>
+    <div class="grid2" style="gap:8px">
+      <div class="field"><label for="msTitle">일정 이름</label><input type="text" id="msTitle" placeholder="예: 애드포스트 첫 정산"></div>
+      <div class="field"><label for="msDate">날짜</label><input type="date" id="msDate"></div>
+    </div>
+    <button class="btn btn-sm btn-primary" id="msAdd" type="button">＋ 수익화 일정 추가</button>
+    <div id="msList" class="mt14"></div>
+  </div>
+</section>
+
+<!-- ============================ 4. 설정실 ============================ -->
+<section class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings">
+  <div class="hero">
+    <div class="eyebrow">BYOK · Bring Your Own Key</div>
+    <h2>내 열쇠로, 내 브라우저에서만</h2>
+    <p>입력한 API 키는 <b>이 기기의 브라우저 저장소(localStorage)</b>에만 남고, 제가 운영하는 서버로는 아무것도 보내지 않습니다. AI 요청은 브라우저에서 각 사 API로 곧장 갑니다.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">🎚️</div>
+      <div><h3>실행 모드</h3><div class="desc">키가 없어도 데모로 모든 기능을 체험할 수 있습니다</div></div>
+    </div>
+    <div class="seg" id="modeSeg">
+      <button type="button" data-mode="auto" aria-pressed="true">자동</button>
+      <button type="button" data-mode="demo" aria-pressed="false">데모</button>
+      <button type="button" data-mode="live" aria-pressed="false">실전 API</button>
+    </div>
+    <div class="notice mt10" id="modeNotice"></div>
+    <div class="field mt10">
+      <label for="preferredProvider">기본 AI 제공자</label>
+      <select id="preferredProvider">
+        <option value="auto">자동 (키가 있는 것 우선)</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI (GPT)</option>
+        <option value="anthropic">Anthropic (Claude)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Gemini -->
+  <details class="acc" open>
+    <summary><span class="ic">✨</span>Google Gemini API Key <span class="sts" id="st-gemini" data-s="wait" style="margin-left:auto"><i></i><span>미확인</span></span></summary>
+    <div class="acc-body">
+      <div class="field">
+        <label for="key-gemini">API 키</label>
+        <div class="keyrow">
+          <input type="password" id="key-gemini" data-key="gemini" placeholder="AIza…" autocomplete="off" spellcheck="false">
+          <button class="btn btn-sm btn-ghost" data-reveal="key-gemini" type="button">보기</button>
+        </div>
+        <div class="hint">무료 티어로 바로 테스트 가능 · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> 에서 발급</div>
+      </div>
+      <div class="field">
+        <label for="model-gemini">모델</label>
+        <div class="row" style="flex-wrap:nowrap">
+          <input type="text" id="model-gemini" data-model="gemini" placeholder="gemini-2.5-flash">
+          <button class="btn btn-sm" data-test="gemini" type="button">연결 테스트</button>
+        </div>
+        <div class="hint">모델명이 바뀌었다면 [연결 테스트]가 사용 가능한 모델을 찾아 자동으로 채워 줍니다.</div>
+      </div>
+    </div>
+  </details>
+
+  <!-- OpenAI -->
+  <details class="acc">
+    <summary><span class="ic">🤖</span>OpenAI (GPT) API Key <span class="sts" id="st-openai" data-s="wait" style="margin-left:auto"><i></i><span>미확인</span></span></summary>
+    <div class="acc-body">
+      <div class="field">
+        <label for="key-openai">API 키</label>
+        <div class="keyrow">
+          <input type="password" id="key-openai" data-key="openai" placeholder="sk-…" autocomplete="off" spellcheck="false">
+          <button class="btn btn-sm btn-ghost" data-reveal="key-openai" type="button">보기</button>
+        </div>
+        <div class="hint"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a> · 브라우저 직접 호출(CORS) 지원</div>
+      </div>
+      <div class="field">
+        <label for="model-openai">모델</label>
+        <div class="row" style="flex-wrap:nowrap">
+          <input type="text" id="model-openai" data-model="openai" placeholder="gpt-4o-mini">
+          <button class="btn btn-sm" data-test="openai" type="button">연결 테스트</button>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- Anthropic -->
+  <details class="acc">
+    <summary><span class="ic">🧠</span>Anthropic (Claude) API Key <span class="sts" id="st-anthropic" data-s="wait" style="margin-left:auto"><i></i><span>미확인</span></span></summary>
+    <div class="acc-body">
+      <div class="field">
+        <label for="key-anthropic">API 키</label>
+        <div class="keyrow">
+          <input type="password" id="key-anthropic" data-key="anthropic" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+          <button class="btn btn-sm btn-ghost" data-reveal="key-anthropic" type="button">보기</button>
+        </div>
+        <div class="hint"><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> · 브라우저 직접 호출 헤더(<code>anthropic-dangerous-direct-browser-access</code>) 사용</div>
+      </div>
+      <div class="field">
+        <label for="model-anthropic">모델</label>
+        <div class="row" style="flex-wrap:nowrap">
+          <input type="text" id="model-anthropic" data-model="anthropic" placeholder="claude-sonnet-4-5">
+          <button class="btn btn-sm" data-test="anthropic" type="button">연결 테스트</button>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- YouTube -->
+  <details class="acc">
+    <summary><span class="ic">▶️</span>YouTube Data API v3 Key <span class="sts" id="st-youtube" data-s="wait" style="margin-left:auto"><i></i><span>미확인</span></span></summary>
+    <div class="acc-body">
+      <div class="field">
+        <label for="key-youtube">API 키</label>
+        <div class="keyrow">
+          <input type="password" id="key-youtube" data-key="youtube" placeholder="AIza…" autocomplete="off" spellcheck="false">
+          <button class="btn btn-sm btn-ghost" data-reveal="key-youtube" type="button">보기</button>
+        </div>
+        <div class="hint">Google Cloud Console → API 및 서비스 → <b>YouTube Data API v3</b> 사용 설정 후 키 생성. 무료 일일 할당량 10,000 units (검색 1회 ≈ 100 units)</div>
+      </div>
+      <button class="btn btn-sm" data-test="youtube" type="button">연결 테스트</button>
+    </div>
+  </details>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">🧰</div>
+      <div><h3>외부 제작 툴 런처</h3><div class="desc">계정·크레딧 메모를 적어두면 다음에 바로 확인</div></div>
+    </div>
+    <div id="toolLauncher"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">💾</div>
+      <div><h3>데이터 관리</h3><div class="desc">모든 기록은 이 기기에만 저장됩니다</div></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-sm" id="dataExport" type="button">⬇️ 내 데이터 내보내기(JSON)</button>
+      <button class="btn btn-sm" id="dataImportBtn" type="button">⬆️ 가져오기</button>
+      <input type="file" id="dataImport" accept="application/json,.json" class="hidden">
+      <button class="btn btn-sm btn-ghost" id="dataWipe" type="button" style="color:var(--bad)">전체 초기화</button>
+    </div>
+    <div class="hint mt6">키까지 포함해 내보내지 않으려면, 내보내기 후 메모장에서 <code>keys</code> 부분을 지우세요.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">📲</div>
+      <div><h3>폰에 앱으로 설치</h3><div class="desc">홈 화면에 추가하면 주소창 없이 전체 화면으로 실행</div></div>
+    </div>
+    <div class="md small">
+      <h5>Android (Chrome)</h5>
+      <ul><li>오른쪽 위 <b>⋮</b> → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b></li><li>설치 후 홈 화면 아이콘으로 바로 실행</li></ul>
+      <h5>iPhone (Safari)</h5>
+      <ul><li>아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b> → 추가</li></ul>
+      <h5>PC (Chrome/Edge)</h5>
+      <ul><li>주소창 오른쪽 <b>설치</b> 아이콘 → 설치</li></ul>
+    </div>
+    <div class="hr"></div>
+    <div class="tiny muted">
+      AI 비서실 v<span id="appVersion">1.0.0</span> · 서버·DB 없음 · 오프라인에서도 화면은 열립니다(인터넷이 필요할 때는 API 호출뿐).
+      <span id="swState"></span>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

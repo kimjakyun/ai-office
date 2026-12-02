@@ -1,0 +1,217 @@
+/* 저장소: 모든 데이터는 이 브라우저의 localStorage에만 남습니다. */
+
+const STORAGE_KEY = 'ai-office.v1';
+
+export const FIELDS = [
+  { id: 'youtube', label: '유튜브', emoji: '📺', desc: '쇼츠·롱폼·리뷰·이슈 채널별 제작' },
+  { id: 'sns', label: 'SNS', emoji: '📱', desc: '블로그·티스토리·스레드·인스타' },
+  { id: 'shop', label: '상품 소싱', emoji: '🛍️', desc: '쿠팡·네이버·오늘의집·토스·알리' },
+  { id: 'giveaway', label: '응모·협찬', emoji: '🎁', desc: '체험단·경품·브랜드 협찬' }
+];
+
+export function defaultPlatforms() {
+  return {
+    youtube: [
+      { id: 'yt-shorts-review', name: '쇼츠 리뷰·생활꿀템', desc: '제품·살림템 45~55초 리뷰', guide: '실사용 후기, 전후 비교, 구매 링크는 고정댓글에', channelId: '' },
+      { id: 'yt-shorts-story', name: '감동실화 쇼츠', desc: '사연·감동 60초 스토리', guide: '1인칭 사연, 반전 결말, 자막 중심, 잔잔한 BGM', channelId: '' },
+      { id: 'yt-shorts-movie', name: '영화요약 쇼츠', desc: '영화 줄거리 50~55초 요약', guide: '스포일러 경고, 핵심 갈등 3단계, 저작권 안전을 위해 스틸컷 최소화', channelId: '' },
+      { id: 'yt-senior-long', name: '시니어 롱폼', desc: '8~12분 인생·추억 이야기', guide: '천천히 또박또박, 큰 자막, 광고 삽입 지점 고려, 60대 이상 시청자', channelId: '' },
+      { id: 'yt-webtoon', name: '웹툰·애니 해설', desc: '작품 해설·결말 분석', guide: '스포일러 구간 표시, 인물 관계 정리, 컷별 해설', channelId: '' },
+      { id: 'yt-issue30', name: '30초 이슈', desc: '오늘의 이슈 30초 브리핑', guide: '팩트만, 출처 표기, 감정 자극 최소화, 30초 엄수', channelId: '' },
+      { id: 'yt-bgm', name: 'BGM·음악 채널', desc: '1시간 플레이리스트·수익화', guide: '분위기 설명, 트랙리스트, 저작권 안전 음원, 썸네일 무드', channelId: '' }
+    ],
+    sns: [
+      { id: 'sn-blog', name: '네이버 블로그', desc: '검색 상위노출 정보+후기 글', guide: '제목 앞 키워드, 소제목 5개, 사진 10~15장 배치, #태그 15개', custom: false },
+      { id: 'sn-tistory', name: '티스토리', desc: 'SEO 정보글·애드센스', guide: '검색 의도 정면 대응, H2/H3 구조, 도입 3줄 요약, 표 활용', custom: false },
+      { id: 'sn-threads', name: '스레드', desc: '짧은 반말·음슴체 연속글', guide: '1~2줄 문장, 첫 줄 훅, 마지막에 질문으로 댓글 유도, 해시태그 1~2개', custom: false },
+      { id: 'sn-instagram', name: '인스타그램', desc: '릴스 캡션·해시태그 20개', guide: '첫 줄 후킹, 줄바꿈으로 호흡, 저장 유도 CTA, 해시태그 20개(대형5·중형10·소형5)', custom: false }
+    ],
+    shop: [
+      { id: 'sh-coupang', name: '쿠팡', desc: '쿠팡파트너스 제휴', guide: '쿠팡파트너스 링크, 가격·배송 강조, 구매 전환 카피' },
+      { id: 'sh-naver', name: '네이버', desc: '네이버쇼핑·스마트스토어', guide: '검색 키워드 중심, 정보성 비교, 리뷰 신뢰' },
+      { id: 'sh-ohou', name: '오늘의집', desc: '인테리어·살림 감성', guide: '실사용 사진 중심, 공간 연출, 감성 문체' },
+      { id: 'sh-toss', name: '토스', desc: '토스 쇼핑·혜택', guide: '가격·혜택·간편결제 강조, 짧은 문장' },
+      { id: 'sh-aliexpress', name: '알리익스프레스', desc: '가성비 직구', guide: '가격 메리트, 배송 기간 고지, 품질 리스크 솔직하게' }
+    ],
+    giveaway: [
+      { id: 'gw-free', name: '무료 체험단', desc: '제품·매장 방문형 체험', guide: '지원 동기·콘텐츠 계획·일정 준수 강조' },
+      { id: 'gw-prize', name: '경품 응모', desc: '이벤트·경품 당첨', guide: '짧고 진솔한 한마디, 과장 금지' },
+      { id: 'gw-brand', name: '브랜드 협찬', desc: '기업 협찬·광고 제안', guide: '매체 소개·도달률·제작 역량, 공정위 문구 포함' }
+    ]
+  };
+}
+
+export const DEFAULTS = () => ({
+  version: 1,
+  settings: {
+    mode: 'auto',            // auto | demo | live
+    provider: 'auto',        // auto | gemini | openai | anthropic
+    theme: 'dark',           // dark | light | auto
+    keys: { gemini: '', openai: '', anthropic: '', youtube: '' },
+    models: {
+      gemini: 'gemini-2.5-flash',
+      openai: 'gpt-4o-mini',
+      anthropic: 'claude-sonnet-4-5'
+    },
+    round2: true
+  },
+  profile: { category: '', region: '', followers: '', link: '', bio: '' },
+  platforms: defaultPlatforms(),
+  platformMeta: {},
+  logs: [],
+  channel: null,
+  tasks: {},
+  giveaways: [],
+  milestones: [],
+  meetings: [],
+  tools: {},
+  keyStatus: {}
+});
+
+function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+
+function merge(base, extra) {
+  if (!isObj(base)) return extra === undefined ? base : extra;
+  const out = Array.isArray(base) ? base.slice() : { ...base };
+  if (!isObj(extra)) return out;
+  for (const k of Object.keys(extra)) {
+    out[k] = isObj(base[k]) && isObj(extra[k]) ? merge(base[k], extra[k]) : extra[k];
+  }
+  return out;
+}
+
+export const state = DEFAULTS();
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return state;
+    const parsed = JSON.parse(raw);
+    const merged = merge(DEFAULTS(), parsed);
+    Object.keys(state).forEach((k) => { delete state[k]; });
+    Object.assign(state, merged);
+  } catch (e) {
+    console.warn('저장된 데이터를 읽지 못했습니다:', e);
+  }
+  return state;
+}
+
+let saveTimer = null;
+export function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.error('저장 실패', e);
+      if (String(e).includes('Quota')) alert('브라우저 저장 공간이 가득 찼습니다. 설정실에서 데이터를 정리해 주세요.');
+    }
+  }, 120);
+}
+
+export function saveNow() {
+  clearTimeout(saveTimer);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.error(e); }
+}
+
+export function exportJson() {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importJson(text) {
+  const parsed = JSON.parse(text);
+  if (!isObj(parsed)) throw new Error('JSON 객체가 아닙니다.');
+  const merged = merge(DEFAULTS(), parsed);
+  Object.keys(state).forEach((k) => { delete state[k]; });
+  Object.assign(state, merged);
+  saveNow();
+}
+
+export function wipe() {
+  localStorage.removeItem(STORAGE_KEY);
+  const fresh = DEFAULTS();
+  Object.keys(state).forEach((k) => { delete state[k]; });
+  Object.assign(state, fresh);
+  saveNow();
+}
+
+/* ---------- API 키 ---------- */
+export function getKey(name) {
+  return (state.settings.keys[name] || '').trim();
+}
+export function setKey(name, value) {
+  state.settings.keys[name] = String(value || '').trim();
+  save();
+}
+export function hasAiKey(p) {
+  if (p) return !!getKey(p);
+  return ['gemini', 'openai', 'anthropic'].some((x) => !!getKey(x));
+}
+export function hasYtKey() { return !!getKey('youtube'); }
+
+/* ---------- 플랫폼(분야별 세부 채널) ---------- */
+export function platformsOf(field) {
+  if (!state.platforms || !Array.isArray(state.platforms[field])) state.platforms[field] = [];
+  return state.platforms[field];
+}
+
+export function findPlatform(field, id) {
+  return platformsOf(field).find((p) => p.id === id) || null;
+}
+
+export function addPlatform(field, data) {
+  const p = {
+    id: `c-${uidLike()}`,
+    name: String(data.name || '').trim().slice(0, 30) || '새 플랫폼',
+    desc: String(data.desc || '').trim().slice(0, 60),
+    guide: String(data.guide || '').trim().slice(0, 200),
+    channelId: String(data.channelId || '').trim(),
+    custom: true
+  };
+  platformsOf(field).push(p);
+  save();
+  return p;
+}
+
+export function updatePlatform(field, id, patch) {
+  const p = findPlatform(field, id);
+  if (!p) return null;
+  Object.assign(p, patch);
+  save();
+  return p;
+}
+
+export function deletePlatform(field, id) {
+  const list = platformsOf(field);
+  const i = list.findIndex((p) => p.id === id);
+  if (i >= 0) list.splice(i, 1);
+  delete state.platformMeta[id];
+  save();
+}
+
+export function resetPlatforms(field) {
+  state.platforms[field] = defaultPlatforms()[field];
+  save();
+}
+
+export function platformMeta(id) {
+  if (!state.platformMeta[id]) state.platformMeta[id] = { memo: '', done: {}, updatedAt: null };
+  const m = state.platformMeta[id];
+  if (!m.done) m.done = {};
+  return m;
+}
+
+function uidLike() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+/* ---------- 생성 기록 ---------- */
+export function addLog(entry) {
+  state.logs.unshift({ id: uidLike(), ts: Date.now(), ...entry });
+  if (state.logs.length > 300) state.logs.length = 300;
+  save();
+}
+
+export function logsOf(pid, limit = 8) {
+  return (state.logs || []).filter((l) => l.pid === pid).slice(0, limit);
+}

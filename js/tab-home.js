@@ -1,0 +1,1125 @@
+/* 실행실 — 분야 → 플랫폼 → 4개 원클릭 액션 */
+import {
+  state, FIELDS, platformsOf, findPlatform, addPlatform, updatePlatform, deletePlatform,
+  platformMeta, addLog, logsOf, hasYtKey, getKey, save
+} from './store.js';
+import {
+  $, $$, esc, toast, copyText, mdToHtml, dateKey, relDate, todayKo, errorNotice,
+  compact, fmtNum
+} from './ui.js';
+import { askJson, askText, resolveMode, pickProvider } from './providers.js';
+import {
+  demoTopics, demoBench, demoWrite, demoVideo, demoShop, demoApply, demoNeighbor, demoCommentReply
+} from './demo.js';
+import { ytReady, getChannel, searchTrending, getRecentVideos, durationText, getComments, videoUrl, studioVideoUrl } from './youtube.js';
+
+let view = { field: null, pid: null };
+let currentAction = 'topic';
+const resultCache = new Map();
+let memoryLogs = [];
+let photos = [];            // 네이버 블로그 사진(메모리 전용, 기기 밖으로 나가지 않음)
+let ytStatus = null;        // { ch, recent, activeVideo, comments }
+
+const BASE_ACTIONS = [
+  { id: 'topic', em: '🔍', label: '소재 찾기', desc: '오늘 쓸 주제 5개' },
+  { id: 'write', em: '✍️', label: '글·대본 쓰기', desc: '플랫폼 맞춤 원고' },
+  { id: 'bench', em: '🔥', label: '레퍼런스', desc: '잘 되는 공식 분석' },
+  { id: 'status', em: '📋', label: '현황·메모', desc: '완료 체크·기록' }
+];
+
+function actionsFor(p) {
+  if (p?.id === 'sn-blog') {
+    return [
+      ...BASE_ACTIONS.slice(0, 2),
+      { id: 'neighbor', em: '💬', label: '이웃소통·답글', desc: '댓글·답글 초안' },
+      ...BASE_ACTIONS.slice(2)
+    ];
+  }
+  return BASE_ACTIONS;
+}
+
+const SHOP_LINKS = {
+  'sh-coupang': [
+    { label: '쿠팡 검색', url: (q) => `https://www.coupang.com/np/search?q=${encodeURIComponent(q)}` },
+    { label: '쿠팡파트너스', url: () => 'https://partners.coupang.com/' }
+  ],
+  'sh-naver': [
+    { label: '네이버쇼핑', url: (q) => `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(q)}` },
+    { label: '스마트스토어 센터', url: () => 'https://sell.smartstore.naver.com/' }
+  ],
+  'sh-ohou': [
+    { label: '오늘의집 검색', url: (q) => `https://ohou.se/search?query=${encodeURIComponent(q)}` }
+  ],
+  'sh-toss': [
+    { label: '토스', url: () => 'https://toss.im/' }
+  ],
+  'sh-aliexpress': [
+    { label: '알리 검색', url: (q) => `https://ko.aliexpress.com/w/wholesale-${encodeURIComponent(q)}.html` }
+  ]
+};
+
+const GIVEAWAY_LINKS = [
+  { label: '택배의여왕', url: 'https://tqueens.net/' },
+  { label: '더베스트 체험단(어메이커스)', url: 'https://bestreview.amakers.co.kr/' },
+  { label: '레뷰', url: 'https://www.revu.net/' }
+];
+
+/* ---------------- 공통 ---------------- */
+function fieldOf(id) { return FIELDS.find((f) => f.id === id); }
+
+function systemFor(field, p) {
+  const base = '너는 한국의 1인 사업자·크리에이터를 돕는 실전 콘텐츠 전략가다. 교과서적인 말 대신 오늘 바로 실행할 수 있는 구체적인 한국어로 답한다.';
+  const map = {
+    youtube: `대상 채널은 유튜브 "${p.name}"(${p.desc || ''})다. ${p.guide || ''} 시청 지속시간과 클릭률을 최우선으로 생각한다.`,
+    sns: `대상 플랫폼은 "${p.name}"이다. ${p.guide || ''} 이 플랫폼의 알고리즘·문체·길이 관습을 정확히 따른다.`,
+    shop: `대상 판매 채널은 "${p.name}"이다. ${p.guide || ''} 과장 없이 실제 구매 전환을 만드는 카피를 쓴다.`,
+    giveaway: `대상은 "${p.name}"이다. ${p.guide || ''} 운영자가 '이 사람에게 맡기고 싶다'고 느끼는 지원글을 쓴다.`
+  };
+  return `${base} ${map[field] || ''}`;
+}
+
+function inputValue() {
+  const el = $('#pInput');
+  return el ? el.value.trim() : '';
+}
+
+function setCache(html) {
+  resultCache.set(`${view.field}:${view.pid}:${currentAction}`, html);
+}
+
+function logEntry(action, title, text) {
+  const p = findPlatform(view.field, view.pid);
+  addLog({ field: view.field, pid: view.pid, platformName: p?.name || '', action, title: String(title || '').slice(0, 90), text: String(text || '').slice(0, 4000) });
+  memoryLogs = logsOf(view.pid, 8);
+}
+
+/* ---------------- 허브 ---------------- */
+export function initHome() {
+  renderHub();
+  const chips = $('#heroChips');
+  if (chips) {
+    chips.innerHTML = FIELDS.map((f) => `<button class="chip" data-jump="${f.id}">${f.emoji} ${f.label}</button>`).join('');
+    chips.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-jump]');
+      if (!b) return;
+      const card = document.querySelector(`.fieldcard[data-field="${b.dataset.jump}"]`);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.outline = '2px solid var(--accent)';
+        setTimeout(() => { card.style.outline = ''; }, 1200);
+      }
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) {
+      const [field, pid] = open.dataset.open.split(':');
+      openPlatform(field, pid);
+    }
+  });
+}
+
+function renderHub() {
+  const root = $('#hubRoot');
+  if (!root) return;
+  view = { field: null, pid: null };
+  root.innerHTML = `<div class="hub-grid">${FIELDS.map(fieldCard).join('')}</div>`;
+  // 추가 폼 이벤트
+  $$('[data-add-toggle]', root).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const panel = document.getElementById(`add-${btn.dataset.addToggle}`);
+      panel.classList.toggle('show');
+      if (panel.classList.contains('show')) panel.querySelector('input')?.focus();
+    });
+  });
+  $$('[data-addsubmit]', document).forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const field = btn.dataset.addsubmit;
+      const panel = document.getElementById(`add-${field}`);
+      const name = panel.querySelector('[name="name"]').value.trim();
+      if (!name) { toast('이름을 입력해 주세요'); return; }
+      const data = {
+        name,
+        desc: panel.querySelector('[name="desc"]')?.value.trim() || '',
+        guide: panel.querySelector('[name="guide"]')?.value.trim() || '',
+        channelId: panel.querySelector('[name="channelId"]')?.value.trim() || ''
+      };
+      const p = addPlatform(field, data);
+      toast(`"${p.name}" 추가했습니다`);
+      renderHub();
+    });
+  });
+}
+
+function fieldCard(f) {
+  const list = platformsOf(f.id);
+  const today = dateKey();
+  return `<div class="fieldcard" data-field="${f.id}">
+    <div class="fh">
+      <div class="femoji">${f.emoji}</div>
+      <div><h3>${f.label}</h3><div class="fdesc">${f.desc}</div></div>
+      <button class="btn btn-sm btn-ghost fadd" data-add-toggle="${f.id}" type="button">＋ 추가</button>
+    </div>
+    <div class="plats">
+      ${list.map((p) => platBtn(f.id, p, today)).join('') || '<div class="empty">아직 없습니다. ＋ 추가로 만드세요.</div>'}
+    </div>
+    <div class="addpanel" id="add-${f.id}">
+      <div class="field"><label>이름</label><input type="text" name="name" placeholder="${f.id === 'youtube' ? '예: 쇼츠 브이로그' : f.id === 'sns' ? '예: 유튜브 커뮤니티' : f.id === 'shop' ? '예: 11번가' : '예: 지역 맛집 체험단'}"></div>
+      <div class="field"><label>한 줄 설명</label><input type="text" name="desc" placeholder="이 플랫폼에서 하는 일"></div>
+      <div class="field"><label>이 플랫폼만의 규칙 (AI에게 지시할 말)</label><input type="text" name="guide" placeholder="예: 반말 유지, 30초 이내, 단점 1개 필수"></div>
+      ${f.id === 'youtube' ? '<div class="field"><label>채널 @핸들 (선택)</label><input type="text" name="channelId" placeholder="@myhandle 또는 UC…"></div>' : ''}
+      <div class="row"><button class="btn btn-sm btn-primary" data-addsubmit="${f.id}" type="button">추가</button></div>
+    </div>
+  </div>`;
+}
+
+function platBtn(field, p, today) {
+  const done = platformMeta(p.id).done?.[today];
+  const linked = field === 'youtube' && p.channelId;
+  const logs = logsOf(p.id, 1).length;
+  return `<button class="plat ${done ? 'done' : ''}" data-open="${field}:${p.id}" type="button">
+    <span style="min-width:0;flex:1">
+      <span class="pname">${esc(p.name)}</span>
+      <span class="pdesc">${esc(p.desc || '바로 열기')}</span>
+    </span>
+    ${linked ? '<span class="pmeta">연동</span>' : ''}
+    ${logs ? '<span class="pmeta" style="color:var(--muted)">기록</span>' : ''}
+    <span class="pgo">${done ? '✓' : '›'}</span>
+  </button>`;
+}
+
+/* ---------------- 작업실 ---------------- */
+function openPlatform(field, pid) {
+  view = { field, pid };
+  currentAction = 'topic';
+  renderWork();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderWork() {
+  const f = fieldOf(view.field);
+  const p = findPlatform(view.field, view.pid);
+  if (!f || !p) { renderHub(); return; }
+  const root = $('#hubRoot');
+  root.innerHTML = `
+    <div class="workbar">
+      <button class="back" id="hubBack" type="button">← 실행실</button>
+      <div class="crumb">${f.emoji} ${f.label} · <b>${esc(p.name)}</b></div>
+    </div>
+    <div class="card">
+      <div class="workhead">
+        <div class="ic">${f.emoji}</div>
+        <div style="min-width:0">
+          <h2>${esc(p.name)}</h2>
+          <div class="sub">${esc(p.desc || f.desc)}${p.custom ? ' · 내가 추가' : ''}</div>
+        </div>
+        <div class="tools">
+          <button class="mini-ic" id="pEdit" title="이름·설명 수정" type="button">✏️</button>
+          <button class="mini-ic" id="pDel" title="삭제" type="button">🗑</button>
+        </div>
+      </div>
+      <div class="renamebox" id="renameBox">
+        <input type="text" id="rnName" value="${esc(p.name)}" aria-label="이름">
+        <input type="text" id="rnDesc" value="${esc(p.desc || '')}" aria-label="설명">
+        <button class="btn btn-sm btn-primary" id="rnSave" type="button">저장</button>
+        <button class="btn btn-sm btn-ghost" id="rnCancel" type="button">취소</button>
+      </div>
+      <div class="actions4">
+        ${actionsFor(p).map((a) => `<button class="act" data-act="${a.id}" aria-pressed="${a.id === currentAction}" type="button">
+          <span class="em">${a.em}</span><b>${a.label}</b><small>${a.desc}</small>
+        </button>`).join('')}
+      </div>
+      <div class="panel" id="panel"></div>
+    </div>`;
+
+  $('#hubBack').addEventListener('click', () => renderHub());
+  $$('[data-act]', root).forEach((b) => b.addEventListener('click', () => {
+    currentAction = b.dataset.act;
+    $$('[data-act]', root).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.act === currentAction)));
+    renderPanel();
+  }));
+  $('#pEdit').addEventListener('click', () => {
+    $('#renameBox').classList.toggle('show');
+    if ($('#renameBox').classList.contains('show')) $('#rnName').focus();
+  });
+  $('#rnCancel').addEventListener('click', () => $('#renameBox').classList.remove('show'));
+  $('#rnSave').addEventListener('click', () => {
+    const name = $('#rnName').value.trim();
+    if (!name) { toast('이름을 입력해 주세요'); return; }
+    updatePlatform(view.field, view.pid, { name, desc: $('#rnDesc').value.trim() });
+    toast('수정했습니다');
+    renderWork();
+  });
+  $('#pDel').addEventListener('click', () => {
+    if (!confirm(`"${p.name}"을(를) 목록에서 삭제할까요?\n메모와 기록도 함께 사라집니다.`)) return;
+    deletePlatform(view.field, view.pid);
+    toast('삭제했습니다');
+    renderHub();
+  });
+  renderPanel();
+}
+
+function renderPanel() {
+  const panel = $('#panel');
+  if (!panel) return;
+  const p = findPlatform(view.field, view.pid);
+  if (!p) return;
+  const key = `${view.field}:${view.pid}:${currentAction}`;
+  const cached = resultCache.get(key);
+
+  if (currentAction === 'status') {
+    panel.innerHTML = statusPanelHtml();
+    wireStatusPanel();
+    return;
+  }
+
+  if (currentAction === 'neighbor') {
+    panel.innerHTML = neighborPanelHtml();
+    wireNeighbor();
+    return;
+  }
+
+  const a = actionsFor(p).find((x) => x.id === currentAction) || BASE_ACTIONS[0];
+  panel.innerHTML = `
+    <div class="panel-title">${a.em} ${a.label}</div>
+    <div class="panel-desc">${panelDesc()}</div>
+    <div class="field">
+      <label for="pInput">${inputLabel()}</label>
+      <input type="text" id="pInput" placeholder="${inputPlaceholder()}" value="">
+    </div>
+    ${extraFields(p)}
+    ${currentAction === 'write' && p.id === 'sn-blog' ? photoBoxHtml(p) : ''}
+    <div class="row">
+      <button class="btn btn-primary" id="pRun" type="button">${runLabel()}</button>
+      <span class="spacer"></span>
+      <span class="tag ${resolveMode() === 'live' ? 'badge-live' : 'badge-demo'}">${resolveMode() === 'live' ? '실전 AI' : '데모'}</span>
+    </div>
+    <div class="loader" id="pLoader"><span class="spin"></span><span id="pLoaderText">${a.label} 중…</span></div>
+    <div class="result ${cached ? 'show' : ''}" id="pResult">${cached || ''}</div>`;
+
+  $('#pRun').addEventListener('click', () => runAction(currentAction));
+  $('#pInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runAction(currentAction); });
+  if (p.id === 'sn-blog' && currentAction === 'write') wirePhotoBox();
+  if (cached) wireResultExtras();
+}
+
+/* ---- 네이버 블로그 사진 준비 ---- */
+function photoBoxHtml(p) {
+  return `<div class="photobox">
+    <div class="row" style="justify-content:space-between">
+      <b class="tiny">✍️ 글·사진 준비 <span class="muted">(사진은 기기 밖으로 전송되지 않습니다)</span></b>
+      <label class="btn btn-sm" style="cursor:pointer">📷 사진 선택
+        <input type="file" id="photoInput" accept="image/*" multiple class="hidden">
+      </label>
+    </div>
+    <div class="field mt10" style="margin-bottom:6px">
+      <label for="blogIdInput">네이버 블로그 ID <span class="muted">(글쓰기 바로 열기에 사용)</span></label>
+      <input type="text" id="blogIdInput" placeholder="예: myblogid" value="${esc(p.channelId || '')}">
+    </div>
+    <div id="photoGrid" class="photo-grid"></div>
+    <div id="photoHint" class="tiny muted">사진을 넣으면 본문에 [사진 1] 위치가 자동으로 배치됩니다. 순서는 ◀ ▶로 바꾸세요.</div>
+  </div>`;
+}
+
+function wirePhotoBox() {
+  renderPhotos();
+  $('#photoInput')?.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    files.forEach((f) => {
+      if (!f.type.startsWith('image/')) return;
+      photos.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: f.name, url: URL.createObjectURL(f) });
+    });
+    renderPhotos();
+    toast(`${files.length}장 추가했습니다`);
+  });
+  $('#blogIdInput')?.addEventListener('change', (e) => {
+    updatePlatform(view.field, view.pid, { channelId: e.target.value.trim() });
+  });
+}
+
+function renderPhotos() {
+  const grid = $('#photoGrid');
+  const hint = $('#photoHint');
+  if (!grid) return;
+  if (!photos.length) {
+    grid.innerHTML = '';
+    if (hint) hint.textContent = '사진을 넣으면 본문에 [사진 1] 위치가 자동으로 배치됩니다. 순서는 ◀ ▶로 바꾸세요.';
+    return;
+  }
+  grid.innerHTML = photos.map((ph, i) => `<figure class="ph" data-pid="${ph.id}">
+      <img src="${ph.url}" alt="${esc(ph.name)}">
+      <figcaption>[사진 ${i + 1}]</figcaption>
+      <div class="ph-ctl">
+        <button type="button" data-ph-left="${ph.id}" ${i === 0 ? 'disabled' : ''} aria-label="앞으로">◀</button>
+        <button type="button" data-ph-right="${ph.id}" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="뒤로">▶</button>
+        <button type="button" data-ph-del="${ph.id}" aria-label="삭제">✕</button>
+      </div>
+    </figure>`).join('');
+  if (hint) hint.textContent = `${photos.length}장 선택됨 · 본문의 [사진 N] 위치에 이 순서대로 넣으세요.`;
+  $$('[data-ph-left]', grid).forEach((b) => b.addEventListener('click', () => movePhoto(b.dataset.phLeft, -1)));
+  $$('[data-ph-right]', grid).forEach((b) => b.addEventListener('click', () => movePhoto(b.dataset.phRight, 1)));
+  $$('[data-ph-del]', grid).forEach((b) => b.addEventListener('click', () => {
+    photos = photos.filter((x) => x.id !== b.dataset.phDel);
+    renderPhotos();
+  }));
+}
+
+function movePhoto(id, dir) {
+  const i = photos.findIndex((p) => p.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= photos.length) return;
+  [photos[i], photos[j]] = [photos[j], photos[i]];
+  renderPhotos();
+}
+
+/* ---- 네이버 블로그 이웃소통 ---- */
+function neighborPanelHtml() {
+  return `<div class="panel-title">💬 이웃소통 · 답글 도우미</div>
+    <div class="panel-desc">이웃 글 내용이나 내 블로그에 달린 댓글을 붙여넣으면, 진정성 있는 댓글/답글 3안을 만들어 드립니다.</div>
+    <div class="seg" id="neighborKind" style="margin-bottom:10px">
+      <button type="button" data-kind="comment" aria-pressed="true">이웃 글에 댓글</button>
+      <button type="button" data-kind="reply" aria-pressed="false">내 글 댓글에 답글</button>
+    </div>
+    <div class="field">
+      <label for="neighborText">붙여넣기</label>
+      <textarea id="neighborText" rows="5" placeholder="예: 이웃 글이나 댓글 내용을 그대로 붙여넣으세요."></textarea>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" id="neighborRun" type="button">✍️ 댓글 3안 만들기</button>
+    </div>
+    <div class="loader" id="nLoader"><span class="spin"></span><span>문장을 다듬는 중…</span></div>
+    <div class="result" id="nResult"></div>
+    <div class="hr"></div>
+    <div class="row tight">
+      <a class="btn btn-sm" href="https://section.blog.naver.com/" target="_blank" rel="noopener">이웃 새글 보기 ↗</a>
+      <a class="btn btn-sm" href="https://blog.naver.com/MyBlog.naver" target="_blank" rel="noopener">내 블로그 ↗</a>
+    </div>
+    <div class="tiny muted mt6">댓글 도배로 보이지 않게 하루 5~10개 이내로, 글을 실제로 읽고 남기세요.</div>`;
+}
+
+function wireNeighbor() {
+  let kind = 'comment';
+  $$('#neighborKind button').forEach((b) => b.addEventListener('click', () => {
+    kind = b.dataset.kind;
+    $$('#neighborKind button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  $('#neighborRun').addEventListener('click', async () => {
+    const text = $('#neighborText').value.trim();
+    if (!text) { toast('글 내용을 붙여넣어 주세요'); return; }
+    $('#neighborRun').disabled = true;
+    $('#nLoader').classList.add('show');
+    $('#nResult').classList.remove('show');
+    try {
+      const prompt = `[종류] ${kind === 'reply' ? '내 블로그 글에 달린 댓글에 답글' : '이웃 블로그 글에 남길 댓글'}
+[원문] ${text}
+[요청] 진정성 있는 한국어 댓글 3안. 각 2~3문장. 상대 내용에서 구체적인 한 가지를 언급. 홍보·링크 금지.
+[스키마] {"replies":["1안","2안","3안"],"guide":"잘 쓰는 팁 1문장","caution":"주의 1문장"}`;
+      const { data, mode } = await askJson({ system: '너는 네이버 블로그 이웃소통을 잘하는 작가다. 과장·아부 없이 진솔한 한국어 존댓말을 쓴다.', prompt, demo: () => demoNeighbor({ text, kind }) });
+      const replies = Array.isArray(data.replies) ? data.replies.slice(0, 4) : [];
+      $('#nResult').innerHTML = `<div class="result-head"><h4>💬 댓글 3안</h4><div class="right"><span class="tag ${mode === 'live' ? 'badge-live' : 'badge-demo'}">${mode === 'live' ? 'AI 실시간' : '데모'}</span></div></div>
+        ${replies.map((r, i) => `<div class="blk">
+          <div class="bh"><b>${i + 1}안</b><div class="right"><button class="btn btn-sm btn-ghost" data-copy-text="${esc(r)}" data-copy-label="${i + 1}안 복사" type="button">복사</button></div></div>
+          <div class="bb md"><p>${esc(r)}</p></div></div>`).join('')}
+        ${data.guide ? `<div class="notice"><span>💡</span><span>${esc(data.guide)}</span></div>` : ''}
+        ${data.caution ? `<div class="tiny muted">${esc(data.caution)}</div>` : ''}`;
+      $('#nResult').classList.add('show');
+      addLog({ field: view.field, pid: view.pid, platformName: findPlatform(view.field, view.pid)?.name || '', action: kind === 'reply' ? '댓글 답글' : '이웃 댓글', title: replies[0]?.slice(0, 60) || '댓글', text: replies.join('\n\n') });
+    } catch (e) {
+      $('#nResult').innerHTML = errorNotice(e.message);
+      $('#nResult').classList.add('show');
+    } finally {
+      $('#neighborRun').disabled = false;
+      $('#nLoader').classList.remove('show');
+    }
+  });
+}
+
+function panelDesc() {
+  const f = view.field;
+  const p = findPlatform(f, view.pid);
+  if (currentAction === 'topic') {
+    return `${p.name}에서 오늘 바로 만들 수 있는 주제 5개를 뽑습니다. 비워두면 플랫폼 성격에 맞춰 제안합니다.`;
+  }
+  if (currentAction === 'write') {
+    const map = {
+      youtube: '후킹 3안 · 컷별 장면표 · 대본 · 제목 · #태그 15개 · 고정댓글까지 한 번에.',
+      shop: '후킹 포인트 3 · 단점 1가지 · 짧은/긴 전환 카피 · 해시태그.',
+      giveaway: '지원 한마디 + 후기 초안(공정위 문구 포함).',
+      sns: p.id === 'sn-threads' ? '스레드용 짧은 연속글 3~4개 + 댓글 유도.'
+        : p.id === 'sn-instagram' ? '릴스 캡션 · 해시태그 20개 · 저장 유도 CTA.'
+        : p.id === 'sn-tistory' ? 'SEO 제목 · 메타 디스크립션 · H2 구조 본문 · 태그 10개.'
+        : '제목 3안 · 본문(소제목) · 사진 배치 · #태그 15개.'
+    };
+    return map[f] || '플랫폼 문체에 맞춰 바로 올릴 수 있는 원고를 만듭니다.';
+  }
+  return `지금 ${p.name}에서 반응 좋은 계정·콘텐츠의 공통 패턴과 벤치마킹 포인트를 뽑습니다.${view.field === 'youtube' && ytReady() ? ' 실제 유튜브 데이터도 함께 조회합니다.' : ''}`;
+}
+
+function inputLabel() {
+  if (currentAction === 'bench') return '주제 (선택 — 비우면 플랫폼 이름으로 분석)';
+  return '주제 · 키워드 (선택)';
+}
+function inputPlaceholder() {
+  const f = view.field;
+  if (currentAction === 'bench') return '예: 겨울 가전 관리, 자취 살림';
+  return f === 'youtube' ? '예: 겨울에 에어컨 안 켜도 곰팡이 생기는 이유'
+    : f === 'sns' ? '예: 원룸 곰팡이 제거 후기'
+    : f === 'shop' ? '예: 무선 미니 가습기'
+    : '예: 캡슐세제 체험단';
+}
+function runLabel() {
+  return currentAction === 'topic' ? '🔎 소재 5개 뽑기' : currentAction === 'write' ? '✍️ 원고 생성' : '🔥 레퍼런스 분석';
+}
+
+function extraFields() {
+  if (view.field !== 'youtube' || currentAction !== 'write') return '';
+  return `<div class="field"><label for="pLen">길이</label>
+    <select id="pLen">
+      <option value="50">쇼츠 45~55초 (저작권 안전)</option>
+      <option value="60">쇼츠 60초</option>
+      <option value="90">숏폼 90초</option>
+      <option value="long">롱폼 8~12분</option>
+    </select></div>`;
+}
+
+/* ---------------- 실행 ---------------- */
+async function withDemo(fn) {
+  const prev = state.settings.mode;
+  state.settings.mode = 'demo';
+  try { return await fn(); } finally { state.settings.mode = prev; }
+}
+
+function showPanelError(err) {
+  const isNoKey = err?.name === 'NoKeyError';
+  const html = isNoKey
+    ? `<div class="notice warn"><span>🔑</span><span><b>실전 모드인데 API 키가 없습니다.</b><br>설정실에서 무료 Gemini 키를 넣으면 100% 실제 AI로 돌아갑니다. 지금은 데모로 미리 볼 수 있습니다.</span></div>
+       <div class="row"><button class="btn btn-sm btn-primary" data-fallback type="button">데모로 보기</button><button class="btn btn-sm btn-ghost" data-goto-settings type="button">키 넣으러 가기</button></div>`
+    : `${errorNotice(err?.message || '요청에 실패했습니다.', '<span class="tiny">잠시 후 다시 시도하거나, 설정실에서 다른 제공자 키를 넣어 보세요.</span>')}
+       <div class="row"><button class="btn btn-sm" data-fallback type="button">데모 결과로 보기</button><button class="btn btn-sm btn-ghost" data-goto-settings type="button">설정실</button></div>`;
+  const res = $('#pResult');
+  res.innerHTML = html;
+  res.classList.add('show');
+  $$('[data-fallback]', res).forEach((b) => b.addEventListener('click', () => withDemo(() => runAction(currentAction))));
+  $$('[data-goto-settings]', res).forEach((b) => b.addEventListener('click', () => { location.hash = '#settings'; }));
+}
+
+async function runAction(kind) {
+  const p = findPlatform(view.field, view.pid);
+  if (!p) return;
+  const input = inputValue();
+  const loader = $('#pLoader');
+  const res = $('#pResult');
+  const btn = $('#pRun');
+  if (btn) btn.disabled = true;
+  if (loader) { loader.classList.add('show'); const t = $('#pLoaderText'); if (t) t.textContent = kind === 'topic' ? '소재를 고르는 중…' : kind === 'write' ? '원고를 쓰는 중…' : '레퍼런스를 비교하는 중…'; }
+  if (res) { res.classList.remove('show'); res.innerHTML = ''; }
+
+  try {
+    let html = '';
+    if (kind === 'topic') html = await runTopic(p, input);
+    else if (kind === 'write') html = await runWrite(p, input);
+    else html = await runBench(p, input);
+
+    setCache(html);
+    if (res) { res.innerHTML = html; res.classList.add('show'); }
+    wireResultExtras();
+  } catch (err) {
+    console.warn(err);
+    showPanelError(err);
+  } finally {
+    if (btn) btn.disabled = false;
+    if (loader) loader.classList.remove('show');
+  }
+}
+
+/* --- 1. 소재 찾기 --- */
+async function runTopic(p, input) {
+  const field = view.field;
+  const prompt = `[지시] ${p.name}에서 오늘 바로 만들 수 있는 소재 5개를 뽑아라.
+[조건] 서로 각도와 형식이 겹치지 않게. 최근 한국 사용자 반응 기준. 실험적이기보다 바로 실행 가능한 것.
+${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}`}
+[스키마] {"summary":"한 줄 진단(2문장 이내)","topics":[{"title":"제목 또는 주제","angle":"접근 각도","why":"왜 지금 먹히는지","format":"형식·길이","hook":"첫 문장 또는 첫 컷"}]}`;
+  const { data, mode } = await askJson({ system: systemFor(field, p), prompt, demo: () => demoTopics({ platform: p, field, input }) });
+
+  const topics = Array.isArray(data.topics) ? data.topics.slice(0, 6) : [];
+  const blocks = topics.map((t, i) => `
+    <div class="blk">
+      <div class="bh"><b>소재 ${i + 1}</b><div class="right">
+        <button class="btn btn-sm btn-ghost" data-copy-text="${esc(copyTextOfTopic(t))}" data-copy-label="소재 ${i + 1} 복사">복사</button>
+      </div></div>
+      <div class="bb">
+        <div style="font-weight:800;font-size:14px;margin-bottom:3px">${esc(t.title || '')}</div>
+        <div class="tiny muted" style="margin-bottom:7px">${esc(t.format || '')}${t.angle ? ` · ${esc(t.angle)}` : ''}</div>
+        ${t.hook ? `<div class="md"><p><strong>첫 문장</strong> ${esc(t.hook)}</p></div>` : ''}
+        ${t.why ? `<div class="md small"><p class="muted">${esc(t.why)}</p></div>` : ''}
+      </div>
+    </div>`).join('');
+
+  const text = topics.map((t, i) => `${i + 1}. ${t.title}\n   - 각도: ${t.angle}\n   - 왜: ${t.why}\n   - 형식: ${t.format}\n   - 첫 문장: ${t.hook}`).join('\n\n');
+  logEntry('소재 찾기', topics[0]?.title || '소재', text);
+  return resultShell('🔍 오늘의 소재 5개', data.summary, blocks, text, mode);
+}
+
+function copyTextOfTopic(t) {
+  return `${t.title}\n- 각도: ${t.angle || ''}\n- 왜: ${t.why || ''}\n- 형식: ${t.format || ''}\n- 첫 문장: ${t.hook || ''}`;
+}
+
+/* --- 2. 글·대본 --- */
+async function runWrite(p, input) {
+  const field = view.field;
+  let schema;
+  let demoFn;
+  if (field === 'youtube') {
+    schema = `{"hook":{"lines":["0~2초 대사 3안"],"visual":"첫 프레임 지시"},"scenes":[{"cut":1,"time":"0:00-0:02","visual":"화면","narration":"나레이션·자막","sound":"사운드"}],"script":"전체 대본(줄바꿈 포함)","titles":["제목 3개"],"tags":["#태그 15개"],"pinnedComment":"고정댓글 질문","meta":{"length":"총 길이","cta":"유도 문장","note":"제작 주의 1가지"}}`;
+    demoFn = () => demoWrite({ platform: p, field, input, preset: $('#pLen')?.value || '50' });
+  } else if (field === 'shop') {
+    schema = `{"product":"정리된 상품명","hooks":[{"point":"후킹 포인트","line":"한 줄 카피"}],"weakness":{"point":"단점 1가지","handle":"단점을 다루는 방법"},"copyShort":"릴스·스토리용 2~3문장","copyLong":"블로그·상세 5~6문장","hashtags":["#태그"],"cta":"구매 유도 문장"}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  } else if (field === 'giveaway') {
+    schema = `{"intro":"지원 자기소개 3~4문장","reasons":["지원 동기 3개"],"plan":"콘텐츠 계획 3단계","closing":"마무리 한 줄","reviewDraft":{"title":"후기 제목","body":"후기 초안(공정위 문구 포함)"}}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  } else if (p.id === 'sn-threads') {
+    schema = `{"posts":[{"text":"짧은 글 3~4개(줄바꿈 포함)"}],"tags":["#태그 1~2개"],"replyBait":"댓글 유도 문장","note":"주의 1가지"}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  } else if (p.id === 'sn-instagram') {
+    schema = `{"hook":"첫 줄 후킹","caption":"캡션 전체(줄바꿈 포함)","hashtags":["#해시태그 20개"],"altText":"이미지 대체 텍스트","cta":"저장 유도 문장","note":"주의 1가지"}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  } else if (p.id === 'sn-tistory') {
+    schema = `{"title":"제목","seoTitle":"SEO 제목","metaDescription":"메타 디스크립션(80~150자)","intro":"도입 3줄 요약","body":"본문 마크다운(## 소제목, 표 포함)","tags":["#태그 10개"],"faq":[{"q":"질문","a":"답변"}],"note":"주의 1가지"}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  } else if (p.id === 'sn-blog') {
+    const n = Math.max(photos.length, 6);
+    schema = `{"titles":["제목 3개"],"meta":{"keyword":"핵심 키워드","length":"예상 글자수","photos":${n}},"body":"본문 마크다운(## 소제목 5개, 경험담 포함). 문단 사이에 [사진 1]부터 [사진 ${n}]까지 마커를 정확히 넣어라","photoPlan":[{"after":"넣을 위치","shot":"사진 설명","caption":"캡션"}],"tags":["#태그 15개"],"note":"주의 1가지"}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  }
+
+  if (!schema) {
+    schema = `{"titles":["제목 3개"],"body":"본문 마크다운(## 소제목 4~5개)","tags":["#태그 10개"],"note":"주의 1가지"}`;
+    demoFn = () => demoWrite({ platform: p, field, input });
+  }
+
+  const lenHint = field === 'youtube' ? `\n[길이] ${$('#pLen')?.selectedOptions?.[0]?.textContent || '쇼츠 50초'}` : '';
+  const photoHint = p.id === 'sn-blog' && photos.length ? `\n[사진] ${photos.length}장이 준비되어 있습니다. 본문에 [사진 1]~[사진 ${photos.length}] 위치를 표시하세요. 사진 설명은 파일명을 참고하세요: ${photos.map((x, i) => `[사진 ${i + 1}] ${x.name}`).join(', ')}` : '';
+  const prompt = `[지시] ${p.name}에 바로 올릴 결과물을 만들어라.${lenHint}${photoHint}
+[주제] ${input || p.desc || p.name}
+[조건] 실제로 올릴 수 있는 완성도. 광고 문구가 아니라 사람이 쓴 것처럼. 한국어.
+[스키마] ${schema}`;
+  const { data, mode } = await askJson({ system: systemFor(field, p), prompt, maxTokens: 3000, demo: demoFn });
+  const html = renderWrite(p, field, data, mode);
+  const plain = writePlain(p, field, data);
+  logEntry('글·대본', writeTitle(data, field), plain);
+  return html;
+}
+
+function writeTitle(d, field) {
+  if (field === 'youtube') return d.titles?.[0] || '영상 패키지';
+  if (field === 'shop') return d.product || '상품 카피';
+  if (field === 'giveaway') return d.reviewDraft?.title || '지원 문구';
+  return d.title || d.titles?.[0] || d.hook || '원고';
+}
+
+function writePlain(p, field, d) {
+  const L = [];
+  const add = (k, v) => { if (v) L.push(`[${k}]\n${v}`); };
+  if (field === 'youtube') {
+    add('후킹', (d.hook?.lines || []).map((x, i) => `${i + 1}) ${x}`).join('\n'));
+    add('첫 프레임', d.hook?.visual);
+    add('장면표', (d.scenes || []).map((s) => `${s.cut}. ${s.time} | ${s.visual} | ${s.narration} | ${s.sound}`).join('\n'));
+    add('대본', d.script);
+    add('제목', (d.titles || []).join(' / '));
+    add('태그', (d.tags || []).join(' '));
+    add('고정댓글', d.pinnedComment);
+    return L.join('\n\n');
+  }
+  if (field === 'shop') {
+    add('상품', d.product);
+    add('후킹 포인트', (d.hooks || []).map((h) => `- ${h.point}: ${h.line}`).join('\n'));
+    add('단점', `${d.weakness?.point || ''}\n대응: ${d.weakness?.handle || ''}`);
+    add('짧은 카피', d.copyShort);
+    add('긴 카피', d.copyLong);
+    add('해시태그', (d.hashtags || []).join(' '));
+    add('CTA', d.cta);
+    return L.join('\n\n');
+  }
+  if (field === 'giveaway') {
+    add('지원 자기소개', d.intro);
+    add('지원 동기', (d.reasons || []).map((r) => `- ${r}`).join('\n'));
+    add('콘텐츠 계획', d.plan);
+    add('마무리', d.closing);
+    if (d.reviewDraft) add('후기 초안', `${d.reviewDraft.title}\n\n${d.reviewDraft.body}`);
+    return L.join('\n\n');
+  }
+  if (p.id === 'sn-threads') {
+    add('스레드 글', (d.posts || []).map((x, i) => `(${i + 1}/${(d.posts || []).length})\n${x.text}`).join('\n\n'));
+    add('태그', (d.tags || []).join(' '));
+    add('댓글 유도', d.replyBait);
+    return L.join('\n\n');
+  }
+  if (p.id === 'sn-instagram') {
+    add('캡션', d.caption);
+    add('해시태그', (d.hashtags || []).join(' '));
+    add('대체 텍스트', d.altText);
+    return L.join('\n\n');
+  }
+  if (p.id === 'sn-tistory') {
+    add('제목', d.title); add('SEO 제목', d.seoTitle); add('메타', d.metaDescription);
+    add('도입', d.intro); add('본문', d.body); add('태그', (d.tags || []).join(' '));
+    add('FAQ', (d.faq || []).map((f) => `Q. ${f.q}\nA. ${f.a}`).join('\n'));
+    return L.join('\n\n');
+  }
+  add('제목', (d.titles || []).join(' / '));
+  add('본문', d.body);
+  add('사진 배치', (d.photoPlan || []).map((x) => `- ${x.after}: ${x.shot} (${x.caption})`).join('\n'));
+  add('태그', (d.tags || []).join(' '));
+  return L.join('\n\n');
+}
+
+function blk(label, inner, copyValue) {
+  return `<div class="blk">
+    <div class="bh"><b>${esc(label)}</b><div class="right">
+      ${copyValue ? `<button class="btn btn-sm btn-ghost" data-copy-text="${esc(copyValue)}" data-copy-label="${esc(label)} 복사">복사</button>` : ''}
+    </div></div>
+    <div class="bb">${inner}</div>
+  </div>`;
+}
+
+function renderWrite(p, field, d, mode) {
+  const parts = [];
+  if (field === 'youtube') {
+    parts.push(blk('0~2초 후킹 (3안)', `<div class="md">${(d.hook?.lines || []).map((l, i) => `<p><strong>${i + 1}안</strong> ${esc(l)}</p>`).join('')}${d.hook?.visual ? `<p class="tiny muted">첫 프레임: ${esc(d.hook.visual)}</p>` : ''}</div>`, (d.hook?.lines || []).map((l, i) => `${i + 1}) ${l}`).join('\n')));
+    const scenes = d.scenes || [];
+    parts.push(blk(`컷별 장면표 (${scenes.length}컷)`, `<div class="table-wrap"><table>
+      <thead><tr><th>컷</th><th>시간</th><th>화면</th><th>나레이션·자막</th><th>사운드</th></tr></thead>
+      <tbody>${scenes.map((s) => `<tr><td class="num">${esc(s.cut)}</td><td class="num">${esc(s.time)}</td><td>${esc(s.visual)}</td><td>${esc(s.narration)}</td><td class="tiny muted">${esc(s.sound || '')}</td></tr>`).join('')}</tbody>
+    </table></div>`, scenes.map((s) => `${s.cut}. ${s.time} | ${s.visual} | ${s.narration} | ${s.sound}`).join('\n')));
+    parts.push(blk('대본', `<div class="md">${mdToHtml(d.script || '')}</div>`, d.script || ''));
+    parts.push(blk('제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
+    const tags = d.tags || [];
+    parts.push(blk(`#태그 ${tags.length}개`, `<div class="pill-list">${tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, tags.join(' ')));
+    parts.push(blk('고정댓글', `<div class="md"><p>${esc(d.pinnedComment || '')}</p></div>`, d.pinnedComment || ''));
+    if (d.meta?.note) parts.push(blk('제작 메모', `<div class="md small"><p>${esc(d.meta.note)}</p>${d.meta.cta ? `<p class="muted">CTA: ${esc(d.meta.cta)}</p>` : ''}</div>`, ''));
+  } else if (field === 'shop') {
+    parts.push(blk('상품', `<div class="md"><p style="font-size:15px;font-weight:800">${esc(d.product || '')}</p></div>`, d.product || ''));
+    parts.push(blk('후킹 포인트 3', `<div class="md">${(d.hooks || []).map((h) => `<p><strong>${esc(h.point)}</strong><br>${esc(h.line)}</p>`).join('')}</div>`, (d.hooks || []).map((h) => `- ${h.point}\n  ${h.line}`).join('\n')));
+    parts.push(blk('단점 1가지 (먼저 말하기)', `<div class="md"><p><strong>${esc(d.weakness?.point || '')}</strong></p><p class="muted">${esc(d.weakness?.handle || '')}</p></div>`, `${d.weakness?.point || ''}\n${d.weakness?.handle || ''}`));
+    parts.push(blk('짧은 카피 (릴스·스토리)', `<div class="md">${mdToHtml(d.copyShort || '')}</div>`, d.copyShort || ''));
+    parts.push(blk('긴 카피 (블로그·상세)', `<div class="md">${mdToHtml(d.copyLong || '')}</div>`, d.copyLong || ''));
+    parts.push(blk('해시태그', `<div class="pill-list">${(d.hashtags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.hashtags || []).join(' ')));
+    if (d.cta) parts.push(blk('구매 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
+  } else if (field === 'giveaway') {
+    parts.push(blk('지원 한마디', `<div class="md">${(d.intro || '').split('\n').map((x) => `<p>${esc(x)}</p>`).join('')}</div>`, d.intro || ''));
+    parts.push(blk('지원 동기', `<div class="md"><ul>${(d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`, (d.reasons || []).map((r) => `- ${r}`).join('\n')));
+    parts.push(blk('콘텐츠 계획', `<div class="md">${mdToHtml(d.plan || '')}</div>`, d.plan || ''));
+    if (d.reviewDraft) parts.push(blk('후기 초안', `<div class="md"><p><strong>${esc(d.reviewDraft.title || '')}</strong></p>${mdToHtml(d.reviewDraft.body || '')}</div>`, `${d.reviewDraft.title || ''}\n\n${d.reviewDraft.body || ''}`));
+    const all = writePlain(p, field, d);
+    parts.push(blk('전체 복사용', `<div class="md small"><p class="muted">지원서에 붙여넣기 좋은 형태로 정리했습니다.</p></div>`, all));
+  } else if (p.id === 'sn-threads') {
+    const posts = d.posts || [];
+    parts.push(blk(`스레드 연속글 (${posts.length}개)`, `<div class="md">${posts.map((x, i) => `<p class="tiny muted">${i + 1}/${posts.length}</p><p>${esc(x.text).replace(/\n/g, '<br>')}</p>`).join('<hr>')}</div>`, posts.map((x, i) => `(${i + 1}/${posts.length})\n${x.text}`).join('\n\n')));
+    parts.push(blk('태그', `<div class="pill-list">${(d.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.tags || []).join(' ')));
+    if (d.replyBait) parts.push(blk('댓글 유도', `<div class="md"><p>${esc(d.replyBait)}</p></div>`, d.replyBait));
+  } else if (p.id === 'sn-instagram') {
+    parts.push(blk('캡션', `<div class="md">${esc(d.caption || '').replace(/\n/g, '<br>')}</div>`, d.caption || ''));
+    parts.push(blk(`해시태그 ${(d.hashtags || []).length}개`, `<div class="pill-list">${(d.hashtags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.hashtags || []).join(' ')));
+    if (d.cta) parts.push(blk('저장 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
+    if (d.altText) parts.push(blk('대체 텍스트', `<div class="md small"><p>${esc(d.altText)}</p></div>`, d.altText));
+  } else if (p.id === 'sn-tistory') {
+    parts.push(blk('제목', `<div class="md"><p style="font-size:15px;font-weight:800">${esc(d.title || '')}</p>${d.seoTitle ? `<p class="tiny muted">SEO: ${esc(d.seoTitle)}</p>` : ''}</div>`, d.title || ''));
+    if (d.metaDescription) parts.push(blk('메타 디스크립션', `<div class="md small"><p>${esc(d.metaDescription)}</p></div>`, d.metaDescription));
+    parts.push(blk('본문', `<div class="md">${mdToHtml(`${d.intro ? d.intro + '\n\n' : ''}${d.body || ''}`)}</div>`, `${d.intro ? d.intro + '\n\n' : ''}${d.body || ''}`));
+    parts.push(blk(`#태그 ${(d.tags || []).length}개`, `<div class="pill-list">${(d.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.tags || []).join(' ')));
+    if (d.faq?.length) parts.push(blk('FAQ', `<div class="md">${d.faq.map((f) => `<p><strong>Q. ${esc(f.q)}</strong><br>A. ${esc(f.a)}</p>`).join('')}</div>`, d.faq.map((f) => `Q. ${f.q}\nA. ${f.a}`).join('\n\n')));
+  } else if (p.id === 'sn-blog') {
+    if (photos.length) {
+      parts.push(blk(`선택한 사진 순서 (${photos.length}장)`, `<div class="photo-grid">${photos.map((ph, i) => `<figure class="ph"><img src="${ph.url}" alt="${esc(ph.name)}"><figcaption>[사진 ${i + 1}]</figcaption></figure>`).join('')}</div>`, ''));
+    }
+    const titles = d.titles || [];
+    parts.push(blk('제목 3안', `<div class="md">${titles.map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, titles.join('\n')));
+    parts.push(blk('본문 (사진 위치 포함)', `<div class="md">${blogMarkerHtml(d.body || '')}</div>`, d.body || ''));
+    const tags = d.tags || [];
+    parts.push(blk(`#태그 ${tags.length}개`, `<div class="pill-list">${tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, tags.join(' ')));
+    parts.push(`<div class="blk">
+      <div class="bh"><b>📤 네이버 블로그로 가져가기</b><div class="right"><span class="tag">원클릭</span></div></div>
+      <div class="bb">
+        <div class="row tight">
+          <button class="btn btn-sm" data-copy-text="${esc(titles[0] || '')}" data-copy-label="제목 복사" type="button">제목 복사</button>
+          <button class="btn btn-sm" data-copy-text="${esc(d.body || '')}" data-copy-label="본문 복사" type="button">본문 복사</button>
+          <button class="btn btn-sm" data-copy-text="${esc(tags.join(' '))}" data-copy-label="태그 복사" type="button">태그 복사</button>
+          <a class="btn btn-sm btn-primary" href="${blogWriteUrl(p)}" target="_blank" rel="noopener">네이버 글쓰기 열기 ↗</a>
+        </div>
+        <div class="tiny muted mt6">네이버는 블로그 글쓰기 공식 API를 제공하지 않아 앱에서 직접 발행할 수 없습니다. 제목·본문을 붙여넣고 사진만 순서대로 넣으면 됩니다.</div>
+      </div>
+    </div>`);
+  } else {
+    parts.push(blk('제목 3안', `<div class="md">${(d.titles || []).map((t) => `<p>· ${esc(t)}</p>`).join('')}</div>`, (d.titles || []).join('\n')));
+    parts.push(blk('본문', `<div class="md">${mdToHtml(d.body || '')}</div>`, d.body || ''));
+    parts.push(blk('사진 배치', `<div class="md"><ul>${(d.photoPlan || []).map((x) => `<li><strong>${esc(x.after)}</strong> — ${esc(x.shot)} <span class="muted">(${esc(x.caption || '')})</span></li>`).join('')}</ul></div>`, (d.photoPlan || []).map((x) => `- ${x.after}: ${x.shot} (${x.caption || ''})`).join('\n')));
+    parts.push(blk(`#태그 ${(d.tags || []).length}개`, `<div class="pill-list">${(d.tags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.tags || []).join(' ')));
+  }
+  if (d.note) parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.note)}</p></div>`, ''));
+  if (d.meta?.note && field !== 'youtube') parts.push(blk('메모', `<div class="md small"><p class="muted">${esc(d.meta.note)}</p></div>`, ''));
+
+  return resultShell('✍️ 완성 원고', `${p.name}에 맞춰 만들었습니다. 블록별 [복사]로 하나씩 가져가세요.`, parts.join(''), writePlain(p, field, d), mode);
+}
+
+/* --- 3. 레퍼런스 --- */
+async function runBench(p, input) {
+  const field = view.field;
+  const q = input || p.name;
+  let realHtml = '';
+  let realText = '';
+  let realNote = '';
+
+  if (field === 'youtube' && ytReady()) {
+    try {
+      const videos = await searchTrending(input || p.desc || p.name, { days: 45, max: 6 });
+      if (videos.length) {
+        realHtml = `<div class="blk"><div class="bh"><b>📡 실제 유튜브 최근 45일 고조회 영상</b><div class="right"><span class="tag badge-live">LIVE</span></div></div>
+          <div class="bb"><div class="table-wrap"><table><thead><tr><th>영상</th><th>채널</th><th>조회수</th><th>게시</th></tr></thead><tbody>
+          ${videos.map((v) => `<tr><td><a href="https://youtu.be/${v.id}" target="_blank" rel="noopener" class="ti">${esc(v.title)}</a><div class="tiny muted">${esc(durationText(v.duration))}</div></td><td>${esc(v.channel)}</td><td class="num">${compact(v.views)}</td><td class="tiny muted nowrap">${relDate(v.publishedAt)}</td></tr>`).join('')}
+          </tbody></table></div></div></div>`;
+        realText = videos.map((v) => `${v.title} / ${v.channel} / ${fmtNum(v.views)}회`).join('\n');
+        realNote = '실제 YouTube Data API로 최근 45일 고조회 영상을 조회했습니다.';
+      }
+    } catch (e) {
+      realNote = `실제 데이터 조회 실패: ${e.message}`;
+    }
+  }
+
+  const prompt = `[지시] ${p.name}에서 지금 잘 되는 계정·콘텐츠의 공통 패턴을 분석하고 벤치마킹 포인트를 뽑아라.
+[주제] ${q}
+${realText ? `[실제 데이터] 아래는 실제 조회된 영상이다. 제목 패턴을 분석에 반영하라.\n${realText}` : ''}
+[조건] 구체적 수치·문장 공식을 포함. "성실히 하세요" 같은 일반론 금지.
+[스키마] {"summary":"2문장 진단","accounts":[{"name":"유형/계정 예시","pattern":"공통 패턴","why":"왜 통하는지"}],"formulas":[{"label":"공식 이름","example":"예시 문장"}],"dos":["따라할 것"],"donts":["피할 것"],"note":"근거 한 줄"}`;
+
+  const { data, mode } = await askJson({ system: systemFor(field, p), prompt, demo: () => demoBench({ platform: p, field }) });
+
+  const parts = [realHtml];
+  if (Array.isArray(data.accounts)) {
+    parts.push(blk('잘 되는 곳 공통 패턴', `<div class="md">${data.accounts.map((a) => `<p><strong>${esc(a.name)}</strong><br>${esc(a.pattern)}<br><span class="muted small">${esc(a.why)}</span></p>`).join('')}</div>`, data.accounts.map((a) => `${a.name}: ${a.pattern}\n  → ${a.why}`).join('\n\n')));
+  }
+  if (Array.isArray(data.formulas)) {
+    parts.push(blk('제목·첫줄 공식', `<div class="md">${data.formulas.map((f) => `<p><strong>${esc(f.label)}</strong> → ${esc(f.example)}</p>`).join('')}</div>`, data.formulas.map((f) => `${f.label}: ${f.example}`).join('\n')));
+  }
+  if (Array.isArray(data.dos) || Array.isArray(data.donts)) {
+    parts.push(blk('따라할 것 / 피할 것', `<div class="md"><p><strong>따라하기</strong></p><ul>${(data.dos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p><strong>피하기</strong></p><ul>${(data.donts || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`, `${(data.dos || []).map((x) => `+ ${x}`).join('\n')}\n${(data.donts || []).map((x) => `- ${x}`).join('\n')}`));
+  }
+
+  const plain = [data.summary, ...(data.accounts || []).map((a) => `${a.name}\n${a.pattern}\n${a.why}`), ...(data.formulas || []).map((f) => `${f.label}: ${f.example}`)].join('\n\n');
+  logEntry('레퍼런스', data.summary || '레퍼런스 분석', plain);
+  const html = resultShell('🔥 벤치마킹 포인트', data.summary, parts.join(''), plain, mode, realNote || data.note);
+  return html;
+}
+
+function resultShell(title, summary, body, copyAll, mode, note) {
+  return `<div class="result-head">
+      <h4>${esc(title)}</h4>
+      <div class="right">
+        <span class="tag ${mode === 'live' ? 'badge-live' : 'badge-demo'}">${mode === 'live' ? 'AI 실시간' : '데모'}</span>
+        <button class="btn btn-sm" data-copy-text="${esc(copyAll || '')}" data-copy-label="전체 복사했습니다">전체 복사</button>
+      </div>
+    </div>
+    ${summary ? `<div class="md" style="margin-bottom:10px"><p>${esc(summary)}</p></div>` : ''}
+    ${body}
+    ${note ? `<div class="tiny muted mt10">${esc(note)}</div>` : ''}`;
+}
+
+function wireResultExtras() { /* 복사는 전역 위임 처리 */ }
+
+/* --- 4. 현황·메모 --- */
+function statusPanelHtml() {
+  const p = findPlatform(view.field, view.pid);
+  const meta = platformMeta(p.id);
+  const today = dateKey();
+  const done = !!meta.done[today];
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const k = dateKey(d);
+    week.push({ k, on: !!meta.done[k], label: '일월화수목금토'[d.getDay()], day: d.getDate() });
+  }
+  const logs = logsOf(p.id, 8);
+  const linkRow = view.field === 'shop' ? shopLinksHtml(p) : view.field === 'giveaway' ? giveawayLinksHtml() : '';
+
+  return `
+    <div class="panel-title">📋 현황 · 메모</div>
+    <div class="panel-desc">오늘 이 플랫폼 작업을 끝냈는지 체크하고, 다음에 이어 쓸 메모를 남기세요.</div>
+
+    <label class="check" style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface-2)">
+      <input type="checkbox" id="stDone" ${done ? 'checked' : ''}>
+      <span class="tx"><b>오늘(${todayKo()}) ${esc(p.name)} 작업 완료</b><br><span class="tiny muted">체크하면 실행실 목록에 ✓ 표시가 남습니다.</span></span>
+    </label>
+
+    <div class="weekstrip">
+      ${week.map((w) => `<div class="weekday"><div class="wd">${w.label}</div><div class="dot ${w.on ? 'on' : ''}" title="${w.k}"></div><div class="tiny muted" style="margin-top:3px">${w.day}</div></div>`).join('')}
+    </div>
+
+    ${view.field === 'youtube' ? `
+      <div class="hr"></div>
+      <div class="field">
+        <label for="stChannel">연동 채널 (@핸들 또는 UC… ID)</label>
+        <div class="row" style="flex-wrap:nowrap">
+          <input type="text" id="stChannel" value="${esc(p.channelId || '')}" placeholder="@mychannel">
+          <button class="btn btn-sm" id="stChannelBtn" type="button">연동·조회</button>
+        </div>
+      </div>
+      <div id="stChannelBox"></div>` : ''}
+
+    ${linkRow ? `<div class="hr"></div>${linkRow}` : ''}
+
+    <div class="hr"></div>
+    <div class="field">
+      <label for="stMemo">메모</label>
+      <textarea id="stMemo" placeholder="예: 다음엔 겨울 편 2개 연속 올리기 / 썸네일 A안이 반응 좋았음">${esc(meta.memo || '')}</textarea>
+      <div class="hint" id="stMemoState">자동 저장됩니다.</div>
+    </div>
+
+    <div class="hr"></div>
+    <div class="row" style="justify-content:space-between">
+      <b style="font-size:13px">최근 생성 기록</b>
+      <button class="btn btn-sm btn-ghost" id="stGoDash" type="button">현황판에서 전체 보기</button>
+    </div>
+    <div class="mt10" id="stLogs">
+      ${logs.length ? logs.map((l) => `
+        <div class="logitem">
+          <div class="lt"><b>${esc(l.title || l.action)}</b><small>${esc(l.action)} · ${relDate(l.ts)}</small></div>
+          <div class="acts">
+            <button class="btn btn-sm btn-ghost" data-copy-text="${esc(l.text || '')}" data-copy-label="기록 복사">복사</button>
+          </div>
+        </div>`).join('') : '<div class="empty"><span class="big">🗂️</span>아직 기록이 없습니다.<br>소재·원고를 만들면 여기에 쌓입니다.</div>'}
+    </div>`;
+}
+
+function shopLinksHtml(p) {
+  const q = p.name || '';
+  const links = [...(SHOP_LINKS[p.id] || []), { label: '쿠팡파트너스', url: () => 'https://partners.coupang.com/' }];
+  const uniq = [];
+  links.forEach((l) => { if (!uniq.some((x) => x.label === l.label)) uniq.push(l); });
+  return `<div class="tiny muted mb10">제휴·검색 바로가기 (키워드를 넣으면 검색어로 연결)</div>
+    <div class="row tight" id="shopLinkRow">
+      <input type="text" id="shopLinkQ" value="${esc(q)}" style="max-width:190px" aria-label="검색어">
+      ${uniq.map((l, i) => `<a class="btn btn-sm" href="${esc(l.url(q))}" target="_blank" rel="noopener" data-shoplink="${i}">${esc(l.label)} ↗</a>`).join('')}
+    </div>`;
+}
+
+function giveawayLinksHtml() {
+  return `<div class="tiny muted mb10">체험단 플랫폼 바로가기</div>
+    <div class="row tight">${GIVEAWAY_LINKS.map((l) => `<a class="btn btn-sm" href="${l.url}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>
+    <div class="tiny muted mt6">발표일·D-Day는 [현황판] 탭의 ‘체험단 · 수익화 D-Day’에서 관리됩니다.</div>`;
+}
+
+function wireStatusPanel() {
+  const p = findPlatform(view.field, view.pid);
+  const meta = platformMeta(p.id);
+
+  $('#stDone')?.addEventListener('change', (e) => {
+    const k = dateKey();
+    if (e.target.checked) meta.done[k] = true; else delete meta.done[k];
+    meta.updatedAt = new Date().toISOString();
+    save();
+    toast(e.target.checked ? '오늘 완료로 표시했습니다' : '완료 표시를 해제했습니다');
+    if (!e.target.checked) {
+      // 주간 스트립 갱신
+      const strip = document.querySelector('.weekstrip');
+      if (strip) strip.outerHTML = statusWeekStripHtml();
+    }
+  });
+
+  const memo = $('#stMemo');
+  if (memo) {
+    let t;
+    memo.addEventListener('input', () => {
+      clearTimeout(t);
+      const st = $('#stMemoState');
+      if (st) st.textContent = '저장 중…';
+      t = setTimeout(() => {
+        meta.memo = memo.value;
+        meta.updatedAt = new Date().toISOString();
+        save();
+        if (st) st.textContent = '저장됨 · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      }, 450);
+    });
+  }
+
+  $('#stChannelBtn')?.addEventListener('click', async () => {
+    const input = $('#stChannel').value.trim();
+    const box = $('#stChannelBox');
+    if (!input) { toast('채널 @핸들 또는 ID를 입력해 주세요'); return; }
+    if (!ytReady()) {
+      box.innerHTML = `<div class="notice warn"><span>▶️</span><span>YouTube Data API 키가 없습니다. 설정실에서 키를 넣으면 실제 조회수·댓글이 여기에 뜹니다.</span></div>`;
+      return;
+    }
+    box.innerHTML = '<div class="loader show"><span class="spin"></span><span>채널과 댓글을 가져오는 중…</span></div>';
+    try {
+      const ch = await getChannel(input);
+      const recent = await getRecentVideos(ch.uploads, 5);
+      updatePlatform(view.field, view.pid, { channelId: input });
+      ytStatus = { pid: p.id, ch, recent, activeVideo: recent[0]?.id || '', comments: [], commentErr: '' };
+      if (recent[0]) {
+        try { ytStatus.comments = await getComments(recent[0].id, 10); }
+        catch (e) { ytStatus.commentErr = e.message; }
+      }
+      box.innerHTML = channelStatusHtml(p);
+      wireChannelStatus(p);
+    } catch (e) {
+      box.innerHTML = errorNotice(e.message);
+    }
+  });
+
+  if (view.field === 'youtube' && ytStatus && ytStatus.pid === p.id) {
+    const box = $('#stChannelBox');
+    if (box) { box.innerHTML = channelStatusHtml(p); wireChannelStatus(p); }
+  }
+
+  const q = $('#shopLinkQ');
+  if (q) {
+    q.addEventListener('input', () => {
+      const p2 = findPlatform(view.field, view.pid);
+      const links = SHOP_LINKS[p2.id] || [];
+      $$('[data-shoplink]', document).forEach((a) => {
+        const i = Number(a.dataset.shoplink);
+        const l = links[i];
+        if (l) a.href = l.url(q.value.trim() || p2.name);
+      });
+    });
+  }
+
+  $('#stGoDash')?.addEventListener('click', () => { location.hash = '#dash'; });
+}
+
+function statusWeekStripHtml() {
+  const p = findPlatform(view.field, view.pid);
+  const meta = platformMeta(p.id);
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const k = dateKey(d);
+    week.push({ k, on: !!meta.done[k], label: '일월화수목금토'[d.getDay()], day: d.getDate() });
+  }
+  return `<div class="weekstrip">${week.map((w) => `<div class="weekday"><div class="wd">${w.label}</div><div class="dot ${w.on ? 'on' : ''}" title="${w.k}"></div><div class="tiny muted" style="margin-top:3px">${w.day}</div></div>`).join('')}</div>`;
+}
+
+/* ---------------- 유튜브 채널 현황 (실제 API + AI 답글) ---------------- */
+function channelStatusHtml(p) {
+  const s = ytStatus;
+  if (!s) return '';
+  const { ch, recent } = s;
+  const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b.views, 0) / recent.length) : 0;
+  const best = recent.length ? recent.reduce((a, b) => (b.views > a.views ? b : a)) : null;
+  return `<div class="chhead mt14">
+      ${ch.thumbnail ? `<img src="${esc(ch.thumbnail)}" alt="" class="chava">` : '<div class="chava chava-ph">▶</div>'}
+      <div style="min-width:0;flex:1">
+        <b style="font-size:14px">${esc(ch.title)}</b>
+        <div class="tiny muted">${esc(ch.handle || '')} · 영상 ${fmtNum(ch.videoCount)}개 · ${relDate(ch.fetchedAt)} 기준</div>
+      </div>
+      <span class="tag badge-live">LIVE</span>
+    </div>
+    <div class="stat-grid mt10">
+      <div class="stat"><div class="k">구독자</div><div class="v">${ch.hiddenSubs ? '비공개' : compact(ch.subs)}</div><div class="s">${ch.hiddenSubs ? '채널에서 비공개' : `${fmtNum(ch.subs)}명`}</div></div>
+      <div class="stat"><div class="k">총 조회수</div><div class="v">${compact(ch.views)}</div><div class="s">${fmtNum(ch.views)}회</div></div>
+      <div class="stat"><div class="k">최근 5개 평균</div><div class="v">${compact(avg)}</div><div class="s">최고 ${best ? compact(best.views) : '-'}</div></div>
+      <div class="stat"><div class="k">영상 수</div><div class="v">${compact(ch.videoCount)}</div><div class="s">${esc(ch.handle || '')}</div></div>
+    </div>
+    <div class="notice mt10"><span>ℹ️</span><span class="tiny">시청시간(Analytics)과 <b>댓글 직접 등록</b>은 API 키만으로는 불가합니다. AI 답글 초안을 복사해 <b>유튜브 스튜디오</b>에서 붙여넣어 주세요.</span></div>
+    <div class="mt14"><b class="tiny">최근 업로드 5개 <span class="muted">— 행을 누르면 그 영상 댓글을 불러옵니다</span></b></div>
+    <div class="table-wrap mt6"><table>
+      <thead><tr><th>영상</th><th>조회수</th><th>좋아요</th><th>댓글</th></tr></thead><tbody>
+      ${recent.map((v) => `<tr data-vid="${v.id}" class="vrow ${s.activeVideo === v.id ? 'on' : ''}">
+        <td><span class="ti">${esc(v.title)}</span><div class="tiny muted">${relDate(v.publishedAt)} · ${esc(durationText(v.duration))}</div></td>
+        <td class="num">${compact(v.views)}</td><td class="num">${compact(v.likes)}</td><td class="num">${compact(v.comments)}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div id="cmtBox">${commentsHtml()}</div>`;
+}
+
+function commentsHtml() {
+  const s = ytStatus;
+  if (!s) return '';
+  const vid = s.recent.find((v) => v.id === s.activeVideo);
+  const head = `<div class="row mt14" style="justify-content:space-between;align-items:flex-end">
+      <div style="min-width:0"><b class="tiny">💬 이 영상 댓글</b><div class="tiny muted nowrap" style="max-width:62vw;overflow:hidden;text-overflow:ellipsis">${esc(vid?.title || '')}</div></div>
+      <a class="btn btn-sm btn-ghost" href="${studioVideoUrl(s.activeVideo)}" target="_blank" rel="noopener">스튜디오 ↗</a>
+    </div>`;
+  if (s.commentErr) return `${head}<div class="notice bad mt6"><span>⚠️</span><span class="tiny">${esc(s.commentErr)}<br>댓글 사용이 중지된 영상이거나 조회 할당량이 부족할 수 있습니다.</span></div>`;
+  if (!s.comments || !s.comments.length) return `${head}<div class="empty"><span class="big">💬</span>이 영상에는 불러올 댓글이 없습니다.</div>`;
+  return `${head}<div class="cmt-list mt6">${s.comments.map((c) => `<div class="cmt">
+      <div class="cmt-head"><b>${esc(c.author)}</b><span class="tiny muted">${relDate(c.publishedAt)} · 좋아요 ${c.likes}</span></div>
+      <div class="cmt-body">${esc(c.text).replace(/\n/g, '<br>')}</div>
+      <div class="row tight mt6">
+        <button class="btn btn-sm" data-reply="${esc(c.id)}" type="button">🤖 AI 답글 쓰기</button>
+        <a class="btn btn-sm btn-ghost" href="${videoUrl(s.activeVideo)}" target="_blank" rel="noopener">영상 ↗</a>
+      </div>
+      <div class="reply-box" id="rep-${esc(c.id)}"></div>
+    </div>`).join('')}</div>`;
+}
+
+function wireChannelStatus(p) {
+  $$('[data-vid]').forEach((tr) => tr.addEventListener('click', async () => {
+    const id = tr.dataset.vid;
+    if (!ytStatus || !id || ytStatus.activeVideo === id) return;
+    ytStatus.activeVideo = id;
+    ytStatus.comments = [];
+    ytStatus.commentErr = '';
+    const box = $('#cmtBox');
+    if (box) box.innerHTML = '<div class="loader show"><span class="spin"></span><span>댓글을 가져오는 중…</span></div>';
+    try {
+      ytStatus.comments = await getComments(id, 10);
+    } catch (e) {
+      ytStatus.commentErr = e.message;
+    }
+    if (box) { box.innerHTML = commentsHtml(); wireCommentButtons(); }
+    $$('[data-vid]').forEach((x) => x.classList.toggle('on', x.dataset.vid === id));
+  }));
+  wireCommentButtons();
+}
+
+function wireCommentButtons() {
+  $$('[data-reply]').forEach((btn) => btn.addEventListener('click', async () => {
+    const cid = btn.dataset.reply;
+    const c = ytStatus?.comments.find((x) => x.id === cid);
+    if (!c) return;
+    const box = document.getElementById(`rep-${cid}`);
+    if (!box) return;
+    btn.disabled = true;
+    box.innerHTML = '<div class="loader show" style="padding:6px 0"><span class="spin"></span><span>답글을 쓰는 중…</span></div>';
+    const vidTitle = ytStatus.recent.find((v) => v.id === ytStatus.activeVideo)?.title || '';
+    try {
+      const { text, mode } = await askText({
+        system: '너는 유튜브 채널 운영자다. 시청자 댓글에 정중하고 짧게 답한다. 2~3문장, 과한 이모지·홍보 금지, 한국어 존댓말.',
+        prompt: `[영상] ${vidTitle}\n[시청자] ${c.author}\n[댓글] ${c.text}\n[요청] 이 댓글에 대한 답글 초안을 하나 써 주세요.`,
+        maxTokens: 400,
+        demo: () => demoCommentReply({ comment: c.text, videoTitle: vidTitle })
+      });
+      box.innerHTML = `<div class="reply-draft">
+        <div class="md"><p>${esc(text)}</p></div>
+        <div class="row tight mt6">
+          <button class="btn btn-sm" data-copy-text="${esc(text)}" data-copy-label="답글 복사했습니다" type="button">복사</button>
+          <a class="btn btn-sm btn-ghost" href="${studioVideoUrl(ytStatus.activeVideo)}" target="_blank" rel="noopener">스튜디오에서 답글 ↗</a>
+          <span class="tag ${mode === 'live' ? 'badge-live' : 'badge-demo'}">${mode === 'live' ? 'AI' : '데모'}</span>
+        </div></div>`;
+    } catch (e) {
+      box.innerHTML = errorNotice(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }));
+}
+
+/* ---------------- 네이버 블로그 ---------------- */
+function blogWriteUrl(p) {
+  const id = String(p.channelId || '').trim().replace(/^@/, '');
+  return id
+    ? `https://blog.naver.com/${encodeURIComponent(id)}?Redirect=Write&`
+    : 'https://blog.naver.com/MyBlog.naver';
+}
+
+function blogMarkerHtml(md) {
+  return mdToHtml(md || '').replace(/\[사진\s*(\d+)\]/g, (_, n) => `<span class="photo-marker">📷 사진 ${n} 위치</span>`);
+}
+
+/* 외부에서 재렌더 요청 (테마/모드 변경 등) */
+export function refreshHome() {
+  if (view.field && view.pid) renderPanel(); else renderHub();
+}
