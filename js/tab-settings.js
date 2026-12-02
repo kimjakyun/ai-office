@@ -3,7 +3,7 @@ import { state, save, getKey, setKey, exportJson, importJson, wipe } from './sto
 import { $, $$, esc, toast, download, dateKey } from './ui.js';
 import { testProvider, modeLabel, resolveMode, PROVIDER_LABEL } from './providers.js';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 
 const PROVIDERS = [
   { id: 'gemini', label: 'Google Gemini' },
@@ -168,18 +168,39 @@ function renderTools() {
       <div class="ai-row">
         <span class="ai-em">${TOOL_EMOJI[t.kind] || '🔌'}</span>
         <div class="ai-main">
-          <b>${esc(t.name || '이름 없음')}</b> <span class="tiny muted">${esc(t.kind || '')}</span>
-          <div class="tiny muted">${esc(t.account || '계정 메모 없음')}</div>
+          <div><b>${esc(t.name || '이름 없음')}</b> <span class="tiny muted">${esc(t.kind || '')}</span> ${t.plan ? `<span class="tag" style="font-size:10px">${esc(t.plan)}</span>` : ''}</div>
+          <div class="tiny muted">${esc(t.account || '계정·로그인 메모 없음')}</div>
+          <div class="tiny muted ai-usage">
+            ${t.freeNote ? `<span>무료: ${esc(t.freeNote)}</span>` : ''}
+            ${t.paidNote ? `<span>유료·잔여: ${esc(t.paidNote)}</span>` : ''}
+            ${t.cost ? `<span class="ai-cost">월 ${esc(t.cost)}</span>` : ''}
+          </div>
         </div>
-        ${t.url ? `<a class="btn btn-sm" href="${esc(t.url)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}
         <button class="mini-ic" type="button" data-ai-edit="${esc(t.id)}" title="수정">✏️</button>
         <button class="mini-ic" type="button" data-ai-del="${esc(t.id)}" title="삭제">🗑</button>
       </div>
+      <div class="row tight mt6">
+        ${t.url ? `<a class="btn btn-sm" href="${esc(t.url)}" target="_blank" rel="noopener">🔐 로그인/열기 ↗</a>` : ''}
+        ${t.billingUrl ? `<a class="btn btn-sm" href="${esc(t.billingUrl)}" target="_blank" rel="noopener">💳 요금제/결제 ↗</a>` : ''}
+      </div>
       <div class="ai-edit hidden" data-ai-form="${esc(t.id)}">
-        <div class="field"><label>이름</label><input type="text" data-f="name" value="${esc(t.name || '')}" placeholder="예: 그록, 퍼플렉시티"></div>
-        <div class="field"><label>종류</label><input type="text" data-f="kind" value="${esc(t.kind || '')}" placeholder="텍스트 / 영상 / 음악 / 음성 / 검색"></div>
-        <div class="field"><label>API 키·로그인 계정 메모</label><input type="text" data-f="account" value="${esc(t.account || '')}" placeholder="예: free4253 / 크레딧 300"></div>
-        <div class="field"><label>바로가기 URL</label><input type="text" data-f="url" value="${esc(t.url || '')}" placeholder="https://"></div>
+        <div class="grid2" style="gap:8px">
+          <div class="field"><label>이름</label><input type="text" data-f="name" value="${esc(t.name || '')}" placeholder="예: 그록, 퍼플렉시티"></div>
+          <div class="field"><label>종류</label><input type="text" data-f="kind" value="${esc(t.kind || '')}" placeholder="텍스트 / 영상 / 음악 / 음성 / 검색"></div>
+        </div>
+        <div class="grid2" style="gap:8px">
+          <div class="field"><label>요금 구분</label>
+            <select data-f="plan">
+              ${['무료', '무료+유료', '유료'].map((v) => `<option value="${v}"${(t.plan || '무료') === v ? ' selected' : ''}>${v}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>월 비용</label><input type="text" data-f="cost" value="${esc(t.cost || '')}" placeholder="예: £8.80 / ₩9,900"></div>
+        </div>
+        <div class="field"><label>무료 사용량 메모</label><input type="text" data-f="freeNote" value="${esc(t.freeNote || '')}" placeholder="예: 하루 10크레딧 무료"></div>
+        <div class="field"><label>유료 사용량·잔여 크레딧 메모</label><input type="text" data-f="paidNote" value="${esc(t.paidNote || '')}" placeholder="예: Pro 500크레딧 중 380 남음"></div>
+        <div class="field"><label>API 키·로그인 계정 메모</label><input type="text" data-f="account" value="${esc(t.account || '')}" placeholder="예: free4253 / 구글 로그인"></div>
+        <div class="field"><label>🔐 로그인·실행 URL</label><input type="text" data-f="url" value="${esc(t.url || '')}" placeholder="https://"></div>
+        <div class="field"><label>💳 요금제·결제 URL</label><input type="text" data-f="billingUrl" value="${esc(t.billingUrl || '')}" placeholder="https://…/pricing"></div>
         <div class="row"><button class="btn btn-sm btn-primary" type="button" data-ai-save="${esc(t.id)}">저장</button><button class="btn btn-sm btn-ghost" type="button" data-ai-cancel="${esc(t.id)}">취소</button></div>
       </div>
     </div>`).join('') || '<div class="empty"><span class="big">🔌</span>등록된 AI·툴이 없습니다.<br>＋ 새 AI/툴 추가로 만드세요.</div>';
@@ -214,7 +235,7 @@ function renderTools() {
 function bindCustom() {
   $('#aiToolAdd')?.addEventListener('click', () => {
     if (!Array.isArray(state.aiTools)) state.aiTools = [];
-    const t = { id: `tool-${Date.now().toString(36)}`, name: '새 AI/툴', kind: '텍스트', account: '', url: '' };
+    const t = { id: `tool-${Date.now().toString(36)}`, name: '새 AI/툴', kind: '텍스트', account: '', url: '', billingUrl: '', plan: '무료', freeNote: '', paidNote: '', cost: '' };
     state.aiTools.push(t);
     save();
     renderTools();

@@ -74,11 +74,12 @@ export const DEFAULTS = () => ({
   meetings: [],
   tools: {},
   aiTools: [
-    { id: 'tool-kling', name: '클링 AI', kind: '영상', account: '', url: 'https://app.klingai.com/' },
-    { id: 'tool-suno', name: '수노(Suno)', kind: '음악', account: '', url: 'https://suno.com/' },
-    { id: 'tool-typecast', name: '타입캐스트', kind: '음성', account: '', url: 'https://typecast.ai/' },
-    { id: 'tool-capcut', name: '캡컷', kind: '편집', account: '', url: 'https://www.capcut.com/ko-kr/' },
-    { id: 'tool-miricanvas', name: '미리캔버스', kind: '디자인', account: '', url: 'https://www.miricanvas.com/' }
+    { id: 'tool-kling', name: '클링 AI', kind: '영상', account: '', url: 'https://app.klingai.com/', billingUrl: 'https://app.klingai.com/global/membership', plan: '유료', freeNote: '가입 시 체험 크레딧', paidNote: '', cost: '' },
+    { id: 'tool-suno', name: '수노(Suno)', kind: '음악', account: '', url: 'https://suno.com/', billingUrl: 'https://suno.com/pricing', plan: '유료', freeNote: '무료 플랜 일일 생성 한도', paidNote: '', cost: '£8.80 (Pro)' },
+    { id: 'tool-vrew', name: '브루(Vrew)', kind: '편집', account: '', url: 'https://vrew.ai/', billingUrl: 'https://vrew.ai/pricing', plan: '무료', freeNote: '무료 플랜 워터마크·길이 제한', paidNote: '', cost: '' },
+    { id: 'tool-typecast', name: '타입캐스트', kind: '음성', account: '', url: 'https://typecast.ai/', billingUrl: 'https://typecast.ai/pricing', plan: '무료', freeNote: '무료 월 글자수 한도', paidNote: '', cost: '' },
+    { id: 'tool-capcut', name: '캡컷', kind: '편집', account: '', url: 'https://www.capcut.com/ko-kr/', billingUrl: 'https://www.capcut.com/ko-kr/pricing', plan: '무료', freeNote: '무료 편집·자동자딕지원', paidNote: '', cost: '' },
+    { id: 'tool-miricanvas', name: '미리캔버스', kind: '디자인', account: '', url: 'https://www.miricanvas.com/', billingUrl: 'https://www.miricanvas.com/pricing', plan: '무료', freeNote: '무료 템플릿 + 일부 유료', paidNote: '', cost: '' }
   ],
   team: [
     { id: 'tm-1', name: '메인 피클', role: '총괄 · API 업로드 · 소통 · 보고', status: 'wait' },
@@ -110,8 +111,19 @@ export const state = DEFAULTS();
 function migrate(m) {
   if (!m.settings) m.settings = {};
   if (!m.settings.models) m.settings.models = {};
+  if (!m.settings.custom) m.settings.custom = { baseUrl: '', key: '', model: '' };
   const gm = m.settings.models.gemini;
   if (!gm || /^gemini-2\.5-flash(-lite)?$/.test(gm)) m.settings.models.gemini = 'gemini-3.5-flash-lite';
+  // 기본 제공 툴에 나중에 추가된 필드(요금제·결제 URL 등)를 채워 넣는다
+  const defTools = DEFAULTS().aiTools;
+  if (!Array.isArray(m.aiTools) || !m.aiTools.length) {
+    m.aiTools = defTools;
+  } else {
+    m.aiTools = m.aiTools.map((t) => {
+      const d = defTools.find((x) => x.id === t.id);
+      return d ? { ...d, ...t } : t;
+    });
+  }
   return m;
 }
 
