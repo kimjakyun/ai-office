@@ -1,6 +1,7 @@
 /* AI 비서실 서비스워커 — 화면(정적 파일)만 캐시합니다.
-   AI·YouTube API 같은 외부 요청은 절대 가로채지 않습니다(키·응답을 저장하지 않음). */
-const CACHE = 'ai-office-v1';
+   AI·YouTube API 같은 외부 요청은 절대 가로채지 않습니다(키·응답을 저장하지 않음).
+   온라인일 때는 항상 최신 파일을 먼저 받아오고(자동 업데이트), 오프라인일 때만 캐시를 씁니다. */
+const CACHE = 'ai-office-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -40,6 +41,26 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+async function networkFirst(req, fallbackUrl) {
+  try {
+    const fresh = await fetch(req, { cache: 'no-store' });
+    if (fresh && fresh.ok) {
+      const cache = await caches.open(CACHE);
+      cache.put(req, fresh.clone()).catch(() => null);
+      if (fallbackUrl) cache.put(fallbackUrl, fresh.clone()).catch(() => null);
+    }
+    return fresh;
+  } catch (_) {
+    const hit = await caches.match(req);
+    if (hit) return hit;
+    if (fallbackUrl) {
+      const page = await caches.match(fallbackUrl);
+      if (page) return page;
+    }
+    return Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -50,31 +71,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE);
-        cache.put('./index.html', fresh.clone()).catch(() => null);
-        return fresh;
-      } catch (_) {
-        return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error();
-      }
-    })());
+    event.respondWith(networkFirst(req, './index.html'));
     return;
   }
-
-  event.respondWith((async () => {
-    const hit = await caches.match(req);
-    if (hit) return hit;
-    try {
-      const res = await fetch(req);
-      if (res && res.ok) {
-        const cache = await caches.open(CACHE);
-        cache.put(req, res.clone()).catch(() => null);
-      }
-      return res;
-    } catch (_) {
-      return Response.error();
-    }
-  })());
+  event.respondWith(networkFirst(req));
 });
