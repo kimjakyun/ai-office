@@ -129,6 +129,7 @@ export async function searchTrending(query, { days = 45, max = 8, order = 'viewC
       channel: i.snippet?.channelTitle || '',
       channelId: i.snippet?.channelId || '',
       publishedAt: i.snippet?.publishedAt || '',
+      thumb: v.snippet?.thumbnails?.medium?.url || i.snippet?.thumbnails?.medium?.url || '',
       views: Number(v.statistics?.viewCount || 0),
       likes: Number(v.statistics?.likeCount || 0),
       duration: v.contentDetails?.duration || ''

@@ -72,29 +72,48 @@ export function toast(message, ms = 2200) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-export async function copyText(text, label = '복사했습니다') {
+export async function copyText(text, label = '복사되었습니다 ✅') {
   const t = String(text ?? '');
-  if (!t) return false;
+  if (!t) { toast('복사할 내용이 없습니다'); return false; }
+  // 1) Clipboard API — https(보안 컨텍스트) + 사용자 제스처에서만 동작
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(t);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = t;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
+      toast(label);
+      return true;
     }
-    toast(label);
-    return true;
   } catch (e) {
-    console.warn(e);
-    toast('복사에 실패했습니다. 길게 눌러 직접 복사해 주세요.', 2600);
-    return false;
+    console.warn('clipboard API 실패 → execCommand 폴백', e);
   }
+  // 2) textarea + execCommand 폴백 — http, 구형 안드로이드 웹뷰, 권한 거부 대비
+  if (legacyCopy(t)) { toast(label); return true; }
+  toast('복사에 실패했습니다. 내용을 길게 눌러 직접 복사해 주세요.', 2800);
+  return false;
+}
+
+function legacyCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none;z-index:-1;';
+  const y = window.scrollY;
+  const active = document.activeElement;
+  document.body.appendChild(ta);
+  let ok = false;
+  try {
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy');
+  } catch (e) {
+    console.warn('execCommand 복사 실패', e);
+    ok = false;
+  } finally {
+    ta.remove();
+    if (active && typeof active.focus === 'function') { try { active.focus({ preventScroll: true }); } catch (_) { /* noop */ } }
+    window.scrollTo(0, y);
+  }
+  return !!ok;
 }
 
 export function download(filename, text, type = 'application/json') {
@@ -212,10 +231,11 @@ export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-/* 복사 버튼을 문서 전체에서 위임 처리 */
+/* 복사 버튼을 문서 전체에서 위임 처리 (동적 렌더링 뒤에도 항상 동작) */
 export function wireCopyButtons() {
   document.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-copy]');
+    // data-copy-text만 있는 버튼도 잡는다 (예전에는 [data-copy]만 찾아서 복사가 전혀 안 됐음)
+    const btn = e.target.closest('[data-copy-text], [data-copy]');
     if (!btn) return;
     e.preventDefault();
     let text = btn.getAttribute('data-copy-text');
@@ -226,6 +246,7 @@ export function wireCopyButtons() {
         text = src.dataset.copyValue != null ? src.dataset.copyValue : src.innerText;
       }
     }
-    if (text) copyText(text, btn.getAttribute('data-copy-label') || '복사했습니다');
+    if (text == null) return;
+    copyText(text, btn.getAttribute('data-copy-label') || '복사되었습니다 ✅');
   });
 }

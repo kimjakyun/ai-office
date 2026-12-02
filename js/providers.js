@@ -80,7 +80,7 @@ async function request(url, options, provider) {
 }
 
 /* ---------- 실제 호출 ---------- */
-async function callGemini({ system, prompt, maxTokens, json }) {
+async function callGemini({ system, prompt, maxTokens, json, useSearch }) {
   const key = getKey('gemini');
   const model = (state.settings.models.gemini || 'gemini-3.5-flash-lite').replace(/^models\//, '');
   const body = {
@@ -88,19 +88,25 @@ async function callGemini({ system, prompt, maxTokens, json }) {
     generationConfig: { temperature: 0.85, maxOutputTokens: Math.max(256, maxTokens || 1800) }
   };
   if (system) body.system_instruction = { parts: [{ text: system }] };
-  if (json) body.generationConfig.responseMimeType = 'application/json';
+  // 구글 검색 그라운딩: responseMimeType(json)와 함께 쓰면 400이 나므로 텍스트로 받는다
+  if (useSearch) body.tools = [{ google_search: {} }];
+  if (json && !useSearch) body.generationConfig.responseMimeType = 'application/json';
   const res = await request(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
     'gemini'
   );
   const data = await res.json();
-  const text = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  const cand = data?.candidates?.[0];
+  const text = (cand?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  const sources = [...new Set((cand?.groundingMetadata?.groundingChunks || [])
+    .map((c) => c?.web?.uri)
+    .filter((u) => u && /^https?:/i.test(u)))].slice(0, 8);
   if (!text) {
-    const reason = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason;
+    const reason = cand?.finishReason || data?.promptFeedback?.blockReason;
     throw new AiError(`응답이 비어 있습니다${reason ? ` (${reason})` : ''}. 다른 표현으로 다시 시도해 주세요.`, { provider: 'gemini' });
   }
-  return { text, model };
+  return { text, model, sources };
 }
 
 async function callOpenAI({ system, prompt, maxTokens, json }) {
@@ -153,10 +159,10 @@ async function callAnthropic({ system, prompt, maxTokens, json }) {
   return { text, model };
 }
 
-export async function callText({ provider, system, prompt, maxTokens = 1800, json = false }) {
+export async function callText({ provider, system, prompt, maxTokens = 1800, json = false, useSearch = false }) {
   const p = provider || pickProvider();
   if (!p) throw new NoKeyError();
-  if (p === 'gemini') return callGemini({ system, prompt, maxTokens, json });
+  if (p === 'gemini') return callGemini({ system, prompt, maxTokens, json, useSearch });
   if (p === 'openai') return callOpenAI({ system, prompt, maxTokens, json });
   if (p === 'anthropic') return callAnthropic({ system, prompt, maxTokens, json });
   throw new AiError('알 수 없는 제공자입니다.', { provider: p });
@@ -197,16 +203,32 @@ export function parseJsonLoose(text) {
 
 const JSON_RULE = '\n\n[출력 규칙] 아래 JSON 스키마에 맞는 JSON 객체 하나만 출력하세요. 설명, 인사, 마크다운 코드펜스는 쓰지 마세요. 모든 값은 한국어로 쓰고, 문자열 안에 줄바꿈이 필요하면 \\n을 사용하세요.';
 
-export async function askJson({ system, prompt, maxTokens = 2200, demo }) {
+export async function askJson({ system, prompt, maxTokens = 2200, demo, useSearch = false }) {
   const mode = resolveMode();
   if (mode === 'demo') {
     await sleep(600 + Math.random() * 500);
-    return { data: demo(), mode: 'demo', provider: null, model: null };
+    return { data: demo(), mode: 'demo', provider: null, model: null, grounded: false, sources: [] };
   }
   if (mode === 'nokey') throw new NoKeyError();
   const provider = pickProvider();
+  // 검색 그라운딩은 Gemini만 지원. json 모드 대신 텍스트로 받아 완만하게 파싱하고, 실패하면 일반 호출로 자동 폴백
+  if (useSearch && provider === 'gemini') {
+    try {
+      const out = await callText({
+        provider,
+        system,
+        prompt: prompt + '\n\n[출력 규칙] 아래 JSON 스키마에 맞는 JSON 객체 하나만 출력하세요. 설명·인사·마크다운 코드펜스는 쓰지 마세요. 모든 값은 한국어로 쓰세요.',
+        maxTokens,
+        json: false,
+        useSearch: true
+      });
+      return { data: parseJsonLoose(out.text), mode: 'live', provider, model: out.model, grounded: true, sources: out.sources || [] };
+    } catch (e) {
+      console.warn('검색 그라운딩 응답을 해석하지 못해 일반 호출로 전환합니다:', e);
+    }
+  }
   const { text, model } = await callText({ provider, system, prompt: prompt + JSON_RULE, maxTokens, json: true });
-  return { data: parseJsonLoose(text), mode: 'live', provider, model };
+  return { data: parseJsonLoose(text), mode: 'live', provider, model, grounded: false, sources: [] };
 }
 
 export async function askText({ system, prompt, maxTokens = 1400, demo }) {

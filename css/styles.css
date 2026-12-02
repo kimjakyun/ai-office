@@ -197,7 +197,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .tabbtn[aria-selected="true"] { color: var(--text); background: var(--accent-soft); }
 .tabbtn[aria-selected="true"] .ic { filter: none; transform: translateY(-1px); }
 
-main { padding: 18px 0 calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)); }
+/* main은 class="wrap"과 함께 쓰이므로 main.wrap으로 특이도를 맞춘다.
+   (예전 main{} 규칙은 .wrap의 padding:0 16px에 밀려 하단 여백이 0이 되었고,
+    그 결과 마지막 카드 끝이 고정 탭바에 가렸다.) */
+main.wrap { padding: 18px 16px calc(118px + env(safe-area-inset-bottom, 0px)); }
 .view { display: none; animation: fade .28s ease both; }
 .view.active { display: block; }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -620,6 +623,62 @@ td .ti { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertic
 .seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 2px 8px -4px rgba(0, 0, 0, .5); }
 
+/* ---------- 레퍼런스: 실제 영상 카드 · 채널 분석 카드 ---------- */
+.ref-videos { display: grid; gap: 8px; }
+.ref-video {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: var(--t);
+}
+.ref-video:hover { border-color: var(--accent); text-decoration: none; }
+.ref-video img, .ref-noimg {
+  width: 86px;
+  height: 48px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-3);
+}
+.ref-noimg { display: grid; place-items: center; color: var(--muted); font-size: 16px; }
+.ref-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ref-meta b {
+  font-size: 12.5px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ref-channels { display: grid; gap: 9px; }
+.ref-ch {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: var(--surface);
+}
+.ref-ch-name { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+.ref-ch dl { margin: 7px 0 0; display: grid; grid-template-columns: 62px 1fr; gap: 5px 9px; }
+.ref-ch dt { font-size: 10.5px; font-weight: 800; color: var(--accent-2); line-height: 1.5; }
+.ref-ch dd { margin: 0; font-size: 12px; color: var(--text-2); line-height: 1.55; overflow-wrap: anywhere; }
+.neighbor-reply { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px dashed var(--line); }
+.prod-box { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.ev-dl { margin: 8px 0 0; display: grid; grid-template-columns: 62px 1fr; gap: 5px 9px; }
+.ev-dl dt { font-size: 10.5px; font-weight: 800; color: var(--accent-2); line-height: 1.5; }
+.ev-dl dd { margin: 0; font-size: 12px; color: var(--text-2); line-height: 1.55; overflow-wrap: anywhere; }
+.neighbor-reply:first-child { border-top: 0; padding-top: 0; }
+.neighbor-reply .md { flex: 1; min-width: 0; }
+@media (min-width: 760px) {
+  .ref-videos { grid-template-columns: 1fr 1fr; }
+  .ref-channels { grid-template-columns: 1fr 1fr; }
+}
+
 /* 토스트 */
 #toast {
   position: fixed;
@@ -668,7 +727,7 @@ td .ti { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertic
   }
   .tabbtn { flex-direction: row; gap: 7px; padding: 8px 16px; font-size: 12.5px; }
   .tabbtn .ic { font-size: 16px; }
-  main { padding-bottom: 60px; }
+  main.wrap { padding-bottom: 60px; }
   .directive-bar { bottom: 18px; }
   #toast { bottom: 28px; }
   .card { padding: 20px; }

@@ -479,6 +479,43 @@ export function demoNeighbor({ text, kind = 'comment' }) {
   };
 }
 
+export function demoGiveawayEvents({ kind = 'gw-free', input = '' } = {}) {
+  const day = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const kw = String(input || '').trim();
+  const base = {
+    'gw-free': [
+      { product: '무선 미니 가습기 (2만원대)', brand: '생활가전 브랜드', type: '체험단', where: '택배의여왕', how: '회원가입 → 제품 상세페이지에서 체험단 신청 → 배송 후 7일 내 블로그 후기 1건', deadline: day(9), announce: day(4), url: 'https://tqueens.net/' },
+      { product: '캡슐세제 1개월분', brand: '세제 브랜드', type: '체험단', where: '레뷰', how: '레뷰 앱에서 캠페인 신청 → 미션(사진 5장+후기) 수행', deadline: day(14), announce: day(7), url: 'https://www.revu.net/' },
+      { product: '대전 지역 식당 2인 식사권', brand: '로컬 맛집', type: '방문형 체험단', where: '더베스트(어메이커스)', how: '방문 가능 요일 선택 → 예약 확정 후 방문 촬영 → 네이버 블로그+인스타 업로드', deadline: day(6), announce: day(3), url: 'https://bestreview.amakers.co.kr/' },
+      { product: '에어컨 분해세척 1회권', brand: '홈케어 업체', type: '서비스 체험단', where: '숨고 / 지역 카페', how: '지역 맘카페 공지 확인 → 댓글로 신청 이유 3줄 → 선정 후 시공 사진 촬영', deadline: day(11), announce: day(8), url: '', },
+      { product: '텀블러 + 원두 세트', brand: '카페 브랜드', type: '체험단', where: '인플루언서 마케팅 플랫폼', how: '팔로워 300명 이상 계정으로 신청 → 릴스 1편 제작', deadline: day(20), announce: day(15), url: '' }
+    ],
+    'gw-prize': [
+      { product: '4K 스마트 TV (65인치)', brand: '가전 브랜드', type: '경품', where: '브랜드 공식 인스타그램', how: '팔로우 + 게시물 좋아요 + 댓글로 응원 한마디', deadline: day(5), announce: day(8), url: '' },
+      { product: '주유상품권 10만원', brand: '정유사', type: '경품', where: '주유소 앱 이벤트 페이지', how: '앱 설치 → 회원가입 → 응모 버튼 1회', deadline: day(12), announce: day(16), url: '' },
+      { product: '캡슐세제 1년분', brand: '생활용품 브랜드', type: '경품', where: '네이버 브랜드스토어', how: '스토어 상품 리뷰 작성 후 이벤트 응모 링크 접수', deadline: day(18), announce: day(25), url: '' },
+      { product: '제주 항공권 1매', brand: '여행사', type: '경품', where: '지역 신문 이벤트', how: '홈페이지 댓글 참여 또는 전화 응모', deadline: day(7), announce: day(10), url: '' },
+      { product: '홈카페 믹서기', brand: '주방가전', type: '경품', where: '오늘의집 이벤트', how: '집들이 게시물 작성 + 이벤트 탭 응모', deadline: day(21), announce: day(27), url: 'https://ohou.se/' }
+    ],
+    'gw-brand': [
+      { product: '에어컨 청소 브랜드 영상 협찬', brand: '지역 가전 서비스', type: '협찬', where: '브랜드 담당자 이메일/인스타 DM', how: '매체 소개서 + 시공 전후 영상 1편 시안 제안 → 단가 협', deadline: day(30), announce: day(20), url: '' },
+      { product: '살림용품 파트너스 협찬', brand: '생활용품 커머스', type: '제품 협찬', where: '쿠팡파트너스 / 브랜드 제휴 페이지', how: '채널 링크와 최근 콘텐츠 3편 제출 → 협찬 수량·일정 협의', deadline: day(24), announce: day(18), url: 'https://partners.coupang.com/' },
+      { product: '지역 맛집 촬영 협찬', brand: '프랜차이즈', type: '촬영 협찬', where: '본사 마케팅팀 / 점주 DM', how: '촬영 가능 일정 + 예상 도달 수 전달 → 레퍼런스 영상 1편 첨부', deadline: day(40), announce: day(32), url: '' }
+    ]
+  }[kind] || [];
+
+  const events = base.map((e) => ({ ...e, searchQuery: `${e.brand} ${e.product} ${kind === 'gw-prize' ? '경품 이벤트' : kind === 'gw-brand' ? '협찬 모집' : '체험단 모집'}` }));
+  return {
+    summary: `${kind === 'gw-prize' ? '경품 응모' : kind === 'gw-brand' ? '브랜드 협찬' : '무료 체험단'}은 마감일이 가까운 것부터 처리하세요. 데모 목록입니다 — 실전 모드에서는 실제 공고를 검색합니다.`,
+    events: kw ? events : events,
+    note: '데모 결과입니다. 실전 API 모드에서는 구글 검색으로 실제 공고를 찾아 마감일과 응모 방법까지 정리합니다.'
+  };
+}
+
 export function demoCommentReply({ comment, videoTitle }) {
   const c = clean(comment).slice(0, 30);
   return [

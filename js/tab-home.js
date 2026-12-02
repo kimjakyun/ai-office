@@ -5,11 +5,11 @@ import {
 } from './store.js';
 import {
   $, $$, esc, toast, copyText, mdToHtml, dateKey, relDate, todayKo, errorNotice,
-  compact, fmtNum
+  compact, fmtNum, dday, uid
 } from './ui.js';
 import { askJson, askText, resolveMode, pickProvider } from './providers.js';
 import {
-  demoTopics, demoBench, demoWrite, demoVideo, demoShop, demoApply, demoNeighbor, demoCommentReply
+  demoTopics, demoBench, demoWrite, demoVideo, demoShop, demoApply, demoNeighbor, demoCommentReply, demoGiveawayEvents
 } from './demo.js';
 import { ytReady, getChannel, searchTrending, getRecentVideos, durationText, getComments, videoUrl, studioVideoUrl } from './youtube.js';
 
@@ -19,6 +19,7 @@ const resultCache = new Map();
 let memoryLogs = [];
 let photos = [];            // 네이버 블로그 사진(메모리 전용, 기기 밖으로 나가지 않음)
 let ytStatus = null;        // { ch, recent, activeVideo, comments }
+let pendingWrite = null;    // 소재·레퍼런스에서 넘어온 글쓰기 재료 { text, autoRun }
 
 const BASE_ACTIONS = [
   { id: 'topic', em: '🔍', label: '소재 찾기', desc: '오늘 쓸 주제 5개' },
@@ -34,6 +35,10 @@ function actionsFor(p) {
       { id: 'neighbor', em: '💬', label: '이웃소통·답글', desc: '댓글·답글 초안' },
       ...BASE_ACTIONS.slice(2)
     ];
+  }
+  // 응모·협찬 분야는 "소재"가 아니라 실제 응모 공고를 찾는다
+  if (view.field === 'giveaway') {
+    return BASE_ACTIONS.map((a) => (a.id === 'topic' ? { ...a, em: '🎯', label: '공고·경품 찾기', desc: '지금 응모 가능한 공고' } : a));
   }
   return BASE_ACTIONS;
 }
@@ -123,8 +128,62 @@ export function initHome() {
     if (open) {
       const [field, pid] = open.dataset.open.split(':');
       openPlatform(field, pid);
+      return;
+    }
+    // 소재 · 레퍼런스 결과에서 [✍️ 이 소재로 쓰기] → 글·대본 쓰기로 이동해 즉시 생성
+    const w = e.target.closest('[data-write-from]');
+    if (w) {
+      e.preventDefault();
+      startWriteFrom(w.dataset.writeFrom);
+      return;
+    }
+    // 공고·경품 카드의 [📌 응모 장부에 담기] → 현황판 D-Day 장부에 저장
+    const sv = e.target.closest('[data-gw-save]');
+    if (sv) {
+      e.preventDefault();
+      saveGiveaway(sv.dataset.gwTitle, sv.dataset.gwDate, sv.dataset.gwLink);
     }
   });
+}
+
+/* 응모 장부(현황판 D-Day)에 저장 */
+function saveGiveaway(title, dateStr, link) {
+  const t = String(title || '').trim().slice(0, 120);
+  if (!t) return;
+  const d = normIsoDate(dateStr) || dateKey();
+  state.milestones = state.milestones || [];
+  if (state.milestones.some((m) => m.title === t && m.date === d)) {
+    toast('이미 응모 장부에 담겨 있습니다');
+    return;
+  }
+  state.milestones.push({ id: uid(), title: t, date: d, link: String(link || ''), src: '공고·경품 찾기' });
+  save();
+  toast('📌 현황판 D-Day 장부에 담았습니다');
+}
+
+function normIsoDate(v) {
+  const s = String(v || '').trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return s;
+  m = /^(\d{4})[.\/](\d{1,2})[.\/](\d{1,2})$/.exec(s);
+  if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+  m = /^(\d{1,2})\s*[.\/월]\s*(\d{1,2})/.exec(s);
+  if (m) return `${new Date().getFullYear()}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+  return '';
+}
+
+/* 결과 카드의 [✍️ 이 소재로 쓰기] 버튼 처리 */
+function startWriteFrom(text) {
+  const p = findPlatform(view.field, view.pid);
+  if (!p) return;
+  if (!actionsFor(p).some((a) => a.id === 'write')) return;
+  currentAction = 'write';
+  pendingWrite = { text: String(text || '').trim().slice(0, 400), autoRun: true };
+  $$('[data-act]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.act === currentAction)));
+  renderPanel();
+  const panel = $('#panel');
+  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  toast('✍️ 글·대본 쓰기로 넘어가 바로 생성합니다');
 }
 
 function setHeroVisible(on) {
@@ -303,7 +362,7 @@ function renderPanel() {
     <div class="panel-desc">${panelDesc()}</div>
     <div class="field">
       <label for="pInput">${inputLabel()}</label>
-      <input type="text" id="pInput" placeholder="${inputPlaceholder()}" value="">
+      <input type="text" id="pInput" placeholder="${inputPlaceholder()}" value="${esc(pendingWrite?.text || '')}">
     </div>
     ${extraFields(p)}
     ${currentAction === 'write' && p.id === 'sn-blog' ? photoBoxHtml(p) : ''}
@@ -319,6 +378,15 @@ function renderPanel() {
   $('#pInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runAction(currentAction); });
   if (p.id === 'sn-blog' && currentAction === 'write') wirePhotoBox();
   if (cached) wireResultExtras();
+
+  // 소재·레퍼런스에서 넘어온 경우: 주제를 채우고 곧바로 생성
+  if (pendingWrite) {
+    const pending = pendingWrite;
+    pendingWrite = null;
+    const inp = $('#pInput');
+    if (inp) inp.value = pending.text;
+    if (pending.autoRun) runAction(currentAction);
+  }
 }
 
 /* ---- 네이버 블로그 사진 준비 ---- */
@@ -393,26 +461,63 @@ function movePhoto(id, dir) {
 /* ---- 네이버 블로그 이웃소통 ---- */
 function neighborPanelHtml() {
   return `<div class="panel-title">💬 이웃소통 · 답글 도우미</div>
-    <div class="panel-desc">이웃 글 내용이나 내 블로그에 달린 댓글을 붙여넣으면, 진정성 있는 댓글/답글 3안을 만들어 드립니다.</div>
+    <div class="panel-desc">이웃 글 내용이나 내 블로그에 달린 댓글을 붙여넣으면, 진정성 있는 댓글/답글을 만들어 드립니다. 여러 글을 한 번에 붙여넣으면 글마다 따로 만들어 드립니다.</div>
+    <div class="notice" style="margin-bottom:10px"><span>🔒</span><span class="tiny"><b>웹앱 보안상 네이버 로그인 · 이웃글 자동 수집(크롤링) · 자동 전송은 지원하지 않습니다.</b><br>이웃 새글 열기 → 글 복사 → 여기 붙여넣기 → 맞춤 댓글 생성 → [복사]해서 네이버에 붙여넣기 순서로 진행해 주세요.</span></div>
     <div class="seg" id="neighborKind" style="margin-bottom:10px">
       <button type="button" data-kind="comment" aria-pressed="true">이웃 글에 댓글</button>
       <button type="button" data-kind="reply" aria-pressed="false">내 글 댓글에 답글</button>
     </div>
     <div class="field">
-      <label for="neighborText">붙여넣기</label>
-      <textarea id="neighborText" rows="5" placeholder="예: 이웃 글이나 댓글 내용을 그대로 붙여넣으세요."></textarea>
+      <label for="neighborText">글/댓글 붙여넣기 <span class="muted">(여러 글은 --- 또는 빈 줄 두 번으로 구분)</span></label>
+      <textarea id="neighborText" rows="6" placeholder="이웃 글 내용을 그대로 붙여넣으세요.&#10;여러 글을 넣으면 【글 1】【글 2】로 나뉘어 각각 댓글이 나옵니다."></textarea>
     </div>
     <div class="row">
-      <button class="btn btn-primary" id="neighborRun" type="button">✍️ 댓글 3안 만들기</button>
+      <button class="btn btn-primary" id="neighborRun" type="button">✍️ 맞춤 댓글 만들기</button>
     </div>
     <div class="loader" id="nLoader"><span class="spin"></span><span>문장을 다듬는 중…</span></div>
     <div class="result" id="nResult"></div>
     <div class="hr"></div>
     <div class="row tight">
-      <a class="btn btn-sm" href="https://section.blog.naver.com/" target="_blank" rel="noopener">이웃 새글 보기 ↗</a>
+      <a class="btn btn-sm" href="https://section.blog.naver.com/" target="_blank" rel="noopener">이웃 새글 열기 ↗</a>
       <a class="btn btn-sm" href="https://blog.naver.com/MyBlog.naver" target="_blank" rel="noopener">내 블로그 ↗</a>
     </div>
     <div class="tiny muted mt6">댓글 도배로 보이지 않게 하루 5~10개 이내로, 글을 실제로 읽고 남기세요.</div>`;
+}
+
+/* 여러 글 붙여넣기 → 글 단위로 나누기 (---, ===, [글 N], 빈 줄 두 번) */
+function splitNeighborPosts(text) {
+  const raw = String(text || '').trim().slice(0, 4000);
+  if (!raw) return [];
+  const clean = (arr) => arr.map((s) => s.trim()).filter((s) => s.length > 1).slice(0, 5);
+  let parts = raw.split(/\n\s*(?:-{3,}|={3,}|\[\s*글\s*\d+\s*\])\s*\n/);
+  if (parts.length < 2) parts = raw.split(/\n{3,}/);
+  const list = clean(parts);
+  return list.length ? list : [raw];
+}
+
+function neighborResultHtml(data, mode, count) {
+  const tag = `<span class="tag ${mode === 'live' ? 'badge-live' : 'badge-demo'}">${mode === 'live' ? 'AI 실시간' : '데모'}</span>`;
+  const items = Array.isArray(data.items) && data.items.length
+    ? data.items
+    : [{ label: '', point: data.point || '', replies: Array.isArray(data.replies) ? data.replies : [] }];
+  const blocks = items.map((it, i) => {
+    const replies = (it.replies || []).slice(0, 4);
+    const head = items.length > 1 ? `글 ${i + 1}${it.label ? ` · ${esc(it.label)}` : ''}` : '댓글';
+    return `<div class="blk">
+      <div class="bh"><b>${head}</b><div class="right"><span class="tiny muted">${replies.length}안</span></div></div>
+      <div class="bb">
+        ${it.point ? `<div class="tiny muted" style="margin-bottom:6px">포인트: ${esc(it.point)}</div>` : ''}
+        ${replies.map((r, j) => `<div class="neighbor-reply">
+          <div class="md"><p>${esc(r)}</p></div>
+          <button class="btn btn-sm btn-ghost" data-copy-text="${esc(r)}" data-copy-label="${items.length > 1 ? `글 ${i + 1} ` : ''}${j + 1}안 복사" type="button">복사</button>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="result-head"><h4>💬 ${items.length > 1 ? `글 ${items.length}개 · ` : ''}맞춤 댓글</h4><div class="right">${tag}</div></div>
+    ${blocks}
+    ${data.guide ? `<div class="notice"><span>💡</span><span>${esc(data.guide)}</span></div>` : ''}
+    ${data.caution ? `<div class="tiny muted mt6">${esc(data.caution)}</div>` : ''}`;
 }
 
 function wireNeighbor() {
@@ -424,24 +529,38 @@ function wireNeighbor() {
   $('#neighborRun').addEventListener('click', async () => {
     const text = $('#neighborText').value.trim();
     if (!text) { toast('글 내용을 붙여넣어 주세요'); return; }
+    const chunks = splitNeighborPosts(text);
+    if (!chunks.length) { toast('글 내용을 붙여넣어 주세요'); return; }
+    const multi = chunks.length > 1;
+    const perPost = multi ? 2 : 3;
     $('#neighborRun').disabled = true;
     $('#nLoader').classList.add('show');
     $('#nResult').classList.remove('show');
     try {
       const prompt = `[종류] ${kind === 'reply' ? '내 블로그 글에 달린 댓글에 답글' : '이웃 블로그 글에 남길 댓글'}
-[원문] ${text}
-[요청] 진정성 있는 한국어 댓글 3안. 각 2~3문장. 상대 내용에서 구체적인 한 가지를 언급. 홍보·링크 금지.
-[스키마] {"replies":["1안","2안","3안"],"guide":"잘 쓰는 팁 1문장","caution":"주의 1문장"}`;
-      const { data, mode } = await askJson({ system: '너는 네이버 블로그 이웃소통을 잘하는 작가다. 과장·아부 없이 진솔한 한국어 존댓말을 쓴다.', prompt, demo: () => demoNeighbor({ text, kind }) });
-      const replies = Array.isArray(data.replies) ? data.replies.slice(0, 4) : [];
-      $('#nResult').innerHTML = `<div class="result-head"><h4>💬 댓글 3안</h4><div class="right"><span class="tag ${mode === 'live' ? 'badge-live' : 'badge-demo'}">${mode === 'live' ? 'AI 실시간' : '데모'}</span></div></div>
-        ${replies.map((r, i) => `<div class="blk">
-          <div class="bh"><b>${i + 1}안</b><div class="right"><button class="btn btn-sm btn-ghost" data-copy-text="${esc(r)}" data-copy-label="${i + 1}안 복사" type="button">복사</button></div></div>
-          <div class="bb md"><p>${esc(r)}</p></div></div>`).join('')}
-        ${data.guide ? `<div class="notice"><span>💡</span><span>${esc(data.guide)}</span></div>` : ''}
-        ${data.caution ? `<div class="tiny muted">${esc(data.caution)}</div>` : ''}`;
+[원문] ${multi ? `서로 다른 글 ${chunks.length}개가 [글 N] 표시로 나뉘어 있다. 글마다 따로 댓글을 만들어라.` : ''}
+${multi ? chunks.map((c, i) => `[글 ${i + 1}] ${c}`).join('\n\n') : text}
+[요청] ${multi ? '각 글마다' : ''} 진정성 있는 한국어 댓글 ${perPost}안. 각 2~3문장. 그 글에만 나온 구체적인 내용 한 가지를 꼭 언급. 상투적 인사·아부·이모지 남발 금지. 홍보·링크 금지. ${multi ? '글끼리 문장을 돌려쓰지 말 것.' : ''}
+[스키마] ${multi
+    ? `{"items":[{"label":"그 글 요약(10자 내외)","point":"언급한 구체적 포인트","replies":["1안","2안"]}],"guide":"잘 쓰는 팁 1문장","caution":"주의 1문장"}`
+    : `{"replies":["1안","2안","3안"],"point":"이 글에서 잡은 구체적 포인트","guide":"잘 쓰는 팁 1문장","caution":"주의 1문장"}`}`;
+      const demo = () => (multi
+        ? {
+          items: chunks.map((c, i) => {
+            const d = demoNeighbor({ text: c, kind });
+            return { label: (c.replace(/\s+/g, ' ').slice(0, 10) || `글 ${i + 1}`), point: '', replies: d.replies.slice(0, 2) };
+          }),
+          guide: '상대 글에서 구체적인 한 가지를 언급하면 진정성 있게 읽힙니다.',
+          caution: '댓글 도배로 보이지 않게 하루 5~10개 이내로, 글을 실제로 읽고 남기세요.'
+        }
+        : demoNeighbor({ text, kind }));
+      const { data, mode } = await askJson({ system: '너는 네이버 블로그 이웃소통을 잘하는 작가다. 과장·아부 없이 진솔한 한국어 존댓말을 쓴다.', prompt, demo });
+      $('#nResult').innerHTML = neighborResultHtml(data, mode, chunks.length);
       $('#nResult').classList.add('show');
-      addLog({ field: view.field, pid: view.pid, platformName: findPlatform(view.field, view.pid)?.name || '', action: kind === 'reply' ? '댓글 답글' : '이웃 댓글', title: replies[0]?.slice(0, 60) || '댓글', text: replies.join('\n\n') });
+      const firstReplies = Array.isArray(data.items)
+        ? (data.items.flatMap((it) => it.replies || []))
+        : (Array.isArray(data.replies) ? data.replies : []);
+      addLog({ field: view.field, pid: view.pid, platformName: findPlatform(view.field, view.pid)?.name || '', action: kind === 'reply' ? '댓글 답글' : '이웃 댓글', title: `${multi ? `${chunks.length}개 글 · ` : ''}${firstReplies[0]?.slice(0, 50) || '댓글'}`, text: firstReplies.join('\n\n') });
     } catch (e) {
       $('#nResult').innerHTML = errorNotice(e.message);
       $('#nResult').classList.add('show');
@@ -456,6 +575,9 @@ function panelDesc() {
   const f = view.field;
   const p = findPlatform(f, view.pid);
   if (currentAction === 'topic') {
+    if (f === 'giveaway') {
+      return '지금 실제로 응모할 수 있는 체험단·경품·협찬 공고를 찾아 <b>제품 · 응모 방법 · 마감일</b>까지 카드로 정리합니다. 마음에 드는 건 [📌 응모 장부에 담기]로 현황판 D-Day에 넣으세요.';
+    }
     return `${p.name}에서 오늘 바로 만들 수 있는 주제 5개를 뽑습니다. 비워두면 플랫폼 성격에 맞춰 제안합니다.`;
   }
   if (currentAction === 'write') {
@@ -475,18 +597,21 @@ function panelDesc() {
 
 function inputLabel() {
   if (currentAction === 'bench') return '주제 (선택 — 비우면 플랫폼 이름으로 분석)';
+  if (currentAction === 'topic' && view.field === 'giveaway') return '찾고 싶은 품목·지역 (선택)';
   return '주제 · 키워드 (선택)';
 }
 function inputPlaceholder() {
   const f = view.field;
   if (currentAction === 'bench') return '예: 겨울 가전 관리, 자취 살림';
+  if (currentAction === 'topic' && f === 'giveaway') return '예: 가습기, 캡슐세제, 대전 맛집 (비우면 전체 카테고리)';
   return f === 'youtube' ? '예: 겨울에 에어컨 안 켜도 곰팡이 생기는 이유'
     : f === 'sns' ? '예: 원룸 곰팡이 제거 후기'
     : f === 'shop' ? '예: 무선 미니 가습기'
     : '예: 캡슐세제 체험단';
 }
 function runLabel() {
-  return currentAction === 'topic' ? '🔎 소재 5개 뽑기' : currentAction === 'write' ? '✍️ 원고 생성' : '🔥 레퍼런스 분석';
+  if (currentAction === 'topic') return view.field === 'giveaway' ? '🎯 응모 공고 찾기' : '🔎 소재 5개 뽑기';
+  return currentAction === 'write' ? '✍️ 원고 생성' : '🔥 레퍼런스 분석';
 }
 
 function extraFields() {
@@ -529,12 +654,12 @@ async function runAction(kind) {
   const res = $('#pResult');
   const btn = $('#pRun');
   if (btn) btn.disabled = true;
-  if (loader) { loader.classList.add('show'); const t = $('#pLoaderText'); if (t) t.textContent = kind === 'topic' ? '소재를 고르는 중…' : kind === 'write' ? '원고를 쓰는 중…' : '레퍼런스를 비교하는 중…'; }
+  if (loader) { loader.classList.add('show'); const t = $('#pLoaderText'); if (t) t.textContent = kind === 'topic' ? (view.field === 'giveaway' ? '응모 공고를 검색하는 중…' : '소재를 고르는 중…') : kind === 'write' ? '원고를 쓰는 중…' : '레퍼런스를 비교하는 중…'; }
   if (res) { res.classList.remove('show'); res.innerHTML = ''; }
 
   try {
     let html = '';
-    if (kind === 'topic') html = await runTopic(p, input);
+    if (kind === 'topic') html = view.field === 'giveaway' ? await runGiveaway(p, input) : await runTopic(p, input);
     else if (kind === 'write') html = await runWrite(p, input);
     else html = await runBench(p, input);
 
@@ -560,6 +685,7 @@ ${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}
   const { data, mode } = await askJson({ system: systemFor(field, p), prompt, demo: () => demoTopics({ platform: p, field, input: input || SAMPLES[field] }) });
 
   const topics = Array.isArray(data.topics) ? data.topics.slice(0, 6) : [];
+  const writeLabel = field === 'youtube' ? '✍️ 대본·장면표 바로 만들기' : '✍️ 이 소재로 쓰기';
   const blocks = topics.map((t, i) => `
     <div class="blk">
       <div class="bh"><b>소재 ${i + 1}</b><div class="right">
@@ -570,6 +696,7 @@ ${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}
         <div class="tiny muted" style="margin-bottom:7px">${esc(t.format || '')}${t.angle ? ` · ${esc(t.angle)}` : ''}</div>
         ${t.hook ? `<div class="md"><p><strong>첫 문장</strong> ${esc(t.hook)}</p></div>` : ''}
         ${t.why ? `<div class="md small"><p class="muted">${esc(t.why)}</p></div>` : ''}
+        <button class="btn btn-sm btn-primary btn-block" style="margin-top:9px" type="button" data-write-from="${esc(writeTextOfTopic(t))}" data-write-label="소재 ${i + 1}">${writeLabel}</button>
       </div>
     </div>`).join('');
 
@@ -578,8 +705,72 @@ ${input ? `[사용자 키워드] ${input}` : `[플랫폼 설명] ${p.desc || ''}
   return resultShell('🔍 오늘의 소재 5개', data.summary, blocks, text, mode);
 }
 
+/* 소재 카드 → 글·대본 쓰기 주제칸에 넣을 한 줄 재료 */
+function writeTextOfTopic(t) {
+  return [t.title, t.hook ? `첫 문장: ${t.hook}` : '', t.angle ? `각도: ${t.angle}` : '', t.format ? `형식: ${t.format}` : '']
+    .filter(Boolean).join(' / ').slice(0, 300);
+}
+
 function copyTextOfTopic(t) {
   return `${t.title}\n- 각도: ${t.angle || ''}\n- 왜: ${t.why || ''}\n- 형식: ${t.format || ''}\n- 첫 문장: ${t.hook || ''}`;
+}
+
+/* --- 1-2. 응모·협찬: 실제 공고·경품 찾기 (구글 검색 그라운딩) --- */
+async function runGiveaway(p, input) {
+  const kw = String(input || '').trim();
+  const kindText = p.id === 'gw-free' ? '무료 체험단(제품·매장 방문형)' : p.id === 'gw-prize' ? '경품 응모 이벤트' : '브랜드·제품 협찬 모집';
+  const prompt = `[오늘] ${dateKey()} (한국 기준)
+[지시] ${kindText} — 지금 실제로 응모할 수 있는 공고를 구글 검색으로 찾아 정리하라.
+[조건] 마감이 지난 공고는 반드시 제외. 마감일이 명확한 것 우선. ${kw ? `가능하면 "${kw}" 관련으로.` : '카테고리를 넓게 섞어서.'} 5~6개, 서로 다른 주최.
+[항목] 각 공고마다: 어떤 제품·경품인지 / 어디서 응모하는지(사이트·플랫폼명) / 어떻게 응모하는지(조건·방법·필요한 계정) / 마감일 / 발표일(모르면 빈문자) / 공고 URL(확인된 것만, 모르면 빈문자)
+[주의] 확인되지 않은 공고를 지어내지 말 것. 상시 모집은 deadline을 "상시"로.
+[스키마] {"summary":"한 줄 진단","events":[{"product":"제품·경품명","brand":"브랜드·주최","type":"체험단|경품|협찬","where":"응모 사이트·경로","how":"응모 조건·방법","deadline":"YYYY-MM-DD 또는 상시","announce":"발표일 또는 빈칸","url":"공고 URL 또는 빈칸","searchQuery":"검색어"}],"note":"주의 한 줄"}`;
+
+  const { data, mode, grounded, sources } = await askJson({
+    system: systemFor('giveaway', p),
+    prompt,
+    maxTokens: 2600,
+    useSearch: true,
+    demo: () => demoGiveawayEvents({ kind: p.id, input: kw })
+  });
+
+  const events = Array.isArray(data.events) ? data.events.slice(0, 8) : [];
+  const blocks = events.map((ev, i) => {
+    const sq = String(ev.searchQuery || `${ev.brand || ''} ${ev.product || ''} ${p.id === 'gw-prize' ? '경품 이벤트' : p.id === 'gw-brand' ? '협찬 모집' : '체험단 모집'} 응모`).trim();
+    const link = /^https?:\/\//i.test(String(ev.url || '')) ? String(ev.url) : `https://search.naver.com/search.naver?query=${encodeURIComponent(sq)}`;
+    const dl = normIsoDate(ev.deadline);
+    const dd = dl ? dday(dl) : null;
+    const saveTitle = `${ev.type ? `[${ev.type}] ` : ''}${ev.product || '공고'}${ev.deadline ? ` (마감 ${ev.deadline})` : ''}`.slice(0, 110);
+    const writeText = [`[${ev.type || '응모'}] ${ev.product || ''}`, ev.brand ? `주최: ${ev.brand}` : '', ev.where ? `응모처: ${ev.where}` : '', ev.how ? `응모: ${ev.how}` : '', ev.deadline ? `마감: ${ev.deadline}` : ''].filter(Boolean).join(' / ').slice(0, 300);
+    return `<div class="blk">
+      <div class="bh"><b>${esc(ev.type || '응모')} ${i + 1}</b><div class="right">${dd ? `<span class="dday ${dd.cls}">${dd.label}</span>` : '<span class="tiny muted">마감 확인</span>'}</div></div>
+      <div class="bb">
+        <div class="ref-ch-name">${esc(ev.product || '제품·경품 미확인')}</div>
+        <div class="tiny muted">${esc(ev.brand || '')}${ev.where ? ` · ${esc(ev.where)}` : ''}</div>
+        <dl class="ev-dl">
+          <dt>응모 방법</dt><dd>${esc(ev.how || '공고에서 확인 필요')}</dd>
+          <dt>마감</dt><dd>${esc(ev.deadline || '공고 확인 필요')}${ev.announce ? ` · 발표 ${esc(ev.announce)}` : ''}</dd>
+        </dl>
+        <div class="row tight" style="margin-top:10px">
+          <a class="btn btn-sm" href="${esc(link)}" target="_blank" rel="noopener">🔗 응모 페이지/검색 열기 ↗</a>
+          <button class="btn btn-sm btn-ghost" type="button" data-gw-save data-gw-title="${esc(saveTitle)}" data-gw-date="${esc(dl)}" data-gw-link="${esc(link)}">📌 응모 장부에 담기</button>
+          <button class="btn btn-sm btn-primary" type="button" data-write-from="${esc(writeText)}">✍️ 지원 멘트 쓰기</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const plain = events.map((ev, i) => `${i + 1}. [${ev.type || '응모'}] ${ev.product || ''} (${ev.brand || ''})\n - 응모: ${ev.where || ''} / ${ev.how || ''}\n - 마감: ${ev.deadline || ''}${ev.announce ? ` / 발표: ${ev.announce}` : ''}`).join('\n\n');
+  logEntry('공고·경품 찾기', events[0]?.product || '응모 공고', plain);
+
+  const srcNote = (sources && sources.length)
+    ? `<div class="notice mt10"><span>🔗</span><span class="tiny">검색 출처: ${sources.slice(0, 5).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">[${i + 1}]</a>`).join(' ')} · Gemini 구글 검색 그라운딩 결과</span></div>`
+    : '';
+  const fallbackNote = !grounded && mode === 'live'
+    ? `<div class="tiny muted mt6">이번 답변은 실시간 검색 없이 만들었습니다. 공고 링크로 마감일·조건을 꼭 확인하세요.</div>`
+    : '';
+
+  return resultShell('🎯 지금 응모 가능한 공고', data.summary, `<div class="ref-channels" style="display:block">${blocks || '<div class="empty">공고를 찾지 못했습니다. 품목을 바꿔 다시 시도해 보세요.</div>'}</div>${srcNote}${fallbackNote}`, plain, mode, data.note);
 }
 
 /* --- 2. 글·대본 --- */
@@ -717,6 +908,29 @@ function renderWrite(p, field, d, mode) {
     parts.push(blk(`#태그 ${tags.length}개`, `<div class="pill-list">${tags.map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, tags.join(' ')));
     parts.push(blk('고정댓글', `<div class="md"><p>${esc(d.pinnedComment || '')}</p></div>`, d.pinnedComment || ''));
     if (d.meta?.note) parts.push(blk('제작 메모', `<div class="md small"><p>${esc(d.meta.note)}</p>${d.meta.cta ? `<p class="muted">CTA: ${esc(d.meta.cta)}</p>` : ''}</div>`, ''));
+
+    /* 소재 → 대본 → 실제 영상 제작 툴까지 한 화면에서 이어지는 실행 박스 */
+    const narration = d.script || (d.scenes || []).map((s) => s.narration || '').filter(Boolean).join('\n');
+    const scenePrompts = (d.scenes || []).map((s) => `${s.cut}. ${s.time} — ${s.visual || ''}${s.narration ? ` (자막: ${s.narration})` : ''}`).join('\n');
+    parts.push(`<div class="blk prod-box">
+      <div class="bh"><b>🎬 실제 영상 만들기 실행</b><div class="right"><span class="tag">원클릭</span></div></div>
+      <div class="bb">
+        <div class="tiny muted" style="margin-bottom:9px">순서만 따라가면 됩니다: ① 나레이션 음성 → ② 장면 영상 → ③ BGM → ④ 편집·업로드</div>
+        <div class="row tight">
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(narration)}" data-copy-label="나레이션 대본 복사했습니다">📝 나레이션 대본 복사</button>
+          <a class="btn btn-sm btn-primary" href="https://typecast.ai/" target="_blank" rel="noopener">🎙️ 타입캐스트 음성 만들기 열기 ↗</a>
+        </div>
+        <div class="row tight mt6">
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(scenePrompts)}" data-copy-label="장면 프롬프트 복사했습니다">🖼️ 장면 프롬프트 복사</button>
+          <a class="btn btn-sm btn-primary" href="https://app.klingai.com/" target="_blank" rel="noopener">🎥 클링 AI 영상 만들기 열기 ↗</a>
+        </div>
+        <div class="row tight mt6">
+          <a class="btn btn-sm" href="https://suno.com/" target="_blank" rel="noopener">🎵 수노 BGM 열기 ↗</a>
+          <a class="btn btn-sm" href="https://www.capcut.com/ko-kr/" target="_blank" rel="noopener">✂️ 캡컷/편집기 열기 ↗</a>
+        </div>
+        <div class="tiny muted mt6">첫 문장 후킹은 컷 1 자막(0~2초)에 그대로 쓰고, 업로드 후 AI 사용 표기를 잊지 마세요.</div>
+      </div>
+    </div>`);
   } else if (field === 'shop') {
     parts.push(blk('상품', `<div class="md"><p style="font-size:15px;font-weight:800">${esc(d.product || '')}</p></div>`, d.product || ''));
     parts.push(blk('후킹 포인트 3', `<div class="md">${(d.hooks || []).map((h) => `<p><strong>${esc(h.point)}</strong><br>${esc(h.line)}</p>`).join('')}</div>`, (d.hooks || []).map((h) => `- ${h.point}\n  ${h.line}`).join('\n')));
@@ -725,6 +939,16 @@ function renderWrite(p, field, d, mode) {
     parts.push(blk('긴 카피 (블로그·상세)', `<div class="md">${mdToHtml(d.copyLong || '')}</div>`, d.copyLong || ''));
     parts.push(blk('해시태그', `<div class="pill-list">${(d.hashtags || []).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`, (d.hashtags || []).join(' ')));
     if (d.cta) parts.push(blk('구매 유도', `<div class="md"><p>${esc(d.cta)}</p></div>`, d.cta));
+    parts.push(`<div class="blk">
+      <div class="bh"><b>🛍️ 판매·제휴 실행</b><div class="right"><span class="tag">원클릭</span></div></div>
+      <div class="bb">
+        <div class="row tight">
+          <button class="btn btn-sm" type="button" data-copy-text="${esc(d.product || '')}" data-copy-label="상품명 복사했습니다">📝 상품명 복사</button>
+          <a class="btn btn-sm btn-primary" href="https://partners.coupang.com/" target="_blank" rel="noopener">🛍️ 제휴 링크 생성하러 가기 ↗</a>
+        </div>
+        <div class="tiny muted mt6">상품명을 쿠팡파트너스에서 검색해 링크를 만들고, 링크는 본문이 아니라 고정댓글·프로필에 두면 도달이 줄지 않습니다.</div>
+      </div>
+    </div>`);
   } else if (field === 'giveaway') {
     parts.push(blk('지원 한마디', `<div class="md">${(d.intro || '').split('\n').map((x) => `<p>${esc(x)}</p>`).join('')}</div>`, d.intro || ''));
     parts.push(blk('지원 동기', `<div class="md"><ul>${(d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`, (d.reasons || []).map((r) => `- ${r}`).join('\n')));
@@ -784,38 +1008,87 @@ function renderWrite(p, field, d, mode) {
 /* --- 3. 레퍼런스 --- */
 async function runBench(p, input) {
   const field = view.field;
-  const q = input || p.name;
+  const q = input || p.desc || p.name;
   let realHtml = '';
   let realText = '';
   let realNote = '';
+  let channelDigest = '';
 
+  /* 1) 유튜브 + API 키: 실제 고조회 영상·채널을 먼저 조회 (search.list order=viewCount, 최근 90일, KR) */
   if (field === 'youtube' && ytReady()) {
     try {
-      const videos = await searchTrending(input || p.desc || p.name, { days: 45, max: 6 });
+      const videos = await searchTrending(input || p.desc || p.name, { days: 90, max: 8 });
       if (videos.length) {
-        realHtml = `<div class="blk"><div class="bh"><b>📡 실제 유튜브 최근 45일 고조회 영상</b><div class="right"><span class="tag badge-live">LIVE</span></div></div>
-          <div class="bb"><div class="table-wrap"><table><thead><tr><th>영상</th><th>채널</th><th>조회수</th><th>게시</th></tr></thead><tbody>
-          ${videos.map((v) => `<tr><td><a href="https://youtu.be/${v.id}" target="_blank" rel="noopener" class="ti">${esc(v.title)}</a><div class="tiny muted">${esc(durationText(v.duration))}</div></td><td>${esc(v.channel)}</td><td class="num">${compact(v.views)}</td><td class="tiny muted nowrap">${relDate(v.publishedAt)}</td></tr>`).join('')}
-          </tbody></table></div></div></div>`;
-        realText = videos.map((v) => `${v.title} / ${v.channel} / ${fmtNum(v.views)}회`).join('\n');
-        realNote = '실제 YouTube Data API로 최근 45일 고조회 영상을 조회했습니다.';
+        const shown = videos.slice(0, 6);
+        realHtml = `<div class="blk"><div class="bh"><b>📡 실제 유튜브 고조회 영상 ${shown.length}개 (최근 90일·한국)</b><div class="right"><span class="tag badge-live">LIVE</span></div></div>
+          <div class="bb"><div class="ref-videos">${shown.map((v) => `
+            <a class="ref-video" href="${videoUrl(v.id)}" target="_blank" rel="noopener">
+              ${v.thumb ? `<img src="${esc(v.thumb)}" alt="" loading="lazy">` : '<span class="ref-noimg">▶</span>'}
+              <span class="ref-meta">
+                <b>${esc(v.title)}</b>
+                <span class="tiny muted">${esc(v.channel)} · 조회 ${compact(v.views)} · ${relDate(v.publishedAt)}${v.duration ? ` · ${durationText(v.duration)}` : ''}</span>
+              </span>
+            </a>`).join('')}</div></div></div>`;
+
+        /* 채널별로 묶어 "어떤 채널이 어떤 제목으로 잘 되는지" 근거를 만든다 */
+        const byCh = new Map();
+        videos.forEach((v) => {
+          const k = v.channel || '이름 미확인 채널';
+          if (!byCh.has(k)) byCh.set(k, []);
+          byCh.get(k).push(v);
+        });
+        channelDigest = [...byCh.entries()].map(([name, list]) =>
+          `- ${name}: ${list.map((v) => `"${v.title}" (${fmtNum(v.views)}회${v.duration ? `, ${durationText(v.duration)}` : ''})`).join(' / ')}`
+        ).join('\n');
+        realText = channelDigest;
+        realNote = `실제 YouTube Data API로 최근 90일 한국 고조회 영상 ${videos.length}개를 조회해 그 목록을 분석 근거로 넘겼습니다.`;
+      } else {
+        realNote = '이 주제로 최근 90일 안에 조회된 영상이 없어, AI 지식으로 분석했습니다. 키워드를 바꿔 다시 시도해 보세요.';
       }
     } catch (e) {
       realNote = `실제 데이터 조회 실패: ${e.message}`;
     }
   }
 
-  const prompt = `[지시] ${p.name}에서 지금 잘 되는 계정·콘텐츠의 공통 패턴을 분석하고 벤치마킹 포인트를 뽑아라.
+  /* 2) 프롬프트: 채널/계정을 실명으로 짚고 "어떤 방식으로 잘 되는지"까지 */
+  const prompt = field === 'youtube'
+    ? `[지시] (위에 실제 데이터가 있으면 그것을 근거로, 없으면 널리 알려진 사실 기준으로) 어떤 채널이 어떤 방식으로 잘 되는지 분석하라.
 [주제] ${q}
-${realText ? `[실제 데이터] 아래는 실제 조회된 영상이다. 제목 패턴을 분석에 반영하라.\n${realText}` : ''}
-[조건] 구체적 수치·문장 공식을 포함. "성실히 하세요" 같은 일반론 금지.
-[스키마] {"summary":"2문장 진단","accounts":[{"name":"유형/계정 예시","pattern":"공통 패턴","why":"왜 통하는지"}],"formulas":[{"label":"공식 이름","example":"예시 문장"}],"dos":["따라할 것"],"donts":["피할 것"],"note":"근거 한 줄"}`;
+${realText ? `[실제 데이터 — 최근 90일 한국 고조회, 채널별 묶기]\n${realText}` : ''}
+[요청] 잘 되는 채널 3~5곳을 골라 각각 → ① 실제 채널명 그대로 ② 왜 통하는지(이 주제에서의 포지션) ③ 제목 구조 공식(그 채널 제목들의 실제 패턴을 뽑아서) ④ 0~2초 후킹·첫 문장 방식 ⑤ 썸네일·길이·구성 포맷 ⑥ 우리 채널이 바로 베낄 포인트 1가지.
+[조건] 데이터에 있는 채널명만 쓸 것 — 없는 채널을 지어내지 말 것. "성실히 하세요" 같은 일반론 금지. 숫자·문장 예시 필수.
+[스키마] {"summary":"2문장 진단","channels":[{"name":"채널명","why":"왜 통하는지","titleFormula":"제목 구조 공식 + 실제 예시 1~2개","hook":"0~2초 후킹·첫 문장 방식","format":"썸네일·길이·구성","copy":"우리가 베낄 포인트"}],"formulas":[{"label":"공식 이름","example":"예시 문장"}],"dos":["따라할 것"],"donts":["피할 것"],"note":"근거 한 줄"}`
+    : `[지시] ${p.name}에서 지금 잘 되는 "실제 계정·블로그 유형"을 분석해라.
+[주제] ${q}
+[요청] 잘 되는 유형 3가지. 각각 → ① 어떤 계정·블로그인지(유형+규모, 예: "대전 지역 살림 블로그 상위 3곳") ② 왜 통하는지 ③ 실제 제목 예시 2개 ④ 첫 문장·첫 줄 예시 ⑤ 구성 방식(길이·사진 수·소제목·말투) ⑥ 우리가 바로 베낄 포인트.
+[조건] 추상어 금지. "꾸준히 하세요" 같은 말 대신 실제 문장 예시와 구성 수치로만.
+[스키마] {"summary":"2문장 진단","channels":[{"name":"계정/블로그 유형","why":"왜 통하는지","titleFormula":"실제 제목 예시 2개","hook":"첫 문장·첫 줄 예시","format":"길이·사진 수·소제목·말투","copy":"우리가 베낄 포인트"}],"formulas":[{"label":"공식 이름","example":"예시 문장"}],"dos":["따라할 것"],"donts":["피할 것"],"note":"근거 한 줄"}`;
 
   const { data, mode } = await askJson({ system: systemFor(field, p), prompt, demo: () => demoBench({ platform: p, field }) });
 
   const parts = [realHtml];
-  if (Array.isArray(data.accounts)) {
-    parts.push(blk('잘 되는 곳 공통 패턴', `<div class="md">${data.accounts.map((a) => `<p><strong>${esc(a.name)}</strong><br>${esc(a.pattern)}<br><span class="muted small">${esc(a.why)}</span></p>`).join('')}</div>`, data.accounts.map((a) => `${a.name}: ${a.pattern}\n  → ${a.why}`).join('\n\n')));
+  // 새 스키마(channels) 우선, 옛 스키마(accounts)도 그대로 렌더
+  const channels = Array.isArray(data.channels) && data.channels.length ? data.channels : (Array.isArray(data.accounts) ? data.accounts : []);
+  if (channels.length) {
+    const rows = channels.map((c) => {
+      const dl = [
+        c.why ? ['왜 통함', c.why] : null,
+        c.titleFormula ? ['제목 공식', c.titleFormula] : null,
+        c.hook ? ['첫 문장', c.hook] : null,
+        c.format ? ['구성·포맷', c.format || c.pattern] : null,
+        c.copy ? ['베낄 점', c.copy] : null
+      ].filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+      const plainRows = [c.why, c.titleFormula || c.pattern, c.hook, c.format, c.copy].filter(Boolean).join('\n  ');
+      return {
+        html: `<div class="ref-ch"><div class="ref-ch-name">${esc(c.name || '이름 미확인')}</div><dl>${dl}</dl></div>`,
+        text: `${c.name || ''}\n  ${plainRows}`
+      };
+    });
+    parts.push(blk(
+      field === 'youtube' ? `잘 되는 채널 ${channels.length}곳 — 어떤 방식으로` : `잘 되는 계정 유형 ${channels.length}가지 — 어떤 방식으로`,
+      `<div class="ref-channels">${rows.map((r) => r.html).join('')}</div>`,
+      rows.map((r) => r.text).join('\n\n')
+    ));
   }
   if (Array.isArray(data.formulas)) {
     parts.push(blk('제목·첫줄 공식', `<div class="md">${data.formulas.map((f) => `<p><strong>${esc(f.label)}</strong> → ${esc(f.example)}</p>`).join('')}</div>`, data.formulas.map((f) => `${f.label}: ${f.example}`).join('\n')));
@@ -824,9 +1097,20 @@ ${realText ? `[실제 데이터] 아래는 실제 조회된 영상이다. 제목
     parts.push(blk('따라할 것 / 피할 것', `<div class="md"><p><strong>따라하기</strong></p><ul>${(data.dos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p><strong>피하기</strong></p><ul>${(data.donts || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`, `${(data.dos || []).map((x) => `+ ${x}`).join('\n')}\n${(data.donts || []).map((x) => `- ${x}`).join('\n')}`));
   }
 
-  const plain = [data.summary, ...(data.accounts || []).map((a) => `${a.name}\n${a.pattern}\n${a.why}`), ...(data.formulas || []).map((f) => `${f.label}: ${f.example}`)].join('\n\n');
+  const plain = [data.summary, ...channels.map((a) => `${a.name}\n${a.why || ''}\n${a.titleFormula || a.pattern || ''}\n${a.hook || ''}\n${a.copy || ''}`), ...(data.formulas || []).map((f) => `${f.label}: ${f.example}`)].join('\n\n');
   logEntry('레퍼런스', data.summary || '레퍼런스 분석', plain);
-  const html = resultShell('🔥 벤치마킹 포인트', data.summary, parts.join(''), plain, mode, realNote || data.note);
+
+  // 분석한 공식을 그대로 글·대본 쓰기 재료로 넘기는 원클릭 버튼
+  const formulaText = [
+    data.summary || '',
+    ...channels.slice(0, 3).map((c) => `${c.name || ''}${c.titleFormula ? ` 제목: ${c.titleFormula}` : ''}${c.copy ? ` / 베낼 점: ${c.copy}` : ''}`),
+    ...(data.formulas || []).map((f) => `${f.label}: ${f.example}`),
+    ...(data.dos || []).slice(0, 2).map((d) => `따라할 것: ${d}`)
+  ].filter(Boolean).join(' / ').slice(0, 380);
+  if (formulaText) {
+    parts.push(`<button class="btn btn-sm btn-primary btn-block" style="margin:2px 0 10px" type="button" data-write-from="${esc(formulaText)}" data-write-label="레퍼런스 공식">✍️ 이 공식으로 바로 쓰기</button>`);
+  }
+  const html = resultShell('🔥 레퍼런스 — 잘 되는 곳은 이렇게 합니다', data.summary, parts.join(''), plain, mode, realNote || data.note);
   return html;
 }
 
