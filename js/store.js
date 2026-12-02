@@ -128,12 +128,10 @@ function migrate(m) {
       return d ? { ...d, ...t } : t;
     });
   }
-  // 팀원 프리셋을 지휘 체계 판(사장님 → 총괄 메인 피클 → 실무)으로 교체
-  if (!m.teamVersion || m.teamVersion < 2) {
-    const oldIds = ['tm-1', 'tm-2', 'tm-3', 'tm-4', 'tm-5', 'tm-6', 'tm-7'];
-    const untouched = !Array.isArray(m.team) || m.team.length === 0 || m.team.every((t) => oldIds.includes(t && t.id));
-    if (untouched) m.team = DEFAULTS().team;
-    m.teamVersion = 2;
+  // 예전 기본 팀원(tm-1~tm-7)을 그대로 쓰던 경우에만 지휘 체계 판으로 교체 (사용자가 고친 팀은 유지)
+  const oldIds = ['tm-1', 'tm-2', 'tm-3', 'tm-4', 'tm-5', 'tm-6', 'tm-7'];
+  if (!Array.isArray(m.team) || !m.team.length || m.team.every((t) => oldIds.includes(t && t.id))) {
+    m.team = DEFAULTS().team;
   }
   return m;
 }
