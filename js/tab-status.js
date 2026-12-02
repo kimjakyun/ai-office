@@ -1,7 +1,7 @@
 /* 현황판 — 유튜브 채널 현황 / 오늘 할 일 / 체험단·수익화 D-Day */
-import { state, save, getKey, uid } from './store.js';
+import { state, save, getKey } from './store.js';
 import {
-  $, $$, esc, toast, compact, fmtNum, dday, dateKey, todayKo, relDate, setLoading, errorNotice
+  $, $$, esc, toast, compact, fmtNum, dday, dateKey, todayKo, relDate, setLoading, errorNotice, uid
 } from './ui.js';
 import { getChannel, getRecentVideos, ytReady, durationText } from './youtube.js';
 
