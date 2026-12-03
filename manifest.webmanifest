@@ -1,7 +1,7 @@
 {
-  "name": "AI 비서실 — 내 AI 키로 돌리는 비서 4명",
+  "name": "AI 비서실 — 유튜브·SNS·협찬·회의·AI·상황",
   "short_name": "AI 비서실",
-  "description": "유튜브·SNS·상품 소싱·응모까지 원클릭 실행, AI 회의방, 채널 현황판. 내 API 키(BYOK)로 브라우저에서 바로 돌아가는 설치형 AI 비서실.",
+  "description": "유튜브 10개 채널 레퍼런스 → 대본·영상 제작 → 유튜브·인스타·틱톡·클립 업로드까지. SNS·협찬·회의·AI 연결·상황실을 한 앱에. 내 API 키(BYOK)로 브라우저에서 바로 도는 설치형 AI 비서실.",
   "lang": "ko",
   "dir": "ltr",
   "id": "/ai-office/",
@@ -20,9 +20,10 @@
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "실행실", "short_name": "실행실", "url": "./#home" },
-    { "name": "AI 회의방", "short_name": "회의방", "url": "./#meeting" },
-    { "name": "현황판", "short_name": "현황판", "url": "./#dash" },
-    { "name": "설정실", "short_name": "설정실", "url": "./#settings" }
+    { "name": "유튜브 채널", "short_name": "유튜브", "url": "./#youtube" },
+    { "name": "SNS", "short_name": "SNS", "url": "./#sns" },
+    { "name": "협찬·응모", "short_name": "협찬", "url": "./#giveaway" },
+    { "name": "상황실", "short_name": "상황", "url": "./#status" },
+    { "name": "AI 연결실", "short_name": "AI연결", "url": "./#keys" }
   ]
 }
