@@ -26,10 +26,12 @@ export function isLongChannel(c) {
 export function displayTopic(c) {
   const topic = String(c?.topic || '').trim();
   const badge = String(c?.badge || '').trim();
-  if (!badge) return topic;
-  const safe = badge.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const stripped = topic.replace(new RegExp('\\s*' + safe + '\\s*$'), '').trim();
-  return stripped || topic;
+  if (!badge || topic === badge) return topic;
+  if (topic.endsWith(badge)) {
+    const cut = topic.slice(0, -badge.length).replace(/[ ·,-]+$/, '').trim();
+    return cut || topic;
+  }
+  return topic;
 }
 
 /** 레퍼런스·제작에 넘길 기본 키워드 */
