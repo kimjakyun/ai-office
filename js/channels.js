@@ -22,6 +22,16 @@ export function isLongChannel(c) {
   return !!c && (c.type === 'long' || c.badge === '롱폼');
 }
 
+/** 카드·헤더에 보여줄 주제 (배지와 겹치는 끝말은 뺀다) */
+export function displayTopic(c) {
+  const topic = String(c?.topic || '').trim();
+  const badge = String(c?.badge || '').trim();
+  if (!badge) return topic;
+  const safe = badge.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripped = topic.replace(new RegExp('\\s*' + safe + '\\s*$'), '').trim();
+  return stripped || topic;
+}
+
 /** 레퍼런스·제작에 넘길 기본 키워드 */
 export function primaryKeyword(c, input) {
   const v = String(input || '').trim();

@@ -5,7 +5,7 @@ import {
 } from './ui.js';
 import { askJson, resolveMode } from './providers.js';
 import { ytReady, searchTrending, durationText, videoUrl } from './youtube.js';
-import { channels, findChannel, addChannel, updateChannel, deleteChannel, isMusicChannel, isLongChannel, primaryKeyword, normalizeHandle } from './channels.js';
+import { channels, findChannel, addChannel, updateChannel, deleteChannel, isMusicChannel, isLongChannel, primaryKeyword, normalizeHandle, displayTopic } from './channels.js';
 import { demoChannelRef, demoChannelContent } from './channel-demo.js';
 import { renderChannelVideo, videoFileName, videoSupport } from './video.js';
 import {
@@ -56,7 +56,7 @@ function renderChannelList() {
       <span class="ch-em" style="background:color-mix(in srgb, ${esc(c.color || '#6b7cff')} 26%, transparent)">${c.emoji || '📺'}</span>
       <span class="ch-main">
         <b>${esc(c.name)}</b>
-        <small>${esc(c.topic)}</small>
+        <small>${esc(displayTopic(c))}</small>
         <span class="ch-tags">
           <span class="tag">${esc(c.badge || '쇼츠')}</span>
           ${c.handle ? '<span class="tag badge-live">@연동</span>' : '<span class="tag">@핸들 미등록</span>'}
@@ -124,7 +124,7 @@ export function showChannel(id) {
         <div class="ic" style="background:color-mix(in srgb, ${esc(c.color)} 28%, transparent)">${c.emoji || '📺'}</div>
         <div style="min-width:0">
           <h2>${esc(c.name)}</h2>
-          <div class="sub">${esc(c.topic)} · ${esc(c.badge || '쇼츠')} · ${c.ratio === '16:9' ? '가로 16:9' : '세로 9:16'} · 약 ${Number(c.seconds) || 50}초${isMusicChannel(c) ? ' (BGM)' : isLongChannel(c) ? ' (롱폼)' : ''}</div>
+          <div class="sub">${esc(displayTopic(c))} · ${esc(c.badge || '쇼츠')} · ${c.ratio === '16:9' ? '가로 16:9' : '세로 9:16'} · 약 ${Number(c.seconds) || 50}초${isMusicChannel(c) ? ' (BGM)' : isLongChannel(c) ? ' (롱폼)' : ''}</div>
         </div>
         <div class="tools">
           <button class="mini-ic" id="chEdit" title="채널 정보 수정" type="button">✏️</button>
@@ -630,10 +630,11 @@ function wireUpload(c, st) {
     const link = kind === 'instagram' ? PLATFORM_LINKS.instagram : kind === 'tiktok' ? PLATFORM_LINKS.tiktok : PLATFORM_LINKS.naverClip;
     const cap = kind === 'instagram' ? caps.instagram.caption : kind === 'tiktok' ? caps.tiktok.caption : `${caps.naverClip.title}\n\n${caps.naverClip.description}`;
     const label = kind === 'instagram' ? '인스타그램' : kind === 'tiktok' ? '틱톡' : '네이버 클립';
-    window.open(link, '_blank', 'noopener');
+    const win = window.open(link, '_blank', 'noopener');
+    if (!win) toast(`${label} 창이 차단되었습니다 — 아래 [업로드 창] 버튼을 눌러 주세요`, 3200);
     downloadBlob(st.video.url, videoFileName(c, st.content?.title || c.name, st.video.ext));
     copyText(cap, `${label} 캡션을 복사했습니다`);
-    toast(`${label} 업로드 창을 열고, 영상 저장과 캡션 복사를 함께 준비했습니다`);
+    if (win) toast(`${label} 업로드 창을 열고, 영상 저장과 캡션 복사를 함께 준비했습니다`, 3200);
   }));
   const goStudio = (msg) => {
     if (caps) {
