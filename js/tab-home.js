@@ -156,23 +156,14 @@ function logEntry(action, title, text) {
   memoryLogs = logsOf(view.pid, 8);
 }
 
-/* ---------------- 허브 ---------------- */
-export function initHome() {
-  renderHub();
-  const chips = $('#heroChips');
-  if (chips) {
-    chips.innerHTML = FIELDS.map((f) => `<button class="chip" data-jump="${f.id}">${f.emoji} ${f.label}</button>`).join('');
-    chips.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-jump]');
-      if (!b) return;
-      const card = document.querySelector(`.fieldcard[data-field="${b.dataset.jump}"]`);
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        card.style.outline = '2px solid var(--accent)';
-        setTimeout(() => { card.style.outline = ''; }, 1200);
-      }
-    });
-  }
+/* ---------------- 카테고리 목록 + 허브 ---------------- */
+let categoryField = 'sns';
+
+function hostEl(field) {
+  return document.getElementById(field === 'giveaway' ? 'giveawayRoot' : 'snsRoot');
+}
+
+export function initPlatforms() {
   document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-open]');
     if (open) {
@@ -196,72 +187,55 @@ export function initHome() {
   });
 }
 
-/* 응모 장부(현황판 D-Day)에 저장 */
-function saveGiveaway(title, dateStr, link) {
-  const t = String(title || '').trim().slice(0, 120);
-  if (!t) return;
-  const d = normIsoDate(dateStr) || dateKey();
-  state.milestones = state.milestones || [];
-  if (state.milestones.some((m) => m.title === t && m.date === d)) {
-    toast('이미 응모 장부에 담겨 있습니다');
-    return;
-  }
-  state.milestones.push({ id: uid(), title: t, date: d, link: String(link || ''), src: '공고·경품 찾기' });
-  save();
-  toast('📌 현황판 D-Day 장부에 담았습니다');
+/** 라우터에서 호출 — SNS(본업 포함) / 협찬·응모 목록을 그 카테고리 화면에 그린다 */
+export function openCategory(field) {
+  categoryField = field === 'giveaway' ? 'giveaway' : 'sns';
+  renderHub();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function normIsoDate(v) {
-  const s = String(v || '').trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (m) return s;
-  m = /^(\d{4})[.\/](\d{1,2})[.\/](\d{1,2})$/.exec(s);
-  if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
-  m = /^(\d{1,2})\s*[.\/월]\s*(\d{1,2})/.exec(s);
-  if (m) return `${new Date().getFullYear()}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
-  return '';
-}
-
-/* 결과 카드의 [✍️ 이 소재로 쓰기] 버튼 처리 */
-function startWriteFrom(text) {
-  const p = findPlatform(view.field, view.pid);
-  if (!p) return;
-  if (!actionsFor(p).some((a) => a.id === 'write')) return;
-  currentAction = 'write';
-  pendingWrite = { text: String(text || '').trim().slice(0, 400), autoRun: true };
-  $$('[data-act]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.act === currentAction)));
-  renderPanel();
-  const panel = $('#panel');
-  if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  toast('✍️ 글·대본 쓰기로 넘어가 바로 생성합니다');
-}
-
-function setHeroVisible(on) {
-  const hero = document.querySelector('#view-home .hero');
-  if (hero) hero.style.display = on ? '' : 'none';
+function categoryMeta() {
+  return categoryField === 'giveaway'
+    ? { emoji: '🎁', title: '협찬·응모', desc: '무료 체험단 · 경품 응모 찾기 & 장부', line: '지금 실제로 응모할 수 있는 공고를 찾아 마감일까지 정리하고, 지원 멘트·후기 초안까지 만듭니다.' }
+    : { emoji: '📱', title: 'SNS', desc: '블로그 · 티스토리 · 인스타 · 스레드 + 본업', line: '채널을 고르면 소재 찾기 → 원고·대본 → 레퍼런스 → 현황·바로가기가 한 화면에 열립니다. 본업 플레이스·당근도 여기서 관리합니다.' };
 }
 
 function renderHub() {
-  const root = $('#hubRoot');
-  if (!root) return;
+  const host = hostEl(categoryField);
+  if (!host) return;
   view = { field: null, pid: null };
-  setHeroVisible(true);
-  root.innerHTML = `<div class="hub-grid">${FIELDS.map(fieldCard).join('')}</div>`;
-  // 추가 폼 이벤트
-  $$('[data-add-toggle]', root).forEach((btn) => {
+  const m = categoryMeta();
+  host.innerHTML = `
+    <div class="workbar">
+      <button class="back" id="catHome" type="button">← 홈</button>
+      <div class="crumb"><b>${m.emoji} ${m.title}</b></div>
+    </div>
+    <div class="cat-intro">
+      <h2>${m.emoji} ${m.title}</h2>
+      <p>${m.line}</p>
+    </div>
+    ${categoryField === 'giveaway'
+      ? fieldCard(fieldOf('giveaway'))
+      : `${fieldCard(fieldOf('sns'))}<div class="hr"></div>${fieldCard(fieldOf('biz'))}`}`;
+  $('#catHome')?.addEventListener('click', () => { location.hash = '#home'; });
+  bindAddPanels(host);
+}
+
+function bindAddPanels(host) {
+  $$('[data-add-toggle]', host).forEach((btn) => {
     btn.addEventListener('click', () => {
-      const panel = document.getElementById(`add-${btn.dataset.addToggle}`);
+      const panel = host.querySelector(`#add-${btn.dataset.addToggle}`);
+      if (!panel) return;
       panel.classList.toggle('show');
       if (panel.classList.contains('show')) panel.querySelector('input')?.focus();
     });
   });
-  $$('[data-addsubmit]', document).forEach((btn) => {
-    if (btn.dataset.bound) return;
-    btn.dataset.bound = '1';
+  $$('[data-addsubmit]', host).forEach((btn) => {
     btn.addEventListener('click', (ev) => {
       ev.preventDefault();
       const field = btn.dataset.addsubmit;
-      const panel = document.getElementById(`add-${field}`);
+      const panel = host.querySelector(`#add-${field}`);
+      if (!panel) return;
       const name = panel.querySelector('[name="name"]').value.trim();
       if (!name) { toast('이름을 입력해 주세요'); return; }
       const data = {
@@ -277,6 +251,8 @@ function renderHub() {
   });
 }
 
+function setHeroVisible() { /* 카테고리 화면에서는 히어로를 숨기지 않는다 */ }
+
 function fieldCard(f) {
   const list = platformsOf(f.id);
   const today = dateKey();
@@ -290,10 +266,9 @@ function fieldCard(f) {
       ${list.map((p) => platBtn(f.id, p, today)).join('') || '<div class="empty">아직 없습니다. ＋ 추가로 만드세요.</div>'}
     </div>
     <div class="addpanel" id="add-${f.id}">
-      <div class="field"><label>이름</label><input type="text" name="name" placeholder="${f.id === 'biz' ? '예: 네이버 예약, 인스타 계정' : f.id === 'youtube' ? '예: 쇼츠 브이로그' : f.id === 'sns' ? '예: 유튜브 커뮤니티' : f.id === 'shop' ? '예: 11번가' : '예: 지역 맛집 체험단'}"></div>
-      <div class="field"><label>한 줄 설명</label><input type="text" name="desc" placeholder="이 플랫폼에서 하는 일"></div>
-      <div class="field"><label>이 플랫폼만의 규칙 (AI에게 지시할 말)</label><input type="text" name="guide" placeholder="예: 반말 유지, 30초 이내, 단점 1개 필수"></div>
-      ${f.id === 'youtube' ? '<div class="field"><label>채널 @핸들 (선택)</label><input type="text" name="channelId" placeholder="@myhandle 또는 UC…"></div>' : ''}
+      <div class="field"><label>이름</label><input type="text" name="name" placeholder="${f.id === 'biz' ? '예: 네이버 예약, 카카오채널' : '예: 유튜브 커뮤니티'}"></div>
+      <div class="field"><label>한 줄 설명</label><input type="text" name="desc" placeholder="이 채널에서 하는 일"></div>
+      <div class="field"><label>이 채널만의 규칙 (AI에게 지시할 말)</label><input type="text" name="guide" placeholder="예: 반말 유지, 30초 이내, 단점 1개 필수"></div>
       <div class="row"><button class="btn btn-sm btn-primary" data-addsubmit="${f.id}" type="button">추가</button></div>
     </div>
   </div>`;
@@ -327,10 +302,12 @@ function renderWork() {
   const f = fieldOf(view.field);
   const p = findPlatform(view.field, view.pid);
   if (!f || !p) { renderHub(); return; }
-  const root = $('#hubRoot');
+  const root = hostEl(view.field);
+  if (!root) return;
+  const cat = view.field === 'giveaway' ? '협찬·응모' : 'SNS';
   root.innerHTML = `
     <div class="workbar">
-      <button class="back" id="hubBack" type="button">← 실행실</button>
+      <button class="back" id="hubBack" type="button">← ${cat}</button>
       <div class="crumb">${f.emoji} ${f.label} · <b>${esc(p.name)}</b></div>
     </div>
     <div class="card">
@@ -787,7 +764,7 @@ function showPanelError(err) {
   res.innerHTML = html;
   res.classList.add('show');
   $$('[data-fallback]', res).forEach((b) => b.addEventListener('click', () => withDemo(() => runAction(currentAction))));
-  $$('[data-goto-settings]', res).forEach((b) => b.addEventListener('click', () => { location.hash = '#settings'; }));
+  $$('[data-goto-settings]', res).forEach((b) => b.addEventListener('click', () => { location.hash = '#keys'; }));
 }
 
 async function runAction(kind) {
@@ -1536,7 +1513,7 @@ function wireStatusPanel() {
     });
   }
 
-  $('#stGoDash')?.addEventListener('click', () => { location.hash = '#dash'; });
+  $('#stGoDash')?.addEventListener('click', () => { location.hash = '#status'; });
 }
 
 function statusWeekStripHtml() {
@@ -1670,5 +1647,7 @@ function blogMarkerHtml(md) {
 
 /* 외부에서 재렌더 요청 (테마/모드 변경 등) */
 export function refreshHome() {
+  const host = hostEl(categoryField);
+  if (!host) return;
   if (view.field && view.pid) renderPanel(); else renderHub();
 }

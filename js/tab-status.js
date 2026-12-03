@@ -4,6 +4,7 @@ import {
   $, $$, esc, toast, compact, fmtNum, dday, dateKey, todayKo, relDate, setLoading, errorNotice, uid
 } from './ui.js';
 import { getChannel, getRecentVideos, ytReady, durationText } from './youtube.js';
+import { channels, findChannel, updateChannel } from './channels.js';
 
 let loading = false;
 
@@ -12,6 +13,7 @@ export function initStatus() {
   bindChannel();
   bindTasks();
   bindMilestones();
+  bindMatrix();
 }
 
 export function refreshStatus() {
@@ -19,11 +21,128 @@ export function refreshStatus() {
   if (ytReady() && state.channel?.input && !state.channel?.ch) loadChannel(state.channel.input, true);
 }
 
+export function refreshMatrix() { renderMatrix(); }
+
 function renderAll() {
   renderKeyState();
   renderChannel();
   renderTasks();
   renderMilestones();
+  renderMatrix();
+}
+
+/* ---------------- 전 채널 현황판 (상황실) ---------------- */
+let matrixBusy = false;
+
+function renderMatrix() {
+  const box = $('#matrixBox');
+  if (!box) return;
+  const list = channels();
+  const stats = state.channelStats || {};
+  const withHandle = list.filter((c) => c.handle).length;
+  const notice = $('#matrixNotice');
+  if (notice) {
+    notice.innerHTML = !ytReady()
+      ? '<span>▶️</span><span><b>YouTube API 키가 없습니다.</b> <a href="#keys">AI 연결실</a>에서 키를 넣으면 실제 구독자·조회수·댓글 수를 읽어옵니다. 지금은 채널 목록과 마지막 저장값만 보입니다.</span>'
+      : `<span>📡</span><span>핸들 등록 <b>${withHandle}</b> / ${list.length}개 · <b>🔄 전체 새로고침</b>을 누르면 등록된 채널을 차례로 조회합니다. (채널 1개당 약 3 units, 검색보다 저렴)</span>`;
+  }
+  box.innerHTML = list.map((c) => {
+    const s = stats[c.id];
+    const last = s?.lastTitle
+      ? `<span class="mat-last" title="${esc(s.lastTitle)}">${esc(s.lastTitle)}</span>`
+      : '<span class="tiny muted">최근 영상 미조회</span>';
+    return `<div class="mat-row" data-mat="${esc(c.id)}">
+      <div class="mat-head">
+        <span class="ch-em sm" style="background:color-mix(in srgb, ${esc(c.color || '#6b7cff')} 26%, transparent)">${c.emoji || '📺'}</span>
+        <div class="mat-main">
+          <b>${esc(c.name)}</b>
+          <small>${c.handle ? esc(c.handle) : '핸들 미등록 · ✏️로 추가'}</small>
+        </div>
+        <button class="mini-ic" type="button" data-mat-edit="${esc(c.id)}" title="핸들 수정">✏️</button>
+      </div>
+      <div class="mat-nums">
+        <span><i>구독자</i><b>${s ? (s.hiddenSubs ? '비공개' : compact(s.subs)) : '-'}</b></span>
+        <span><i>총 조회수</i><b>${s ? compact(s.views) : '-'}</b></span>
+        <span><i>최근 조회</i><b>${s?.lastViews != null ? compact(s.lastViews) : '-'}</b></span>
+        <span><i>최근 댓글</i><b>${s?.lastComments != null ? compact(s.lastComments) : '-'}</b></span>
+        <span><i>시청시간</i><a href="https://studio.youtube.com/${s?.channelId ? `channel/${encodeURIComponent(s.channelId)}/analytics/tab-overview` : ''}" target="_blank" rel="noopener">스튜디오 ↗</a></span>
+      </div>
+      <div class="mat-foot">${last}${s?.fetchedAt ? `<span class="tiny muted"> · ${relDate(s.fetchedAt)} 조회</span>` : ''}</div>
+      <div class="mat-edit hidden">
+        <input type="text" data-mat-input value="${esc(c.handle || '')}" placeholder="@핸들 또는 UC…">
+        <button class="btn btn-sm btn-primary" type="button" data-mat-save="${esc(c.id)}">저장</button>
+        <button class="btn btn-sm btn-ghost" type="button" data-mat-cancel="${esc(c.id)}">닫기</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty"><span class="big">📺</span>채널이 없습니다.</div>';
+
+  $$('[data-mat-edit]', box).forEach((b) => b.addEventListener('click', () => {
+    box.querySelector(`[data-mat="${b.dataset.matEdit}"] .mat-edit`)?.classList.toggle('hidden');
+  }));
+  $$('[data-mat-cancel]', box).forEach((b) => b.addEventListener('click', () => {
+    box.querySelector(`[data-mat="${b.dataset.matCancel}"] .mat-edit`)?.classList.add('hidden');
+  }));
+  $$('[data-mat-save]', box).forEach((b) => b.addEventListener('click', () => {
+    const row = box.querySelector(`[data-mat="${b.dataset.matSave}"]`);
+    const input = row?.querySelector('[data-mat-input]');
+    const v = String(input?.value || '').trim();
+    if (!v) { toast('@핸들 또는 채널 ID를 입력해 주세요'); return; }
+    updateChannel(b.dataset.matSave, { handle: /^UC|^https?:/i.test(v) ? v : (v.startsWith('@') ? v : `@${v}`) });
+    toast('핸들을 저장했습니다 — 전체 새로고침으로 조회하세요');
+    renderMatrix();
+  }));
+}
+
+function bindMatrix() {
+  $('#matrixRefresh')?.addEventListener('click', refreshAllChannels);
+}
+
+async function refreshAllChannels() {
+  if (matrixBusy) return;
+  if (!ytReady()) {
+    toast('AI 연결실에서 YouTube Data API 키를 먼저 넣어 주세요');
+    return;
+  }
+  const targets = channels().filter((c) => c.handle);
+  if (!targets.length) { toast('핸들이 등록된 채널이 없습니다. ✏️로 핸들을 넣어 주세요'); return; }
+  matrixBusy = true;
+  const btn = $('#matrixRefresh');
+  const loader = $('#matrixLoader');
+  const txt = $('#matrixLoaderText');
+  if (btn) btn.disabled = true;
+  if (loader) loader.classList.add('show');
+  let done = 0;
+  let failed = 0;
+  state.channelStats = state.channelStats || {};
+  for (const c of targets) {
+    if (txt) txt.textContent = `${c.name} 조회 중… (${done + 1}/${targets.length})`;
+    try {
+      const ch = await getChannel(c.handle);
+      const recent = await getRecentVideos(ch.uploads, 1);
+      const v = recent[0];
+      state.channelStats[c.id] = {
+        channelId: ch.id,
+        subs: ch.subs,
+        hiddenSubs: ch.hiddenSubs,
+        views: ch.views,
+        videoCount: ch.videoCount,
+        lastTitle: v?.title || '',
+        lastViews: v?.views ?? null,
+        lastComments: v?.comments ?? null,
+        fetchedAt: new Date().toISOString()
+      };
+      done += 1;
+    } catch (e) {
+      failed += 1;
+      console.warn(`${c.name} 조회 실패`, e);
+    }
+    save();
+    renderMatrix();
+  }
+  matrixBusy = false;
+  if (btn) btn.disabled = false;
+  if (loader) loader.classList.remove('show');
+  toast(failed ? `${done}개 조회 완료, ${failed}개 실패` : `${done}개 채널 현황을 불러왔습니다`);
 }
 
 /* ---------------- 유튜브 채널 현황 ---------------- */
@@ -39,7 +158,7 @@ function renderKeyState() {
   if (notice && !state.channel?.ch) {
     notice.innerHTML = ok
       ? '키가 준비됐습니다. 채널 @핸들 또는 UC… ID를 넣고 <b>불러오기</b>를 누르면 실제 구독자·조회수·최근 영상 5개를 읽어옵니다.'
-      : 'YouTube Data API 키가 없습니다. <a href="#settings">설정실</a>에서 무료 키를 넣으면 실제 채널 지표가 이 화면에 뜹니다.';
+      : 'YouTube Data API 키가 없습니다. <a href="#keys">AI 연결실</a>에서 무료 키를 넣으면 실제 채널 지표가 이 화면에 뜹니다.';
   }
   const input = $('#dashChannel');
   if (input && !input.value && state.channel?.input) input.value = state.channel.input;
@@ -78,7 +197,7 @@ function renderChannel() {
     <div class="row mt10">
       <button class="btn btn-sm" id="dashRefresh" type="button">🔄 새로고침</button>
       <a class="btn btn-sm btn-ghost" href="https://studio.youtube.com/channel/${encodeURIComponent(ch.id || '')}/analytics/tab-overview" target="_blank" rel="noopener">스튜디오(시청시간) ↗</a>
-      <a class="btn btn-sm btn-ghost" href="#home">실행실에서 댓글·AI 답글 →</a>
+      <a class="btn btn-sm btn-ghost" href="#youtube">유튜브 채널에서 댓글·AI 답글 →</a>
     </div>
     <div class="tiny muted mt6">시청시간·평균 시청 지속시간은 YouTube Analytics 권한(OAuth 로그인)이 필요해 이 화면에서는 스튜디오로 연결합니다.</div>`;
   const notice = $('#dashNotice');
@@ -98,7 +217,7 @@ async function loadChannel(raw, silent = false) {
   const value = String(raw || '').trim();
   if (!value) { toast('채널 @핸들 또는 UC… ID를 입력해 주세요'); return; }
   if (!ytReady()) {
-    $('#dashNotice').innerHTML = '<span>▶️</span><span><b>YouTube Data API 키가 없습니다.</b> 설정실에서 키를 넣으면 실제 조회수·댓글을 읽어옵니다.</span>';
+    $('#dashNotice').innerHTML = '<span>▶️</span><span><b>YouTube Data API 키가 없습니다.</b> AI 연결실에서 키를 넣으면 실제 조회수·댓글을 읽어옵니다.</span>';
     $('#dashNotice').className = 'notice warn mt10';
     return;
   }

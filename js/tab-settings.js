@@ -3,7 +3,7 @@ import { state, save, getKey, setKey, exportJson, importJson, wipe } from './sto
 import { $, $$, esc, toast, download, dateKey } from './ui.js';
 import { testProvider, modeLabel, resolveMode, PROVIDER_LABEL } from './providers.js';
 
-export const APP_VERSION = '1.2.9';
+export const APP_VERSION = '1.3.0';
 
 const PROVIDERS = [
   { id: 'gemini', label: 'Google Gemini' },
@@ -20,11 +20,53 @@ export function initSettings() {
   fillInputs();
   bindKeys();
   bindMode();
+  bindOauth();
   renderTools();
   bindCustom();
   bindData();
+  refreshKeysSummary();
   const ver = $('#appVersion');
   if (ver) ver.textContent = APP_VERSION;
+}
+
+/* 연결 상태 요약 (AI 연결실 첫 카드) */
+export function refreshKeysSummary() {
+  const box = $('#keysSummary');
+  if (!box) return;
+  const keys = state.settings?.keys || {};
+  const keyN = ['gemini', 'openai', 'anthropic'].filter((k) => String(keys[k] || '').trim()).length;
+  const yt = !!String(keys.youtube || '').trim();
+  const oauth = !!String(state.settings?.oauth?.googleClientId || '').trim();
+  const tools = Array.isArray(state.aiTools) ? state.aiTools : [];
+  const costN = tools.filter((t) => String(t.cost || '').trim()).length;
+  const live = resolveMode() === 'live';
+  box.innerHTML = `
+    <div class="stat"><div class="k">AI 키</div><div class="v">${keyN} / 3</div><div class="s">${keyN ? '실전 AI 사용 가능' : '데모로 체험 중'}</div></div>
+    <div class="stat"><div class="k">YouTube</div><div class="v">${yt ? '조회' : '없음'}</div><div class="s">${oauth ? '업로드 OAuth 연결' : '업로드 OAuth 미설정'}</div></div>
+    <div class="stat"><div class="k">AI·제작 툴</div><div class="v">${tools.length}</div><div class="s">${costN ? `${costN}개 유료·비용 메모` : '비용 메모 없음'}</div></div>
+    <div class="stat"><div class="k">실행 모드</div><div class="v">${live ? '실전' : '데모'}</div><div class="s">${live ? modeLabel().text : '키를 넣으면 자동 전환'}</div></div>`;
+}
+
+function bindOauth() {
+  const cid = document.getElementById('oauthClientId');
+  if (cid) {
+    cid.addEventListener('change', () => {
+      if (!state.settings.oauth) state.settings.oauth = { googleClientId: '' };
+      state.settings.oauth.googleClientId = cid.value.trim();
+      save();
+      refreshKeysSummary();
+      toast(state.settings.oauth.googleClientId ? 'OAuth 클라이언트 ID를 저장했습니다' : 'OAuth 클라이언트 ID를 비웠습니다');
+    });
+  }
+  const up = document.getElementById('uploadPrivacy');
+  if (up) {
+    up.addEventListener('change', () => {
+      state.settings.uploadPrivacy = up.value;
+      save();
+      toast(`업로드 공개 범위: ${up.selectedOptions?.[0]?.textContent || up.value}`);
+    });
+  }
+  $('#keysGoStatus')?.addEventListener('click', () => { location.hash = '#status'; });
 }
 
 /* ---------------- 키·모델 ---------------- */
@@ -45,6 +87,10 @@ function fillInputs() {
   if (cm) cm.value = state.settings.custom?.model || '';
   const pref = $('#preferredProvider');
   if (pref) pref.value = state.settings.provider || 'auto';
+  const oc = document.getElementById('oauthClientId');
+  if (oc) oc.value = state.settings.oauth?.googleClientId || '';
+  const up = document.getElementById('uploadPrivacy');
+  if (up) up.value = state.settings.uploadPrivacy || 'private';
   $$('#modeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === state.settings.mode)));
   updateModeNotice();
 }

@@ -48,6 +48,22 @@ export function defaultPlatforms() {
   };
 }
 
+/* ---------------- 운영 중인 유튜브 채널 (10개 기본) ---------------- */
+export function defaultChannels() {
+  return [
+    { id: 'yt-jamong', name: '유자몽만물', emoji: '🍊', badge: '쇼츠', type: 'shorts', topic: '꿀템·제휴 리뷰 쇼츠', keywords: ['생활 꿀템 추천', '가성비 살림템', '쿠팡 제휴 리뷰'], tone: '친근한 반말, 실사용 후기', seconds: 50, ratio: '9:16', color: '#ff8a3d', handle: '', note: '제품 전후 비교 → 구매 링크는 고정댓글' },
+    { id: 'yt-maeum', name: '마음뭉클', emoji: '💗', badge: '쇼츠', type: 'shorts', topic: '감동 실화·역사 위인 쇼츠', keywords: ['감동 실화', '역사 위인 이야기', '눈물 나는 사연'], tone: '차분한 1인칭 낭독', seconds: 55, ratio: '9:16', color: '#e2557b', handle: '', note: '반전은 마지막 8초, 자막 중심' },
+    { id: 'yt-1min', name: '1분컷시네마', emoji: '🎬', badge: '쇼츠', type: 'shorts', topic: '영화 1분 요약 쇼츠', keywords: ['영화 1분 요약', '영화 결말 해설', '명작 영화 리뷰'], tone: '속도감 있는 스포일러 경고형', seconds: 55, ratio: '9:16', color: '#4f7cff', handle: '', note: '한 영화 최대 2편, 50~55초 엄수' },
+    { id: 'yt-life', name: '인생 한 페이지', emoji: '📖', badge: '롱폼', type: 'long', topic: '시니어 사연 롱폼', keywords: ['시니어 인생 이야기', '어르신 사연', '인생 회고 낭독'], tone: '천천히 또박또박, 큰 자막', seconds: 60, ratio: '16:9', color: '#b68a4a', handle: '', note: '롱폼은 8~12분, 미리보기는 60초 렌더링' },
+    { id: 'yt-30sec', name: '오늘의 30초 이슈', emoji: '📰', badge: '쇼츠', type: 'shorts', topic: '시사·생활혜택 이슈 쇼츠', keywords: ['정부 지원금 신청', '생활 혜택 정보', '오늘의 시사 이슈'], tone: '팩트만, 출처 표기', seconds: 30, ratio: '9:16', color: '#2aa889', handle: '', note: '30초 엄수·출처 자막 필수' },
+    { id: 'yt-webtoon', name: '웹툰극장', emoji: '📚', badge: '롱폼', type: 'long', topic: '연재 웹툰 드라마 롱폼', keywords: ['웹툰 드라마', '인기 웹툰 스토리', '웹툰 결말 해설'], tone: '이야기꾼 말투, 인물 관계 정리', seconds: 60, ratio: '16:9', color: '#8b5cf6', handle: '', note: '스포일러 구간 표시, 컷별 해설' },
+    { id: 'yt-onepiece', name: '원피스극장', emoji: '🏴‍☠️', badge: '쇼츠', type: 'shorts', topic: '애니 컷편집 쇼츠', keywords: ['원피스 명장면', '애니메이션 명장면', '원피스 리뷰'], tone: '열혈 해설', seconds: 55, ratio: '9:16', color: '#f0b429', handle: '', note: '좌우 잘림 주의(레터박스), 저작권 안전 컷' },
+    { id: 'yt-luxury', name: '명품실속상회', emoji: '👜', badge: '쇼츠', type: 'shorts', topic: '명품·해외직구 제휴 쇼츠', keywords: ['명품 가성비', '해외직구 명품', '명품 제휴 리뷰'], tone: '실속 비교, 과장 없이', seconds: 50, ratio: '9:16', color: '#c0953f', handle: '', note: '정품·가품 주의 문구, 제휴 고지' },
+    { id: 'yt-warmnote', name: 'Warm Note Café', emoji: '☕', badge: 'BGM 롱폼', type: 'music', topic: '재즈·카페 로파이 BGM 롱폼', keywords: ['재즈 카페 음악', '로파이 공부 음악', '카페 BGM'], tone: '잔잔한 로파이·재즈', seconds: 60, ratio: '16:9', color: '#a8703c', handle: '', note: '1시간 루핑 화면, Suno 프롬프트 필수' },
+    { id: 'yt-velvet', name: 'Velvet Lyric Café', emoji: '🎙️', badge: 'BGM 롱폼', type: 'music', topic: '감성 보컬 BGM 롱폼', keywords: ['감성 보컬 음악', '새벽 감성 플레이리스트', '발라드 BGM'], tone: '감성 보컬·발라드', seconds: 60, ratio: '16:9', color: '#7c5cbf', handle: '', note: '보컬 가사·분위기 중심' }
+  ];
+}
+
 export const DEFAULTS = () => ({
   version: 1,
   settings: {
@@ -56,6 +72,8 @@ export const DEFAULTS = () => ({
     theme: 'dark',           // dark | light | auto
     keys: { gemini: '', openai: '', anthropic: '', youtube: '' },
     custom: { baseUrl: '', key: '', model: '' },
+    oauth: { googleClientId: '' },
+    uploadPrivacy: 'private', // private | unlisted | public (유튜브 업로드 공개 범위)
     models: {
       gemini: 'gemini-3.5-flash-lite',
       openai: 'gpt-4o-mini',
@@ -65,6 +83,8 @@ export const DEFAULTS = () => ({
   },
   profile: { category: '', region: '', followers: '', link: '', bio: '' },
   bizProfile: { name: '', category: '', links: {} },
+  channels: defaultChannels(),
+  channelStats: {},
   platforms: defaultPlatforms(),
   platformMeta: {},
   logs: [],
@@ -116,6 +136,11 @@ function migrate(m) {
   if (!m.settings) m.settings = {};
   if (!m.settings.models) m.settings.models = {};
   if (!m.settings.custom) m.settings.custom = { baseUrl: '', key: '', model: '' };
+  if (!m.settings.oauth || typeof m.settings.oauth !== 'object') m.settings.oauth = { googleClientId: '' };
+  if (!m.settings.uploadPrivacy) m.settings.uploadPrivacy = 'private';
+  // 운영 채널 목록(기본 10개) — 사용자가 추가·삭제한 목록은 그대로 둔다
+  if (!Array.isArray(m.channels)) m.channels = defaultChannels();
+  if (!m.channelStats || typeof m.channelStats !== 'object') m.channelStats = {};
   // 본업 마케팅 업체 정보(이 기기에만 저장) — 비어 있으면 그대로 둔다
   if (!m.bizProfile || typeof m.bizProfile !== 'object') m.bizProfile = { name: '', category: '', links: {} };
   if (!m.bizProfile.links || typeof m.bizProfile.links !== 'object') m.bizProfile.links = {};

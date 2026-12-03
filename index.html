@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI 비서실 — 내 AI 키로 돌리는 4명의 비서</title>
-<meta name="description" content="유튜브 소재 분석, 원클릭 영상 기획, 상품 카피, AI 회의방, 채널 현황판까지. 내 API 키(BYOK)로 브라우저에서 바로 돌아가는 설치형 AI 비서실.">
+<title>AI 비서실 — 유튜브·SNS·협찬·회의·AI·상황 6대 카테고리</title>
+<meta name="description" content="유튜브 10개 채널 레퍼런스 → 대본·영상 제작 → 유튜브·인스타·틱톡·클립 업로드까지. 내 API 키(BYOK)로 브라우저에서 바로 돌아가는 AI 비서실.">
 <meta name="theme-color" content="#080b18">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,19 +17,25 @@
 <meta name="apple-mobile-web-app-title" content="AI 비서실">
 <meta name="format-detection" content="telephone=no">
 <link rel="stylesheet" href="css/styles.css">
+<script>
+  /* 화면 오류 수집(개발 확인용) — 사용자에게는 표시하지 않음 */
+  window.__errors = [];
+  window.addEventListener('error', (e) => { try { window.__errors.push(String(e.message || e)); } catch (_) {} });
+  window.addEventListener('unhandledrejection', (e) => { try { window.__errors.push('promise: ' + String(e.reason && e.reason.message || e.reason)); } catch (_) {} });
+</script>
 </head>
 <body>
 <div class="topbar">
   <div class="topbar-inner">
-    <div class="brand">
+    <a class="brand" href="#home" aria-label="홈으로">
       <img src="icons/icon.svg" alt="" width="34" height="34">
       <div>
         <h1>AI 비서실</h1>
-        <div class="sub" id="todayLine"><span id="todayDate">오늘</span><span class="sub-extra"> · 본업·유튜브·SNS·상품·응모 실행실</span></div>
+        <div class="sub" id="todayLine"><span id="todayDate">오늘</span><span class="sub-extra"> · 유튜브·SNS·협찬·회의·AI·상황</span></div>
       </div>
-    </div>
+    </a>
     <div class="top-actions">
-      <button class="mode-badge" id="modeBadge" type="button" title="모드 전환 (설정실)">
+      <button class="mode-badge" id="modeBadge" type="button" title="모드 전환 (AI 연결실)">
         <span class="dot"></span><span id="modeBadgeText">데모 모드</span>
       </button>
       <button class="icon-btn" id="themeBtn" type="button" title="화면 테마" aria-label="화면 테마 전환">🌙</button>
@@ -37,27 +43,91 @@
   </div>
 </div>
 
-<nav class="tabbar" role="tablist" aria-label="주요 메뉴">
-  <button class="tabbtn" role="tab" data-tab="home" aria-selected="true" aria-controls="view-home"><span class="ic">⚡</span><span class="tx">실행실</span></button>
-  <button class="tabbtn" role="tab" data-tab="meeting" aria-selected="false" aria-controls="view-meeting"><span class="ic">🗣️</span><span class="tx">회의방</span></button>
-  <button class="tabbtn" role="tab" data-tab="dash" aria-selected="false" aria-controls="view-dash"><span class="ic">📊</span><span class="tx">현황판</span></button>
-  <button class="tabbtn" role="tab" data-tab="settings" aria-selected="false" aria-controls="view-settings"><span class="ic">🔑</span><span class="tx">설정실</span></button>
+<nav class="tabbar" role="tablist" aria-label="6대 카테고리">
+  <button class="tabbtn" role="tab" data-route="home" aria-selected="true"><span class="ic">🏠</span><span class="tx">홈</span></button>
+  <button class="tabbtn" role="tab" data-route="youtube" aria-selected="false"><span class="ic">🎬</span><span class="tx">유튜브</span></button>
+  <button class="tabbtn" role="tab" data-route="sns" aria-selected="false"><span class="ic">📱</span><span class="tx">SNS</span></button>
+  <button class="tabbtn" role="tab" data-route="giveaway" aria-selected="false"><span class="ic">🎁</span><span class="tx">협찬</span></button>
+  <button class="tabbtn" role="tab" data-route="meeting" aria-selected="false"><span class="ic">💬</span><span class="tx">회의</span></button>
+  <button class="tabbtn" role="tab" data-route="keys" aria-selected="false"><span class="ic">🔌</span><span class="tx">AI연결</span></button>
+  <button class="tabbtn" role="tab" data-route="status" aria-selected="false"><span class="ic">📊</span><span class="tx">상황</span></button>
 </nav>
 
 <main class="wrap">
-<!-- ============================ 1. 실행실 (계층형 허브) ============================ -->
-<section class="view active" id="view-home" role="tabpanel" aria-labelledby="tab-home">
+<!-- ============================ 홈: 6대 카테고리 ============================ -->
+<section class="view active" id="view-home" role="tabpanel">
   <div class="hero">
-    <div class="eyebrow">One-click Hub</div>
-    <h2>분야 → 플랫폼 → 버튼 4개, 끝.</h2>
-    <p><b>본업 마케팅</b>(플레이스·당근·홈페이지SEO·카카오·숨고) · 유튜브 · SNS · 상품 소싱 · 응모·협찬, 어디를 눌러도 <b>소재 찾기 · 글/대본 쓰기 · 레퍼런스 · 현황·메모</b>가 똑같이 열립니다. 상위노출 관리창 바로가기까지 한 화면에 있습니다.</p>
+    <div class="eyebrow">AI Office · 6 Categories</div>
+    <h2>6개 카테고리, 눌러서 바로 실행.</h2>
+    <p><b>유튜브</b>는 채널 → 레퍼런스 → 제작 → 업로드까지 한 화면. <b>SNS·협찬·회의·AI 연결·상황</b>도 각각 한 곳에 모았습니다. 모든 기록은 이 기기 브라우저(localStorage)에만 남습니다.</p>
     <div class="hero-chips" id="heroChips"></div>
   </div>
-  <div id="hubRoot"></div>
+  <div class="tile-grid" id="homeTiles"></div>
+  <div class="card mt14" id="homeRecentCard">
+    <div class="card-head">
+      <div class="ic">🕘</div>
+      <div><h3>최근 작업</h3><div class="desc">채널·SNS에서 만든 결과가 여기에 쌓입니다</div></div>
+    </div>
+    <div id="homeRecent"></div>
+  </div>
 </section>
 
-<!-- ============================ 2. AI 회의방 ============================ -->
-<section class="view" id="view-meeting" role="tabpanel" aria-labelledby="tab-meeting">
+<!-- ============================ 유튜브: 채널 목록 ============================ -->
+<section class="view" id="view-youtube" role="tabpanel">
+  <div class="cat-intro">
+    <h2>🎬 유튜브</h2>
+    <p>운영 중인 <b id="ytChannelCount">10개</b> 채널입니다. 채널을 누르면 <b>① 잘되는 채널 레퍼런스 → ② 대본·영상 제작 → ③ 유튜브·인스타·틱톡·클립 업로드</b>가 한 화면에서 이어집니다.</p>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">📺</div>
+      <div><h3>내 채널</h3><div class="desc">아이콘·이름·주제 배지 · 채널을 누르면 워크스페이스로</div></div>
+      <div class="right"><button class="btn btn-sm btn-primary" id="ytAddToggle" type="button">＋ 새 채널 추가</button></div>
+    </div>
+    <div id="ytChannelList" class="ch-grid"></div>
+    <div class="addpanel" id="ytAddForm">
+      <div class="grid2" style="gap:8px">
+        <div class="field"><label>채널 이름</label><input type="text" name="ytName" placeholder="예: 새 채널"></div>
+        <div class="field"><label>아이콘 (이모지)</label><input type="text" name="ytEmoji" placeholder="🎬" maxlength="4"></div>
+      </div>
+      <div class="grid2" style="gap:8px">
+        <div class="field"><label>형식</label>
+          <select name="ytKind">
+            <option value="shorts">쇼츠 (세로 9:16 · 45~55초)</option>
+            <option value="long">롱폼 (가로 16:9 · 8~12분)</option>
+            <option value="music">BGM 롱폼 (1시간)</option>
+          </select>
+        </div>
+        <div class="field"><label>주제</label><input type="text" name="ytTopic" placeholder="예: 살림 리뷰 쇼츠"></div>
+      </div>
+      <div class="field"><label>레퍼런스 검색 키워드 (쉼표로 구분)</label><input type="text" name="ytKeywords" placeholder="예: 살림템 추천, 가성비 리뷰"></div>
+      <div class="field"><label>채널 @핸들 (선택)</label><input type="text" name="ytHandle" placeholder="@mychannel 또는 UC…"></div>
+      <div class="row"><button class="btn btn-sm btn-primary" id="ytAddSave" type="button">추가</button><button class="btn btn-sm btn-ghost" id="ytAddCancel" type="button">취소</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 유튜브: 채널 워크스페이스 ============================ -->
+<section class="view" id="view-channel" role="tabpanel">
+  <div id="channelRoot"></div>
+</section>
+
+<!-- ============================ SNS ============================ -->
+<section class="view" id="view-sns" role="tabpanel">
+  <div id="snsRoot"></div>
+</section>
+
+<!-- ============================ 협찬·응모 ============================ -->
+<section class="view" id="view-giveaway" role="tabpanel">
+  <div id="giveawayRoot"></div>
+</section>
+
+<!-- ============================ 회의실 ============================ -->
+<section class="view" id="view-meeting" role="tabpanel">
+  <div class="cat-intro">
+    <h2>💬 회의실</h2>
+    <p>총괄·피클·AI 팀원 업무 보드와 조직도, 그리고 지시 1줄로 여는 AI 회의방입니다.</p>
+  </div>
   <div class="card">
     <div class="card-head">
       <div class="ic">👥</div>
@@ -101,70 +171,26 @@
   <div class="card" id="meetingHistoryCard">
     <div class="card-head">
       <div class="ic">📌</div>
-      <div><h3>지난 회의 보고서</h3><div class="desc">요약 카드는 현황판 체크리스트로 바로 보낼 수 있습니다</div></div>
+      <div><h3>지난 회의 보고서</h3><div class="desc">요약 카드는 상황실 체크리스트로 바로 보낼 수 있습니다</div></div>
     </div>
     <div id="meetingHistory"></div>
   </div>
 </section>
 
-<!-- ============================ 3. 현황판 ============================ -->
-<section class="view" id="view-dash" role="tabpanel" aria-labelledby="tab-dash">
-  <div class="card">
-    <div class="card-head">
-      <div class="ic">📡</div>
-      <div>
-        <h3>내 채널 현황</h3>
-        <div class="desc">YouTube Data API 키 + 채널 @핸들 또는 UC… ID</div>
-      </div>
-      <div class="right"><span class="sts" id="ytKeyState" data-s="wait"><i></i><span>키 확인 필요</span></span></div>
-    </div>
-    <div class="row" style="flex-wrap:nowrap">
-      <input type="text" id="dashChannel" placeholder="@내채널 또는 UC로 시작하는 채널 ID">
-      <button class="btn btn-primary" id="dashLoad" type="button">불러오기</button>
-    </div>
-    <div class="loader" id="dashLoader"><span class="spin"></span><span>유튜브에서 채널 정보를 가져오는 중…</span></div>
-    <div class="notice mt10" id="dashNotice">채널을 연결하면 구독자·총조회수·최근 영상 반응을 실제 API로 읽어옵니다.</div>
-    <div id="dashChannelBox"></div>
+<!-- ============================ AI 연결실 ============================ -->
+<section class="view" id="view-keys" role="tabpanel">
+  <div class="cat-intro">
+    <h2>🔌 AI 연결실</h2>
+    <p>API 키 · AI 툴 로그인/사용량/비용을 한 곳에서 관리합니다. 입력한 키는 <b>이 기기 브라우저(localStorage)</b>에만 남고, 이 앱이 운영하는 서버는 없습니다.</p>
   </div>
 
   <div class="card">
     <div class="card-head">
-      <div class="ic">✅</div>
-      <div><h3>오늘의 실행 체크리스트</h3><div class="desc" id="checkDateLabel">오늘</div></div>
-      <div class="right"><span class="tiny muted" id="checkProgress">0 / 0</span></div>
+      <div class="ic">📶</div>
+      <div><h3>연결 상태</h3><div class="desc">지금 무엇으로 돌아가는지 한눈에</div></div>
+      <div class="right"><button class="btn btn-sm btn-ghost" id="keysGoStatus" type="button">상황실 →</button></div>
     </div>
-    <div class="row" style="flex-wrap:nowrap">
-      <input type="text" id="checkInput" placeholder="할 일을 입력하고 Enter">
-      <button class="btn btn-primary" id="checkAdd" type="button">추가</button>
-    </div>
-    <div id="checkList" class="mt10"></div>
-    <div class="row mt10">
-      <button class="btn btn-sm btn-ghost" id="checkClearDone" type="button">완료 항목 정리</button>
-      <span class="spacer"></span>
-      <button class="btn btn-sm btn-ghost" id="checkFromMeeting" type="button">회의 보고서에서 가져오기</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-head">
-      <div class="ic">⏳</div>
-      <div><h3>체험단 · 수익화 D-Day</h3><div class="desc">발표일·정산일·목표일을 한 화면에</div></div>
-    </div>
-    <div class="grid2" style="gap:8px">
-      <div class="field"><label for="msTitle">일정 이름</label><input type="text" id="msTitle" placeholder="예: 애드포스트 첫 정산"></div>
-      <div class="field"><label for="msDate">날짜</label><input type="date" id="msDate"></div>
-    </div>
-    <button class="btn btn-sm btn-primary" id="msAdd" type="button">＋ 수익화 일정 추가</button>
-    <div id="msList" class="mt14"></div>
-  </div>
-</section>
-
-<!-- ============================ 4. 설정실 ============================ -->
-<section class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings">
-  <div class="hero">
-    <div class="eyebrow">BYOK · Bring Your Own Key</div>
-    <h2>내 열쇠로, 내 브라우저에서만</h2>
-    <p>입력한 API 키는 <b>이 기기의 브라우저 저장소(localStorage)</b>에만 남고, 제가 운영하는 서버로는 아무것도 보내지 않습니다. AI 요청은 브라우저에서 각 사 API로 곧장 갑니다.</p>
+    <div id="keysSummary" class="stat-grid"></div>
   </div>
 
   <div class="card">
@@ -259,10 +285,10 @@
 
   <!-- YouTube -->
   <details class="acc">
-    <summary><span class="ic">▶️</span>YouTube Data API v3 Key <span class="sts" id="st-youtube" data-s="wait" style="margin-left:auto"><i></i><span>미확인</span></span></summary>
+    <summary><span class="ic">▶️</span>YouTube Data API v3 · 업로드 <span class="sts" id="st-youtube" data-s="wait" style="margin-left:auto"><i></i><span>미확인</span></span></summary>
     <div class="acc-body">
       <div class="field">
-        <label for="key-youtube">API 키</label>
+        <label for="key-youtube">API 키 (조회·검색용)</label>
         <div class="keyrow">
           <input type="password" id="key-youtube" data-key="youtube" placeholder="AIza…" autocomplete="off" spellcheck="false">
           <button class="btn btn-sm btn-ghost" data-reveal="key-youtube" type="button">보기</button>
@@ -270,6 +296,21 @@
         <div class="hint">Google Cloud Console → API 및 서비스 → <b>YouTube Data API v3</b> 사용 설정 후 키 생성. 무료 일일 할당량 10,000 units (검색 1회 ≈ 100 units)</div>
       </div>
       <button class="btn btn-sm" data-test="youtube" type="button">연결 테스트</button>
+      <div class="hr"></div>
+      <div class="field">
+        <label for="oauthClientId">Google OAuth 클라이언트 ID <span class="muted">(앱에서 유튜브 업로드할 때)</span></label>
+        <input type="text" id="oauthClientId" placeholder="000000000000-xxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+        <div class="hint">Google Cloud → 사용자 인증 정보 → <b>OAuth 클라이언트 ID(웹 애플리케이션)</b>. 승인된 JavaScript 원본에 <code>https://대전에어컨청소.kr</code> 를 추가하고, 범위는 <code>youtube.upload</code> 하나면 됩니다. 없으면 업로드 버튼이 유튜브 스튜디오로 연결됩니다.</div>
+      </div>
+      <div class="field">
+        <label for="uploadPrivacy">업로드 공개 범위</label>
+        <select id="uploadPrivacy">
+          <option value="private">비공개 (권장 — 스튜디오에서 확인 후 공개)</option>
+          <option value="unlisted">일부 공개</option>
+          <option value="public">공개</option>
+        </select>
+        <div class="hint">OAuth가 연결된 경우에만 쓰입니다. 실수로 바로 공개되지 않도록 기본은 <b>비공개</b>입니다.</div>
+      </div>
     </div>
   </details>
 
@@ -327,9 +368,77 @@
     </div>
     <div class="hr"></div>
     <div class="tiny muted">
-      AI 비서실 v<span id="appVersion">1.0.0</span> · 서버·DB 없음 · 오프라인에서도 화면은 열립니다(인터넷이 필요할 때는 API 호출뿐).
+      AI 비서실 v<span id="appVersion">1.3.0</span> · 서버·DB 없음 · 오프라인에서도 화면은 열립니다(인터넷이 필요할 때는 API 호출뿐).
       <span id="swState"></span>
     </div>
+  </div>
+</section>
+
+<!-- ============================ 상황실 ============================ -->
+<section class="view" id="view-status" role="tabpanel">
+  <div class="cat-intro">
+    <h2>📊 상황실</h2>
+    <p>전 채널의 구독자·총 조회수·최근 영상·댓글을 한 화면에. 채널 @핸들을 넣으면 실제 YouTube Data API로 읽어옵니다.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">📡</div>
+      <div><h3>전 채널 현황판</h3><div class="desc">핸들이 등록된 채널을 실제 API로 조회 · 결과는 이 기기에 저장</div></div>
+      <div class="right"><button class="btn btn-sm btn-primary" id="matrixRefresh" type="button">🔄 전체 새로고침</button></div>
+    </div>
+    <div class="loader" id="matrixLoader"><span class="spin"></span><span id="matrixLoaderText">채널을 조회하는 중…</span></div>
+    <div class="notice" id="matrixNotice">채널 목록의 ✏️에서 <b>@핸들</b>을 넣으면 구독자·조회수·최근 영상 댓글 수를 실제 값으로 채웁니다.</div>
+    <div id="matrixBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">🔎</div>
+      <div>
+        <h3>채널 상세</h3>
+        <div class="desc">YouTube Data API 키 + 채널 @핸들 또는 UC… ID</div>
+      </div>
+      <div class="right"><span class="sts" id="ytKeyState" data-s="wait"><i></i><span>키 확인 필요</span></span></div>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="dashChannel" placeholder="@내채널 또는 UC로 시작하는 채널 ID">
+      <button class="btn btn-primary" id="dashLoad" type="button">불러오기</button>
+    </div>
+    <div class="loader" id="dashLoader"><span class="spin"></span><span>유튜브에서 채널 정보를 가져오는 중…</span></div>
+    <div class="notice mt10" id="dashNotice">채널을 연결하면 구독자·총조회수·최근 영상 반응을 실제 API로 읽어옵니다.</div>
+    <div id="dashChannelBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">✅</div>
+      <div><h3>오늘의 실행 체크리스트</h3><div class="desc" id="checkDateLabel">오늘</div></div>
+      <div class="right"><span class="tiny muted" id="checkProgress">0 / 0</span></div>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="checkInput" placeholder="할 일을 입력하고 Enter">
+      <button class="btn btn-primary" id="checkAdd" type="button">추가</button>
+    </div>
+    <div id="checkList" class="mt10"></div>
+    <div class="row mt10">
+      <button class="btn btn-sm btn-ghost" id="checkClearDone" type="button">완료 항목 정리</button>
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-ghost" id="checkFromMeeting" type="button">회의 보고서에서 가져오기</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="ic">⏳</div>
+      <div><h3>체험단 · 수익화 D-Day</h3><div class="desc">발표일·정산일·목표일을 한 화면에</div></div>
+    </div>
+    <div class="grid2" style="gap:8px">
+      <div class="field"><label for="msTitle">일정 이름</label><input type="text" id="msTitle" placeholder="예: 애드포스트 첫 정산"></div>
+      <div class="field"><label for="msDate">날짜</label><input type="date" id="msDate"></div>
+    </div>
+    <button class="btn btn-sm btn-primary" id="msAdd" type="button">＋ 수익화 일정 추가</button>
+    <div id="msList" class="mt14"></div>
   </div>
 </section>
 </main>

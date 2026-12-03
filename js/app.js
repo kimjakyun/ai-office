@@ -1,14 +1,27 @@
-/* 앱 진입점 — 탭 라우팅 · 테마 · 모드 배지만 담당 */
+/* 앱 진입점 — 6대 카테고리 라우팅 · 테마 · 모드 배지 */
 import { load, state, save } from './store.js';
-import { $, $$, todayKo, toast, wireCopyButtons } from './ui.js';
+import { $, $$, todayKo, toast, wireCopyButtons, dday, relDate, esc } from './ui.js';
 import { modeLabel, resolveMode } from './providers.js';
-import { initHome, refreshHome } from './tab-home.js';
+import { channels } from './channels.js';
+import { initPlatforms, openCategory, refreshHome } from './tab-home.js';
+import { initYoutube, showYoutube, showChannel, refreshBadges } from './tab-youtube.js';
 import { initMeeting } from './tab-meeting.js';
 import { initStatus, refreshStatus } from './tab-status.js';
-import { initSettings, APP_VERSION } from './tab-settings.js';
+import { initSettings, refreshKeysSummary, APP_VERSION } from './tab-settings.js';
 
-const TABS = ['home', 'meeting', 'dash', 'settings'];
-const VIEW_OF = { home: 'view-home', meeting: 'view-meeting', dash: 'view-dash', settings: 'view-settings' };
+const VIEW_OF = {
+  home: 'view-home',
+  youtube: 'view-youtube',
+  channel: 'view-channel',
+  sns: 'view-sns',
+  giveaway: 'view-giveaway',
+  meeting: 'view-meeting',
+  keys: 'view-keys',
+  status: 'view-status'
+};
+const NAV_OF = { channel: 'youtube' };
+const ROUTES = Object.keys(VIEW_OF);
+
 let current = null;
 
 function applyTheme() {
@@ -41,36 +54,142 @@ function updateModeBadge() {
   text.textContent = m.text;
   badge.dataset.mode = m.mode === 'live' ? 'live' : 'demo';
   badge.title = resolveMode() === 'live'
-    ? '실전 AI로 동작 중입니다. 눌러서 설정실로 이동'
-    : '데모 모드입니다. 눌러서 설정실로 이동';
+    ? '실전 AI로 동작 중입니다. 눌러서 AI 연결실로 이동'
+    : '데모 모드입니다. 눌러서 AI 연결실로 이동';
 }
 
-function go(tab, push = true) {
-  if (!TABS.includes(tab)) tab = 'home';
-  current = tab;
-  TABS.forEach((t) => {
-    const view = document.getElementById(VIEW_OF[t]);
-    if (view) view.classList.toggle('active', t === tab);
-  });
-  $$('.tabbtn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  if (push && location.hash !== `#${tab}`) {
-    try { history.replaceState(null, '', `#${tab}`); } catch (_) { location.hash = `#${tab}`; }
+/* ---------------- 홈 타일 ---------------- */
+function renderHome() {
+  const tiles = $('#homeTiles');
+  if (!tiles) return;
+  const chs = channels();
+  const snsN = (state.platforms?.sns || []).length + (state.platforms?.biz || []).length;
+  const gwN = (state.milestones || []).filter((m) => {
+    const d = dday(m.date);
+    return d.days === null || d.days >= 0;
+  }).length;
+  const teamN = (state.team || []).length;
+  const keyN = ['gemini', 'openai', 'anthropic', 'youtube'].filter((k) => String(state.settings?.keys?.[k] || '').trim()).length;
+  const statN = Object.keys(state.channelStats || {}).length;
+  const lastMeet = (state.meetings || [])[0];
+
+  const data = [
+    {
+      go: 'youtube', cls: 't-yt', emoji: '🎬', name: '유튜브',
+      desc: `${chs.length}개 채널 · 레퍼런스 → 제작 → 업로드`,
+      meta: `${chs.filter((c) => c.type === 'shorts').length} 쇼츠 · ${chs.filter((c) => c.type !== 'shorts').length} 롱폼/BGM`
+    },
+    {
+      go: 'sns', cls: 't-sns', emoji: '📱', name: 'SNS',
+      desc: '블로그 · 티스토리 · 인스타 · 스레드 + 본업 플레이스/당근',
+      meta: `${snsN}개 채널 관리`
+    },
+    {
+      go: 'giveaway', cls: 't-gw', emoji: '🎁', name: '협찬·응모',
+      desc: '무료 체험단 · 경품 응모 찾기 & 장부',
+      meta: gwN ? `진행 중 ${gwN}건` : '지금 응모 가능한 공고 찾기'
+    },
+    {
+      go: 'meeting', cls: 't-meet', emoji: '💬', name: '회의실',
+      desc: '총괄·피클·AI 팀원 업무 보드 & 회의방',
+      meta: lastMeet ? `최근 회의 ${relDate(lastMeet.ts || lastMeet.at || '')}` : `팀원 ${teamN}명`
+    },
+    {
+      go: 'keys', cls: 't-key', emoji: '🔌', name: 'AI 연결실',
+      desc: 'API 키 · AI 툴 로그인/사용량/비용',
+      meta: `${keyN}개 키 연결 · ${resolveMode() === 'live' ? '실전' : '데모'} 모드`
+    },
+    {
+      go: 'status', cls: 't-stat', emoji: '📊', name: '상황실',
+      desc: '전 채널 조회수·구독자·시청시간·댓글',
+      meta: statN ? `${statN}개 채널 조회됨` : '전체 현황 불러오기'
+    }
+  ];
+
+  tiles.innerHTML = data.map((t) => `
+    <button class="tile ${t.cls}" type="button" data-go="${t.go}">
+      <span class="t-ic">${t.emoji}</span>
+      <span class="t-body"><b>${t.name}</b><small>${esc(t.desc)}</small></span>
+      <span class="t-meta">${esc(t.meta)}</span>
+      <span class="t-arrow">›</span>
+    </button>`).join('');
+
+  const chips = $('#heroChips');
+  if (chips) {
+    chips.innerHTML = `
+      <button class="chip" type="button" data-go="youtube">🎬 채널 워크스페이스</button>
+      <button class="chip" type="button" data-go="sns">✍️ 블로그 글</button>
+      <button class="chip" type="button" data-go="giveaway">🎯 체험단 찾기</button>
+      <button class="chip" type="button" data-go="keys">🔑 키 연결</button>`;
   }
-  if (tab === 'dash') refreshStatus();
-  if (tab === 'home' && !$('#hubRoot')?.children.length) refreshHome();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  const recent = $('#homeRecent');
+  if (recent) {
+    const logs = (state.logs || []).slice(0, 5);
+    recent.innerHTML = logs.length
+      ? logs.map((l) => `<div class="msrow"><span class="tag">${esc(l.action || '작업')}</span><span class="t">${esc(l.title || '')} <span class="tiny muted">${esc(l.platformName || '')}</span></span><span class="d">${relDate(l.ts)}</span></div>`).join('')
+      : '<div class="empty"><span class="big">🕘</span>아직 기록이 없습니다.<br>유튜브 채널이나 SNS에서 첫 작업을 해보세요.</div>';
+  }
+}
+
+/* ---------------- 라우팅 ---------------- */
+function parseHash() {
+  const raw = String(location.hash || '').replace(/^#\/?/, '');
+  if (!raw) return { route: 'home', arg: '' };
+  const [route, arg] = raw.split('/');
+  if (!ROUTES.includes(route)) return { route: 'home', arg: '' };
+  return { route, arg: decodeURIComponent(arg || '') };
+}
+
+function apply(route, arg) {
+  if (!ROUTES.includes(route)) route = 'home';
+  current = route;
+  Object.entries(VIEW_OF).forEach(([r, id]) => {
+    const v = document.getElementById(id);
+    if (v) v.classList.toggle('active', r === route);
+  });
+  const nav = NAV_OF[route] || route;
+  $$('.tabbtn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.route === nav)));
+
+  if (route === 'home') renderHome();
+  else if (route === 'youtube') showYoutube();
+  else if (route === 'channel') {
+    if (arg) showChannel(arg);
+    else location.hash = '#youtube';
+  } else if (route === 'sns') openCategory('sns');
+  else if (route === 'giveaway') openCategory('giveaway');
+  else if (route === 'keys') refreshKeysSummary();
+  else if (route === 'status') refreshStatus();
+
+  const main = document.querySelector('main.wrap');
+  if (main) main.scrollTop = 0;
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function go(route, arg) {
+  const target = `#${route}${arg ? `/${encodeURIComponent(arg)}` : ''}`;
+  if (location.hash === target) { apply(route, arg); return; }
+  location.hash = target;
 }
 
 function initRouting() {
-  $$('.tabbtn').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
-  window.addEventListener('hashchange', () => go(String(location.hash || '').replace('#', ''), false));
+  $$('.tabbtn').forEach((b) => b.addEventListener('click', () => go(b.dataset.route)));
   document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-go]');
+    if (t) { e.preventDefault(); go(t.dataset.go); return; }
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
-    const tab = a.getAttribute('href').slice(1);
-    if (!TABS.includes(tab)) return;
-    e.preventDefault();
-    go(tab);
+    const href = a.getAttribute('href');
+    if (/^#(home|youtube|sns|giveaway|meeting|keys|status)$/.test(href) || href.startsWith('#channel/')) {
+      // 기본 앵커 이동 대신 라우터로 처리
+      e.preventDefault();
+      const parsed = href.slice(1).split('/');
+      go(parsed[0], parsed[1] || '');
+    }
+  });
+  window.addEventListener('hashchange', () => {
+    const { route, arg } = parseHash();
+    apply(route, arg);
   });
 }
 
@@ -102,7 +221,8 @@ function boot() {
   const todayDate = $('#todayDate');
   if (todayDate) todayDate.textContent = todayKo();
 
-  initHome();
+  initPlatforms();
+  initYoutube();
   initMeeting();
   initStatus();
   initSettings();
@@ -115,16 +235,20 @@ function boot() {
 
   $('#themeBtn')?.addEventListener('click', toggleTheme);
   $('#modeBadge')?.addEventListener('click', () => {
-    go('settings');
+    go('keys');
     toast(resolveMode() === 'live' ? '실전 AI 모드입니다' : '데모 모드 — 키를 넣으면 실제 AI로 바뀝니다');
   });
 
   document.addEventListener('mode:changed', () => {
     updateModeBadge();
-    if (current === 'home') refreshHome();
+    if (current === 'home') renderHome();
+    if (current === 'sns' || current === 'giveaway') refreshHome();
+    if (current === 'channel') refreshBadges();
+    refreshKeysSummary();
   });
 
-  go(String(location.hash || '').replace('#', '') || 'home', false);
+  const { route, arg } = parseHash();
+  apply(route, arg);
 }
 
 if (document.readyState === 'loading') {
