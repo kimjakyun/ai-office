@@ -1,7 +1,7 @@
 /* AI 비서실 서비스워커 — 화면(정적 파일)만 캐시합니다.
    AI·YouTube API 같은 외부 요청은 절대 가로채지 않습니다(키·응답을 저장하지 않음).
    온라인일 때는 항상 최신 파일을 먼저 받아오고(자동 업데이트), 오프라인일 때만 캐시를 씁니다. */
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const CACHE = `ai-office-v${VERSION}`;
 const ASSETS = [
   './',

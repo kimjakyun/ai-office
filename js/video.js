@@ -50,17 +50,25 @@ function roundRect(ctx, x, y, w, h, r) {
 function wrap(ctx, text, maxWidth) {
   const out = [];
   const raw = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return out;
   let line = '';
-  for (const ch of raw) {
-    const test = line + ch;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      out.push(line);
-      line = ch === ' ' ? '' : ch;
+  const flush = () => { if (line.trim()) out.push(line.trim()); line = ''; };
+  for (const word of raw.split(' ')) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width <= maxWidth) { line = test; continue; }
+    flush();
+    if (ctx.measureText(word).width > maxWidth) {
+      let buf = '';
+      for (const ch of word) {
+        if (buf && ctx.measureText(buf + ch).width > maxWidth) { out.push(buf); buf = ch; }
+        else buf += ch;
+      }
+      line = buf;
     } else {
-      line = test;
+      line = word;
     }
   }
-  if (line.trim()) out.push(line.trim());
+  flush();
   return out;
 }
 

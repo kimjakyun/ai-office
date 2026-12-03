@@ -3,7 +3,7 @@ import { state, save, getKey, setKey, exportJson, importJson, wipe } from './sto
 import { $, $$, esc, toast, download, dateKey } from './ui.js';
 import { testProvider, modeLabel, resolveMode, PROVIDER_LABEL } from './providers.js';
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 
 const PROVIDERS = [
   { id: 'gemini', label: 'Google Gemini' },

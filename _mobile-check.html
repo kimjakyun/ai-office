@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<title>모바일 390×844 검증</title>
+<style>body{margin:0;background:#222;font:13px/1.4 sans-serif;color:#fff}iframe{width:390px;height:844px;border:0;background:#000;display:block}</style>
+</head><body>
+<iframe id="f" src="./index.html"></iframe>
+<script>
+const f = document.getElementById('f');
+window.report = () => {
+  const d = f.contentDocument, w = f.contentWindow;
+  const nav = d.querySelector('.tabbar');
+  const main = d.querySelector('main.wrap');
+  const active = d.querySelector('.view.active');
+  const cards = active ? active.querySelectorAll('.card') : [];
+  const last = cards.length ? cards[cards.length - 1].getBoundingClientRect() : null;
+  return {
+    errors: (w.__errors || []).slice(0, 10),
+    vw: w.innerWidth, vh: w.innerHeight,
+    scrollH: d.documentElement.scrollHeight,
+    scrollY: Math.round(w.scrollY),
+    navTop: nav ? Math.round(nav.getBoundingClientRect().top) : null,
+    navHeight: nav ? Math.round(nav.getBoundingClientRect().height) : null,
+    mainPadBottom: main ? getComputedStyle(main).paddingBottom : null,
+    lastCardBottom: last ? Math.round(last.bottom) : null,
+    view: active ? active.id : null
+  };
+};
+window.go = (h) => { f.contentWindow.location.hash = h; return true; };
+window.scrollBottom = () => { const w = f.contentWindow; w.scrollTo(0, w.document.documentElement.scrollHeight); return window.report(); };
+</script>
+</body></html>

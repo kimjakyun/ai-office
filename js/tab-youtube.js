@@ -280,7 +280,7 @@ ${videos.length ? `[실제 고조회 영상 — 최근 90일 한국, 조회수�
         points: d.channels.map((ch) => ({ label: ch.name, detail: `왜 통함: ${ch.why}\n제목 공식: ${ch.titleFormula}\n첫 문장: ${ch.hook}\n구성: ${ch.format}\n베낄 점: ${ch.copy}` })),
         titleFormulas: d.titleFormulas,
         hooks: d.hooks,
-        format: { length: isLongChannel(c) ? '8~12분' : isMusicChannel(c) ? '1시간' : '45~55초', cuts: isLongChannel(c) ? '8~12 챕터' : '6~8컷', thumbnail: d.videos[0].title.slice(0, 14) },
+        format: { length: isLongChannel(c) ? '8~12분' : isMusicChannel(c) ? '1시간' : '45~55초', cuts: isLongChannel(c) ? '8~12 챕터' : '6~8컷', thumbnail: d.thumbnail || d.videos[0].title.slice(0, 14) },
         dos: d.dos,
         donts: d.donts,
         nextTopics: d.nextTopics
@@ -373,6 +373,9 @@ async function runMake(c) {
     addLog({ field: 'youtube', pid: c.id, platformName: c.name, action: '제작', title: st.content.title || topic, text: st.content.script || st.content.description || '' });
     renderChannelList();
 
+    // 대본이 나왔으니 로더는 끄고, 이어서 실제 영상 렌더링
+    if (loader) loader.classList.remove('show');
+
     // 이어서 실제 영상 렌더링
     await renderNow(c, st);
   } catch (e) {
@@ -424,7 +427,7 @@ function normalizeContent(data, c, topic) {
 }
 
 function contentHtml(d, c) {
-  const copy = (label, text, primary) => `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-copy-text="${esc(String(text || '').slice(0, 4000))}" data-copy-label="${esc(label)} 복사">${esc(label)} 복사</button>`;
+  const copy = (label, text, primary) => `<button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-copy-text="${esc(String(text || '').slice(0, 8000))}" data-copy-label="복사했습니다">📋 복사</button>`;
   const blk = (label, inner, text) => `<div class="blk"><div class="bh"><b>${esc(label)}</b><div class="right">${text ? copy('복사', text) : ''}</div></div><div class="bb">${inner}</div></div>`;
   const tagPills = (list) => `<div class="pill-list">${normTags(list, true).map((t) => `<span class="pill">${esc(t)}</span>`).join('')}</div>`;
 
