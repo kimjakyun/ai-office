@@ -136,6 +136,7 @@ export function showChannel(id) {
         <input type="text" id="chHandle" value="${esc(c.handle || '')}" aria-label="채널 핸들" placeholder="@핸들 또는 UC… ID">
         <button class="btn btn-sm btn-primary" id="chSave" type="button">저장</button>
         <button class="btn btn-sm btn-ghost" id="chCancel" type="button">취소</button>
+        ${c.custom ? '<button class="btn btn-sm btn-ghost" id="chDelete" type="button" style="color:var(--bad)">채널 삭제</button>' : ''}
       </div>
       <div class="row tight mt10">
         <span class="tag ${ytReady() ? 'badge-live' : ''}">${ytReady() ? 'YouTube API 연결됨' : 'YouTube API 키 없음'}</span>
@@ -180,6 +181,7 @@ export function showChannel(id) {
       </div>
       <div class="row">
         <button class="btn btn-primary" id="runMake" type="button">🎬 제작 — 대본 + 영상</button>
+        <button class="btn" id="makeToUpload" type="button" title="업로드 단계로 이동">🚀 업로드</button>
         <button class="btn btn-sm" id="stopMake" type="button" hidden>■ 렌더링 중지</button>
         <span class="tiny muted" id="makeState">${support.ok ? (isLongChannel(c) || isMusicChannel(c) ? '롱폼은 최대 90초 미리보기로 렌더링됩니다' : '') : '이 브라우저는 MediaRecorder를 지원하지 않아 대본만 만들 수 있습니다.'}</span>
       </div>
@@ -231,6 +233,16 @@ function wireWorkspace(c, st) {
     document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 
+  $('#makeToUpload')?.addEventListener('click', () => {
+    document.getElementById('stepUp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('③ 업로드에서 플랫폼을 고르세요');
+  });
+  $('#chDelete')?.addEventListener('click', () => {
+    if (!confirm(`"${c.name}" 채널을 목록에서 삭제할까요?`)) return;
+    deleteChannel(c.id);
+    toast('채널을 삭제했습니다');
+    location.hash = '#youtube';
+  });
   $('#runRef')?.addEventListener('click', () => runReference(c));
   $('#runMake')?.addEventListener('click', () => runMake(c));
   $('#stopMake')?.addEventListener('click', () => {
@@ -566,6 +578,7 @@ function uploadHtml(c, st, clientId) {
       <div class="row tight">
         ${dl}
         ${copyCaps('릴스 캡션·해시태그', caps?.instagram.caption || '')}
+        <button class="btn btn-sm btn-primary" type="button" data-prep="instagram" ${st.video ? '' : 'disabled'}>⚡ 한 번에 준비</button>
         <a class="btn btn-sm" href="${PLATFORM_LINKS.instagram}" target="_blank" rel="noopener">인스타 업로드 창 ↗</a>
       </div>
       <div class="tiny muted up-status">영상을 저장한 뒤 인스타 앱에서 릴스로 올리고, 복사한 캡션을 붙여넣으세요.</div>
@@ -576,6 +589,7 @@ function uploadHtml(c, st, clientId) {
       <div class="row tight">
         ${dl}
         ${copyCaps('틱톡 캡션', caps?.tiktok.caption || '')}
+        <button class="btn btn-sm btn-primary" type="button" data-prep="tiktok" ${st.video ? '' : 'disabled'}>⚡ 한 번에 준비</button>
         <a class="btn btn-sm" href="${PLATFORM_LINKS.tiktok}" target="_blank" rel="noopener">틱톡 업로드 창 ↗</a>
       </div>
       <div class="tiny muted up-status">세로 영상(9:16)이 가장 잘 맞습니다. 가로 영상이면 캡컷에서 세로로 잘라 올리세요.</div>
@@ -586,6 +600,7 @@ function uploadHtml(c, st, clientId) {
       <div class="row tight">
         ${dl}
         ${copyCaps('클립 제목·설명', caps ? `${caps.naverClip.title}\n\n${caps.naverClip.description}` : '')}
+        <button class="btn btn-sm btn-primary" type="button" data-prep="naverClip" ${st.video ? '' : 'disabled'}>⚡ 한 번에 준비</button>
         <a class="btn btn-sm" href="${PLATFORM_LINKS.naverClip}" target="_blank" rel="noopener">네이버 클립 열기 ↗</a>
       </div>
       <div class="tiny muted up-status">숏폼 세로 영상을 권장합니다. 클립 해시태그는 5개까지 붙일 수 있습니다.</div>
@@ -608,6 +623,18 @@ function uploadHistoryHtml(c) {
 
 function wireUpload(c, st) {
   const caps = st.content ? buildCaptions(st.content, c) : null;
+
+  $$('[data-prep]', document).forEach((btn) => btn.addEventListener('click', () => {
+    if (!st.video || !caps) { toast('먼저 ② 제작에서 영상을 만들어 주세요'); return; }
+    const kind = btn.dataset.prep;
+    const link = kind === 'instagram' ? PLATFORM_LINKS.instagram : kind === 'tiktok' ? PLATFORM_LINKS.tiktok : PLATFORM_LINKS.naverClip;
+    const cap = kind === 'instagram' ? caps.instagram.caption : kind === 'tiktok' ? caps.tiktok.caption : `${caps.naverClip.title}\n\n${caps.naverClip.description}`;
+    const label = kind === 'instagram' ? '인스타그램' : kind === 'tiktok' ? '틱톡' : '네이버 클립';
+    window.open(link, '_blank', 'noopener');
+    downloadBlob(st.video.url, videoFileName(c, st.content?.title || c.name, st.video.ext));
+    copyText(cap, `${label} 캡션을 복사했습니다`);
+    toast(`${label} 업로드 창을 열고, 영상 저장과 캡션 복사를 함께 준비했습니다`);
+  }));
   const goStudio = (msg) => {
     if (caps) {
       copyText(`${caps.youtube.title}\n\n${caps.youtube.description}`, '제목·설명·태그를 복사했습니다');
@@ -695,4 +722,18 @@ export function refreshBadges() {
   if (!document.getElementById('view-channel')?.classList.contains('active')) return;
   const c = activeId ? findChannel(activeId) : null;
   if (c) showChannel(c.id);
+}
+
+
+function downloadBlob(url, filename) {
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) {
+    console.warn('파일 저장 실패', e);
+  }
 }
