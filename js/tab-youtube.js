@@ -553,7 +553,7 @@ function uploadHtml(c, st, clientId) {
   const disabled = has ? '' : 'disabled';
   const ytBtn = clientId
     ? `<button class="btn btn-sm btn-primary" type="button" data-upload="youtube" ${st.video ? '' : 'disabled'}>▶️ 구글 로그인 후 유튜브 업로드</button>`
-    : `<button class="btn btn-sm btn-primary" type="button" data-upload="youtube" ${st.video ? '' : 'disabled'}>▶️ 유튜브 스튜디오 업로드</button>`;
+    : `<button class="btn btn-sm btn-primary" type="button" data-upload="youtube" ${st.video ? '' : 'disabled'}>▶️ 스튜디오에서 업로드</button>`;
   const copyCaps = (label, text) => (text ? `<button class="btn btn-sm" type="button" data-copy-text="${esc(text.slice(0, 4000))}" data-copy-label="${esc(label)} 복사">📋 ${esc(label)} 복사</button>` : '');
   const dl = st.video
     ? `<a class="btn btn-sm" href="${st.video.url}" download="${esc(videoFileName(c, st.content?.title || c.name, st.video.ext))}">⬇️ 영상 파일 저장</a>`

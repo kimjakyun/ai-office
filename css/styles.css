@@ -1077,8 +1077,8 @@ tr.vrow.on td { background: var(--accent-soft); }
 .mat-main { flex: 1; min-width: 0; }
 .mat-main b { font-size: 13.5px; }
 .mat-main small { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mat-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 8px; }
-.mat-nums span { display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 5px 2px; text-align: center; }
+.mat-nums { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.mat-nums span { flex: 1 1 66px; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 5px 2px; text-align: center; }
 .mat-nums i { font-style: normal; font-size: 9.5px; color: var(--muted); white-space: nowrap; }
 .mat-nums b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .mat-nums a { font-size: 10.5px; font-weight: 700; }
@@ -1105,3 +1105,8 @@ tr.vrow.on td { background: var(--accent-soft); }
 
 /* 채널 워크스페이스 */
 .ch-hero { padding-top: 16px; }
+
+@media (min-width: 900px) {
+  #matrixBox { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #matrixBox .mat-row { margin-bottom: 0; }
+}
