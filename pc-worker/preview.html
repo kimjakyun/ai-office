@@ -102,6 +102,13 @@
   .filelist{font-size:14px;color:var(--muted);margin-top:6px;word-break:break-all}
   .sep{height:1px;background:var(--line);margin:16px 0}
   .status-line{font-size:15px}
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,32,.55);display:none;align-items:flex-start;justify-content:center;z-index:40;padding:30px 16px;overflow:auto}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:16px;max-width:760px;width:100%;padding:22px 24px}
+  .modal h3{margin:0 0 10px}
+  .modal .body{white-space:pre-wrap;line-height:1.75;font-size:17px;max-height:52vh;overflow:auto;
+    border:1px solid var(--line);border-radius:12px;padding:14px;background:#fbfcfe}
+  .modal .tags{margin-top:10px;color:var(--blue-dark);font-weight:700}
   @media (max-width:900px){
     .statusbar,.grid2,.grid3{grid-template-columns:1fr}
     .rhead{display:none}
@@ -223,6 +230,7 @@
         <div class="filelist" id="blogFilesList"></div></div>
       <div class="btns">
         <button class="btn go" onclick="blogRun('draft')">임시저장 (권장)</button>
+        <button class="btn" onclick="previewPost()">발행 전 미리보기</button>
         <button class="btn" onclick="blogRun('manual')">발행 화면 열고 마지막만 내가</button>
       </div>
       <div class="muted small" id="blogLast" style="margin-top:10px"></div>
@@ -452,6 +460,19 @@
       <div class="muted small" id="pathInfo" style="margin-top:10px"></div>
     </div>
   </section>
+</div>
+
+<div class="modal-bg" id="postModal">
+  <div class="modal">
+    <h3 id="modalTitle">발행 전 미리보기</h3>
+    <div class="body" id="modalBody"></div>
+    <div class="tags" id="modalTags"></div>
+    <div class="muted small" style="margin-top:10px" id="modalNote"></div>
+    <div class="btns">
+      <button class="btn go" onclick="closePreview();blogRun('draft')">임시저장으로 진행</button>
+      <button class="btn" onclick="closePreview()">닫기</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1334,6 +1355,16 @@ async function blogGenerate(){
   const r = await post('/api/blog/generate', {topic, keywords:$('blogKeywords').value});
   if(r){ dirty.blog=false; stamps.blog=''; toast('초안을 만드는 중입니다. 잠시 뒤 화면에 채워집니다.'); }
 }
+function previewPost(){
+  $('modalTitle').textContent = $('blogTitle').value || '(제목 없음)';
+  $('modalBody').textContent = $('blogBody').value || '(본문 없음)';
+  const tags = $('blogTags').value.split(',').map(s=>s.trim()).filter(Boolean);
+  $('modalTags').textContent = tags.map(t=>'#'+t).join(' ');
+  $('modalNote').textContent = '공백 제외 ' + $('blogBody').value.replace(/\s/g,'').length + '자 · 사진 ' + uploads.blog.length + '장 · 발행은 사장님 확인 후';
+  $('postModal').classList.add('show');
+}
+function closePreview(){ $('postModal').classList.remove('show'); }
+
 async function blogRun(mode){
   await blogSave();
   const r = await post('/api/blog/draft', {mode,

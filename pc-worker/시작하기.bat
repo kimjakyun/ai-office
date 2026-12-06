@@ -33,7 +33,8 @@ echo 대시보드를 엽니다: http://127.0.0.1:8787
 echo (이 창을 닫으면 프로그램이 꺼집니다. 24시간 돌리려면 창을 그대로 두세요.)
 echo.
 
-start "" "http://127.0.0.1:8787"
+rem 서버가 뜬 뒤에 브라우저를 엽니다 (3초 대기)
+start "" /min cmd /c "timeout /t 3 >nul && start http://127.0.0.1:8787"
 python server.py
 
 echo.

@@ -4,6 +4,7 @@
 """
 import json
 import os
+import sys
 import threading
 from datetime import datetime
 
@@ -13,6 +14,13 @@ _LOCK = threading.Lock()
 _BUFFER: list[dict] = []
 _MAX = 500
 _SEQ = 0
+
+# 윈도우 콘솔(cp949)에서 이모지·한글로 죽지 않게 합니다.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 
 
 def log(msg: str, level: str = "info") -> dict:
@@ -36,7 +44,10 @@ def log(msg: str, level: str = "info") -> dict:
                 f.write(f"[{entry['at']}] [{level}] {msg}\n")
         except Exception:
             pass
-    print(f"[{entry['time']}] {msg}", flush=True)
+    try:
+        print(f"[{entry['time']}] {msg}", flush=True)
+    except Exception:
+        pass
     return entry
 
 
