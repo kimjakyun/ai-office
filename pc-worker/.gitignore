@@ -12,4 +12,6 @@ channel_ids.json
 browser_profile/
 profile/
 tokens/
+data/
 *.zip.tmp
+*.zip

@@ -43,6 +43,14 @@ DEFAULTS = {
         "default_category_id": "22",
     },
     "limits": {"blog_per_day": 1, "place_per_day": 1},
+    # 제휴(파트너스) 수익 설정. 키는 이 PC의 config.json 에만 저장됩니다.
+    "affiliate": {
+        "coupang_access_key": "",
+        "coupang_secret_key": "",
+        "kakao_openchat": "",
+        "disclosure": "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+    },
+    "hotdeal": {"limit": 20},
     # 네이버 쓰기 작업은 기본 '미리보기 후 확인'입니다. 자동 실행은 항목별로 켭니다.
     "auto": {
         "blog_draft": False,
@@ -95,6 +103,11 @@ def save_config(cfg: dict) -> dict:
         incoming_key = (cfg or {}).get("llm", {}).get("api_key", None)
         if incoming_key is not None and (incoming_key.strip() == "" or "•" in incoming_key):
             new["llm"]["api_key"] = current.get("llm", {}).get("api_key", "")
+        aff_in = (cfg or {}).get("affiliate") or {}
+        for key in ("coupang_access_key", "coupang_secret_key"):
+            value = aff_in.get(key)
+            if value is not None and (not str(value).strip() or "•" in str(value)):
+                new["affiliate"][key] = current.get("affiliate", {}).get(key, "")
         os.makedirs(os.path.dirname(paths.CONFIG_PATH), exist_ok=True)
         with open(paths.CONFIG_PATH, "w", encoding="utf-8") as f:
             json.dump(new, f, ensure_ascii=False, indent=2)
@@ -115,4 +128,11 @@ def public_view(cfg: dict) -> dict:
     key = view.get("llm", {}).get("api_key", "")
     view["llm"]["api_key"] = mask(key)
     view["llm"]["has_key"] = bool(key)
+    aff = view.get("affiliate") or {}
+    ck = aff.get("coupang_access_key", "")
+    cs = aff.get("coupang_secret_key", "")
+    aff["coupang_access_key"] = mask(ck)
+    aff["coupang_secret_key"] = mask(cs)
+    aff["has_coupang"] = bool(ck and cs)
+    view["affiliate"] = aff
     return view

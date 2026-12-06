@@ -19,6 +19,23 @@ SYSTEM = (
     "AI가 쓴 티가 나는 상투적 도입부('~에 대해 알아보겠습니다')를 쓰지 않습니다."
 )
 
+# 첫 줄 훅 — 가격을 다루는 글은 숫자를 그대로 보여 줍니다(사장님 확정 2026-12-06).
+HOOK_RULES = (
+    "첫 줄 훅 규칙:\n"
+    "- 가격을 다루는 글(명품·가전·할인·체험단·구매 후기)은 첫 줄에 '정가 129,000원 → 할인가 89,000원 (40,000원 차이)' 처럼 "
+    "정가·할인가·차이를 한 줄로 보여 줍니다. 숫자는 확인된 값만 쓰고, 모르면 금액을 지어내지 말고 '가격 확인 필요'라고 씁니다.\n"
+    "- 가격이 없는 주제에는 억지로 가격을 붙이지 않습니다.\n"
+    "- 첫 줄은 20자 안팎, 숫자와 손해/이득이 한눈에 보이게. '~에 대해 알아보겠습니다' 금지."
+)
+
+# 스레드(Threads) — 본문에 외부 링크를 넣지 않고 댓글·프로필로 돌립니다(사장님 확정 2026-12-06).
+THREAD_RULES = (
+    "스레드 글 규칙:\n"
+    "- 본문에 외부 링크(http…)를 넣지 않습니다. 링크는 첫 댓글이나 프로필 링크로만 안내합니다.\n"
+    "- 본문은 3~5문장. 첫 문장이 훅이고, 마지막 문장은 '자세한 링크는 댓글에' 같은 짧은 안내.\n"
+    "- 해시태그는 2개 이하."
+)
+
 
 def _cfg():
     return config.load_config()
@@ -77,7 +94,9 @@ def generate_blog_post(topic: str, keywords: str = "", tone: str = "친근한 �
   "tags": ["태그1", "...", "태그10"],
   "photo_notes": ["사진1 설명", "사진2 설명", "사진3 설명"]
 }}
-규칙: 태그는 # 없이 10개. 같은 말 반복 금지. 가격은 2in1 17~20만·벽걸이 8만~·스탠드 13만~·4way 15만 범위에서만 언급. 세탁기 청소는 하지 않는다고 쓰지 말 것(주제가 아니면 언급 금지)."""
+규칙: 태그는 # 없이 10개. 같은 말 반복 금지. 가격은 2in1 17~20만·벽걸이 8만~·스탠드 13만~·4way 15만 범위에서만 언급. 세탁기 청소는 하지 않는다고 쓰지 말 것(주제가 아니면 언급 금지).
+
+{HOOK_RULES}"""
     post = _json_block(call_llm(prompt))
     post["tags"] = [t.lstrip("#") for t in post.get("tags", [])][:10]
     post["char_count"] = len(re.sub(r"\s", "", post.get("body", "")))
@@ -92,10 +111,12 @@ def generate_place_news(topic: str, season_hint: str = "") -> dict:
 
 {{
   "title": "20자 안팎 제목",
-  "body": "4~6문장, 200~350자. 지역(대전·세종)과 증상, 해결(분해세척), 상담 010-3430-6000 포함",
+  "body": "4~6문장, 200~350자. 첫 줄은 숫자·상황이 보이는 훅. 지역(대전·세종)과 증상, 해결(분해세척), 상담 010-3430-6000 포함",
   "tags": ["태그1", "태그2", "태그3", "태그4", "태그5"]
 }}
-과장·최상급 표현 금지."""
+과장·최상급 표현 금지.
+
+{HOOK_RULES}"""
     data = _json_block(call_llm(prompt))
     data["tags"] = [t.lstrip("#") for t in data.get("tags", [])][:10]
     logs.log(f"📣 새소식 초안 생성: {data.get('title', '')}")
@@ -109,7 +130,9 @@ def generate_tistory_post(topic: str) -> dict:
   "title": "30자 안팎 제목",
   "body": "1,200자 이상. 소제목 3개 포함. 생활가전·전기세·에러코드처럼 검색으로 들어온 사람이 바로 쓰는 정보.",
   "tags": ["태그1", "...", "태그8"]
-}}"""
+}}
+
+{HOOK_RULES}"""
     data = _json_block(call_llm(prompt))
     data["tags"] = [t.lstrip("#") for t in data.get("tags", [])][:10]
     return data
@@ -128,8 +151,36 @@ def generate_shorts_script(topic: str, channel_type: str = "30s_issue") -> dict:
     {{"narration": "...", "caption": "..."}}
   ]
 }}
-규칙: 전체 35~45초(5~7문장). 첫 문장에서 바로 궁금증/갈등. 마지막은 질문으로. 유효한 JSON만."""
+규칙: 전체 35~45초(5~7문장). 첫 문장에서 바로 궁금증/갈등. 마지막은 질문으로. 유효한 JSON만.
+
+{HOOK_RULES}"""
     return _json_block(call_llm(prompt))
+
+
+def generate_thread_post(topic: str, keywords: str = "") -> dict:
+    """인스타 릴스·스레드에 올릴 짧은 글. 본문에 링크를 넣지 않고 댓글용 링크를 따로 돌려줍니다."""
+    topic = (topic or "").strip()
+    if not topic:
+        raise ValueError("스레드 주제를 입력해 주세요.")
+    prompt = f"""주제: {topic}
+꼭 넣을 키워드: {keywords or "(없음)"}
+
+인스타그램 릴스·스레드에 올릴 글을 JSON으로만 써 주세요.
+{{
+  "hook": "첫 줄/영상 첫 화면에 띄울 12자 안팎",
+  "body": "3~5문장 본문 (첫 문장이 훅, 마지막은 '자세한 건 댓글에' 안내). 링크는 넣지 않음",
+  "link_comment": "첫 댓글에 넣을 한 줄 (링크가 있으면 링크 + 짧은 설명, 없으면 빈 문자열)",
+  "tags": ["태그1", "태그2"]
+}}
+
+{THREAD_RULES}
+
+{HOOK_RULES}"""
+    data = _json_block(call_llm(prompt))
+    data["body"] = re.sub(r"https?://\S+", "", data.get("body", "")).strip()
+    data["tags"] = [t.lstrip("#") for t in data.get("tags", [])][:5]
+    logs.log(f"🧵 스레드 초안 생성: {data.get('hook', '')}")
+    return data
 
 
 def test_connection() -> dict:

@@ -8,3 +8,4 @@ edge-tts>=6.1.12
 apscheduler>=3.10.4
 google-api-python-client>=2.149.0
 google-auth-oauthlib>=1.2.1
+yt-dlp>=2025.1.1

@@ -27,23 +27,27 @@ from modules import (
     ai_writer,
     benefit_apply,
     daangn,
+    hotdeal_finder,
+    link_analyzer,
     monitor,
     naver_adpost,
     naver_blog,
     naver_clip,
     naver_login,
     naver_place,
+    plugin_loader,
     research,
     shorts_factory,
     thumbnail,
     threads_publer,
     tiktok_draft,
     tistory,
+    updater,
     youtube_api,
 )
+from modules.version import VERSION as APP_VERSION
 from scheduler import RoutineScheduler
 
-APP_VERSION = "2.0"
 app = FastAPI(title="반짝반짝홈케어 PC 작업실", version=APP_VERSION)
 
 JOB_LOCK = threading.Lock()
@@ -158,6 +162,15 @@ def state():
         "ui": ui_state(),
         "last": LAST,
         "youtube_channels": youtube_channels,
+        "plugins": plugin_loader.public_list(),
+        "plugin_errors": plugin_loader.errors(),
+        "link_recent": link_analyzer.recent(6),
+        "hotdeal": {"manual": hotdeal_finder.manual_deals()[:10],
+                    "affiliate_ready": bool((cfg.get("affiliate") or {}).get("coupang_access_key") and
+                                            (cfg.get("affiliate") or {}).get("coupang_secret_key")),
+                    "kakao_openchat": (cfg.get("affiliate") or {}).get("kakao_openchat", "")},
+        "system": {"version": APP_VERSION, "update_url": updater.VERSION_URL,
+                   "zip_url": updater.ZIP_URL, "last_update": LAST.get("update")},
         "paths": {"log": paths.LOG_DIR, "output": paths.OUTPUT_DIR, "screenshot": paths.SCREENSHOT_DIR},
     }
 
@@ -206,6 +219,7 @@ class ConfigBody(BaseModel):
     tiktok: dict | None = None
     benefit: dict | None = None
     daangn: dict | None = None
+    affiliate: dict | None = None
 
 
 @app.post("/api/config")
@@ -506,6 +520,21 @@ def publer_post(req: PublerReq):
     return {"job_id": start_job("publer", "Publer 준비", run)}
 
 
+class ThreadReq(BaseModel):
+    topic: str
+    keywords: str = ""
+
+
+@app.post("/api/social/thread")
+def thread_draft(req: ThreadReq):
+    def run():
+        data = ai_writer.generate_thread_post(req.topic, req.keywords)
+        LAST["thread"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                          "result": {"ok": True, "hook": data.get("hook", "")}}
+        return data
+    return {"job_id": start_job("thread", "스레드 문구 초안", run)}
+
+
 class TikTokReq(BaseModel):
     video_path: str
     caption: str = ""
@@ -705,6 +734,164 @@ def routine_toggle(req: RoutineToggle):
     return res
 
 
+# ---------------------------------------------------------------- 핫딜·제휴 수익
+@app.get("/api/hotdeal/list")
+def hotdeal_list(limit: int = 20):
+    return hotdeal_finder.fetch_deals(limit=max(1, min(60, limit)))
+
+
+@app.get("/api/hotdeal/manual")
+def hotdeal_manual_list():
+    return {"deals": hotdeal_finder.manual_deals()}
+
+
+class ManualDeal(BaseModel):
+    name: str
+    url: str
+    price: int = 0
+    list_price: int = 0
+    mall: str = ""
+    desc: str = ""
+
+
+@app.post("/api/hotdeal/manual")
+def hotdeal_manual_add(req: ManualDeal):
+    try:
+        deal = hotdeal_finder.add_manual(req.model_dump())
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    LAST["hotdeal"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                       "result": {"ok": True, "name": deal.get("name")}}
+    return {"ok": True, "deal": deal}
+
+
+class AffiliateReq(BaseModel):
+    url: str
+
+
+@app.post("/api/hotdeal/affiliate")
+def hotdeal_affiliate(req: AffiliateReq):
+    try:
+        res = hotdeal_finder.affiliate_link(req.url)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    LAST["affiliate"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                         "result": {"ok": res.get("ok"), "mode": res.get("mode")}}
+    return res
+
+
+class DealCopyReq(BaseModel):
+    deal: dict = {}
+    link: str = ""
+    kakao: str = ""
+
+
+@app.post("/api/hotdeal/copies")
+def hotdeal_copies(req: DealCopyReq):
+    if not req.deal:
+        raise HTTPException(400, "상품을 먼저 골라 주세요.")
+    res = hotdeal_finder.make_copies(req.deal, req.link, req.kakao)
+    LAST["hotdeal_copies"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                              "result": {"ok": True, "name": (req.deal or {}).get("name", "")}}
+    return res
+
+
+# ---------------------------------------------------------------- 링크 분석·적용 회의
+class LinkReq(BaseModel):
+    url: str
+    memo: str = ""
+
+
+@app.post("/api/link/analyze")
+def link_analyze(req: LinkReq):
+    def run():
+        res = link_analyzer.analyze(req.url, req.memo)
+        LAST["link"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                        "result": {"ok": res.get("ok"), "mode": res.get("mode"),
+                                   "title": (res.get("extract") or {}).get("title", "")}}
+        return res
+    return {"job_id": start_job("link", "링크 분석·적용 회의", run)}
+
+
+@app.get("/api/link/recent")
+def link_recent():
+    return {"items": link_analyzer.recent(10)}
+
+
+@app.get("/api/link/item")
+def link_item(id: str):
+    try:
+        return link_analyzer.load_item(id)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------------------------------------------------------- 플러그인(확장 기능)
+@app.get("/api/plugins")
+def plugins_list():
+    return {"plugins": plugin_loader.public_list(), "errors": plugin_loader.errors()}
+
+
+@app.post("/api/plugins/reload")
+def plugins_reload():
+    res = plugin_loader.load()
+    logs.log(f"🧩 플러그인 다시 읽기: {len(res['plugins'])}개 · 실패 {len(res['errors'])}개")
+    return res
+
+
+@app.get("/api/plugins/{plugin_id}/state")
+def plugin_state(plugin_id: str):
+    return plugin_loader.state(plugin_id)
+
+
+class PluginRun(BaseModel):
+    fields: dict = {}
+
+
+@app.post("/api/plugins/{plugin_id}/run")
+def plugin_run(plugin_id: str, req: PluginRun):
+    try:
+        meta = plugin_loader.get(plugin_id)["meta"]
+    except Exception as e:
+        raise HTTPException(404, str(e))
+    return {"job_id": start_job(f"plugin_{plugin_id}", f"플러그인: {meta['name']}",
+                                lambda: plugin_loader.run(plugin_id, req.fields))}
+
+
+class FeatureReq(BaseModel):
+    request: str
+    plugin_id: str = ""
+    dry_run: bool = False
+
+
+@app.post("/api/feature/request")
+def feature_request(req: FeatureReq):
+    try:
+        res = plugin_loader.make_skeleton(req.request, req.plugin_id, req.dry_run)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    if not req.dry_run:
+        LAST["feature"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                           "result": {"id": res.get("id"), "file": res.get("file")}}
+    return res
+
+
+# ---------------------------------------------------------------- 프로그램 업데이트
+@app.get("/api/system/update/check")
+def update_check():
+    res = updater.check()
+    return res
+
+
+@app.post("/api/system/update")
+def update_apply():
+    def run():
+        res = updater.apply()
+        LAST["update"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("update", "프로그램 업데이트", run)}
+
+
 @app.get("/api/job/{job_id}")
 def job_status(job_id: str):
     job = JOBS.get(job_id)
@@ -721,6 +908,10 @@ SCHEDULER = RoutineScheduler(execute_item)
 def on_startup():
     logs.log(f"🚀 반짝반짝홈케어 PC 작업실 v{APP_VERSION} 시작 (http://127.0.0.1:8787)")
     logs.log(f"📁 로그: {paths.LOG_DIR}")
+    try:
+        plugin_loader.load()
+    except Exception as e:
+        logs.log(f"플러그인을 읽지 못했습니다: {e}", level="warn")
     try:
         SCHEDULER.apply()
     except Exception as e:

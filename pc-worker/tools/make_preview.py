@@ -15,7 +15,7 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.0",
+    "version": "2.1",
     "now": "2026-12-06 (일) 17:53",
     "preview": True,
     "login": {
@@ -153,6 +153,111 @@ DEMO = {
     "paths": {"log": r"C:\Users\사장님\Desktop\pc-worker\logs",
               "output": r"C:\Users\사장님\Desktop\pc-worker\output",
               "screenshot": r"C:\Users\사장님\Desktop\pc-worker\logs\screenshots"},
+    "plugins": [
+        {"id": "sample_memo", "name": "빠른 메모", "icon": "🧩", "version": "1.0",
+         "description": "회의·작업 중 떠오른 아이디어를 적어 두면 data/memos.json 에 쌓입니다. 플러그인 예제이기도 합니다.",
+         "tab": "", "action_label": "메모 저장", "file": "sample_memo.py", "loaded_at": "12-06 21:40",
+         "fields": [{"key": "text", "label": "메모", "type": "textarea",
+                     "placeholder": "예: 마음뭉클 12화 오프닝에 이 문장 써보기"},
+                    {"key": "tag", "label": "분류 (선택)", "type": "text", "placeholder": "아이디어 / 할 일 / 링크"}]},
+    ],
+    "plugin_errors": [],
+    "system": {
+        "version": "2.1",
+        "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
+        "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
+        "last_update": {"at": "12-06 21:05", "result": {
+            "ok": True, "current": "2.1", "latest": "2.1", "has_update": False,
+            "notes": [], "checked_at": "2026-12-06 21:05:12",
+            "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip"}},
+    },
+    "link_recent": [
+        {"id": "20261206-211200_조용한-새벽", "at": "2026-12-06T21:12:00",
+         "url": "https://www.youtube.com/watch?v=예시영상", "title": "조용한 새벽, 40대가 다시 일어서는 이야기",
+         "mode": "meeting", "one_line": "감정선은 배우지만 우리 톤에 맞게 8초 오프닝만 바꾸자"},
+        {"id": "20261206-204455_블로그-상위노출", "at": "2026-12-06T20:44:55",
+         "url": "https://example.com/blog/seo-tips", "title": "동네 업체 블로그 상위노출 5가지",
+         "mode": "meeting", "one_line": "사진 15장·지역명 반복은 이미 하고 있음, 나머지 2개만 적용"},
+    ],
+    "deal_list": [
+        {"id": "뽐뿌게시판:754461", "source": "뽐뿌게시판", "mall": "11번가",
+         "name": "빈타이포타 저염 베트남 쌀국수 30개입", "title": "[11번가] 빈타이포타 저염 베트남 쌀국수 30개입 (22,710원/무료)",
+         "price": 22710, "list_price": 0, "diff": 0, "pct": 0, "price_text": "22,710원", "currency": "KRW",
+         "url": "http://www.ppomppu.co.kr/zboard/view.php?id=ppomppu&no=754461", "desc": "조리 간단하고 맛있어요", "posted": "12-06 21:30", "manual": False},
+        {"id": "뽐뿌게시판:754453", "source": "뽐뿌게시판", "mall": "롯데온",
+         "name": "NEPA 남녀 업사이폰 구스다운", "title": "[롯데온] NEPA 남녀 업사이폰 구스다운 (157,610원/무료)",
+         "price": 157610, "list_price": 259000, "diff": 101390, "pct": 39, "price_text": "157,610원", "currency": "KRW",
+         "url": "http://www.ppomppu.co.kr/zboard/view.php?id=ppomppu&no=754453", "desc": "스트레치 튜브 원단", "posted": "12-06 21:28", "manual": False},
+        {"id": "manual:1", "source": "직접 입력", "mall": "쿠팡",
+         "name": "삼성 비스포크 공기청정기 60㎡", "title": "삼성 비스포크 공기청정기 60㎡",
+         "price": 399000, "list_price": 649000, "diff": 250000, "pct": 39, "price_text": "399,000원", "currency": "KRW",
+         "url": "https://www.coupang.com/vp/products/예시상품", "desc": "", "posted": "12-06 21:10", "manual": True},
+    ],
+    "hotdeal": {"manual": [], "affiliate_ready": False, "kakao_openchat": ""},
+    "link_result": {
+        "ok": True, "mode": "meeting",
+        "url": "https://www.youtube.com/watch?v=예시영상",
+        "memo": "이 편집 방식 우리 마음뭉클에 적용할까?",
+        "at": "2026-12-06T21:12:00",
+        "extract": {
+            "kind": "youtube", "video_id": "예시영상",
+            "title": "조용한 새벽, 40대가 다시 일어서는 이야기",
+            "author": "레퍼런스 채널", "length": "8:42",
+            "description": "새벽 4시, 편의점 불빛 아래서 다시 시작하는 사람들. 8분 42초짜리 짧은 다큐멘터리.",
+            "transcript": "새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. " * 40,
+            "transcript_source": "ko (자동)", "text": "", "note": "",
+        },
+        "pickle_prompt": "링크 하나 분석해서 우리 채널에 적용할지 봐줘.\n\n[링크] https://www.youtube.com/watch?v=예시영상\n[제목] 조용한 새벽, 40대가 다시 일어서는 이야기\n...",
+        "idea": {
+            "summary": {
+                "one_line": "감정선·자막 톤은 배울 만하지만, 우리 채널엔 8초 오프닝 훅만 가져오자",
+                "key_points": [
+                    "첫 8초에 소리 없이 화면만으로 상황을 보여 주고, 9초에 첫 대사를 넣는다",
+                    "자막은 문장을 자르지 않고 한 줄에 12자 이내로 유지한다",
+                    "마지막 15초에 다음 화 예고를 넣어 이어 보게 만든다",
+                ],
+                "source_note": "자동 자막 전체(8분 42초)와 영상 설명으로 판단",
+            },
+            "meeting": [
+                {"role": "기획자", "stance": "찬성", "point": "오프닝 8초 무음 컷은 우리 3초 훅 규칙보다 느리지만 감정선엔 맞다",
+                 "why": "마음뭉클은 사연이 핵심이라 첫 문장을 늦게 꺼내도 이탈이 적다."},
+                {"role": "제작자", "stance": "조건부", "point": "8초 무음은 자막·효과음까지 다시 잡아야 해서 편당 25분쯤 더 든다",
+                 "why": "이번 주 3편 마감을 맞추려면 1편만 시험 제작하는 게 안전하다."},
+                {"role": "수익화", "stance": "반대", "point": "8분대 롱폼은 광고 단가가 낮다. 같은 시간이면 쇼츠 3편이 낫다",
+                 "why": "구독자 1천 전이라 롱폼 수익은 아직 거의 없다. 노출용으로만 봐야 한다."},
+            ],
+            "apply": [
+                {"title": "마음뭉클 8초 무음 오프닝 1편 시험", "target": "마음뭉클", "verdict": "적용",
+                 "action": "12화 앞부분만 무음 컷으로 다시 자르고, 9초에 첫 대사", "effort": "25분",
+                 "why": "감정선이 핵심인 채널이라 이탈률을 3초가 아니라 10초로 봐도 된다."},
+                {"title": "자막 12자 규칙 전 채널 적용", "target": "전 채널", "verdict": "적용",
+                 "action": "shorts_factory 자막 줄바꿈을 12자 기준으로 고정", "effort": "10분",
+                 "why": "이미 지적받은 규칙과 같은 방향이라 한 번에 맞추는 게 낫다."},
+                {"title": "8분 롱폼 주 2편 확대", "target": "마음뭉클", "verdict": "보류",
+                 "action": "구독자 1천·시청지속 50% 넘으면 재검토", "effort": "-",
+                 "why": "지금은 쇼츠가 노출에 유리하고 제작 시간이 모자란다."},
+            ],
+            "drafts": [
+                {"name": "마음뭉클 12화 오프닝 프롬프트", "kind": "프롬프트",
+                 "content": "12화 도입부를 다시 써 주세요.\n- 8초: 대사 없이 화면 묘사 3줄(골목, 편의점 불빛, 손)\n- 9초: 첫 대사 1문장(질문형)\n- 자막은 한 줄 12자 이내\n- 마지막 15초에 다음 화 예고 2문장"},
+                {"name": "자막 12자 규칙", "kind": "규칙",
+                 "content": "모든 쇼츠·롱폼 자막은 한 줄 12자 이내. 넘치면 의미 단위로 줄바꿈하고, 문장부호는 줄 끝에 두지 않는다."},
+            ],
+            "risks": ["무음 8초는 모바일 자동재생에서 정지 화면처럼 보일 수 있음 — 첫 컷에 움직임 필수",
+                      "원본 채널의 편집·음악을 그대로 쓰면 저작권 문제, 참고만 할 것"],
+            "next_step": "12화 앞 20초만 다시 잘라 보고, 3초 이탈률과 비교하기",
+        },
+        "saved": {
+            "folder": "20261206-211200_조용한-새벽",
+            "path": r"C:\Users\사장님\Desktop\pc-worker\data\applied_ideas\20261206-211200_조용한-새벽",
+            "drafts": [
+                {"name": "마음뭉클 12화 오프닝 프롬프트", "kind": "프롬프트", "file": "01_마음뭉클-12화-오프닝-프롬프트.md",
+                 "content": "12화 도입부를 다시 써 주세요.\n- 8초: 대사 없이 화면 묘사 3줄(골목, 편의점 불빛, 손)\n- 9초: 첫 대사 1문장(질문형)\n- 자막은 한 줄 12자 이내\n- 마지막 15초에 다음 화 예고 2문장"},
+                {"name": "자막 12자 규칙", "kind": "규칙", "file": "02_자막-12자-규칙.md",
+                 "content": "모든 쇼츠·롱폼 자막은 한 줄 12자 이내. 넘치면 의미 단위로 줄바꿈하고, 문장부호는 줄 끝에 두지 않는다."},
+            ],
+        },
+    },
 }
 
 # 루틴 항목에 미리보기용 '최근 실행' 표시를 붙입니다.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>반짝반짝홈케어 PC 작업실 v2.0</title>
+<title>반짝반짝홈케어 PC 작업실 v2.1</title>
 <style>
   :root{
     --blue:#1f6feb; --blue-dark:#1550b8; --blue-soft:#e8f0fe;
@@ -124,12 +124,13 @@
     <div class="brand">
       <span class="logo">🧽</span>
       <div>
-        <h1>반짝반짝홈케어 PC 작업실 <span class="small muted" id="verText">v2.0</span></h1>
+        <h1>반짝반짝홈케어 PC 작업실 <span class="small muted" id="verText">v2.1</span></h1>
         <div class="sub">대전·세종 에어컨·냉난방기 분해세척 · 하루 운영을 이 노트북에서</div>
       </div>
     </div>
     <div class="row">
       <span class="badge preview" id="previewBadge" hidden>미리보기</span>
+      <button class="btn small" onclick="showTab('ext');checkUpdate()">업데이트 확인</button>
       <span class="muted small" id="nowText"></span>
     </div>
   </header>
@@ -169,7 +170,10 @@
     <button class="tab" data-tab="social">인스타·틱톡</button>
     <button class="tab" data-tab="adpost">애드포스트</button>
     <button class="tab" data-tab="shorts">썸네일·쇼츠</button>
+    <button class="tab" data-tab="deal">🔥 핫딜</button>
+    <button class="tab" data-tab="link">링크 회의</button>
     <button class="tab" data-tab="monitor">모니터링</button>
+    <button class="tab" data-tab="ext">확장·업데이트</button>
     <button class="tab" data-tab="settings">설정</button>
   </nav>
 
@@ -327,10 +331,16 @@
     <div class="card">
       <h2>인스타그램 릴스·스레드 (Publer)</h2>
       <p class="muted">Publer는 공식 API가 없어 브라우저로 접근합니다. 문구·미디어까지 넣고 <b>게시 버튼만</b> 사장님이 누릅니다.</p>
+      <div class="grid2">
+        <div class="field"><label>AI로 문구 만들기 (주제)</label><input type="text" id="publerTopic" placeholder="예: 겨울철 난방기 냄새, 5만원 아끼는 방법"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn" onclick="threadDraft()">스레드 문구 AI 초안</button></div>
+      </div>
+      <div class="muted small" style="margin-bottom:10px">첫 줄은 가격이 있으면 <b>정가 → 할인가 (차이)</b>로 쓰고, 본문에 외부 링크는 넣지 않고 댓글용으로 따로 빼 드립니다.</div>
       <div class="field"><label>게시 문구</label><textarea id="publerText"></textarea></div>
       <div class="field"><label>미디어</label><input type="file" id="publerFiles" multiple accept="image/*,video/*">
         <div class="filelist" id="publerFilesList"></div></div>
       <div class="btns"><button class="btn primary" onclick="publerPrepare()">Publer 준비</button></div>
+      <div id="publerLinkNote" style="margin-top:8px"></div>
     </div>
     <div class="card">
       <h2>틱톡 받은편지함 초안 (@free816623)</h2>
@@ -391,6 +401,88 @@
     </div>
   </section>
 
+  <!-- ================= 핫딜 발굴·제휴 수익 ================= -->
+  <section class="pane" id="pane-deal">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🔥 핫딜 발굴 · 제휴 수익</h2>
+        <div class="row">
+          <button class="btn primary" onclick="fetchDeals()">핫딜 새로 불러오기</button>
+          <button class="btn" onclick="loadManualDeals()">내가 넣은 상품</button>
+        </div>
+      </div>
+      <p class="muted">로그인 없이 읽히는 공개 핫딜 목록(뽐뿌게시판·해외뽐뿌)에서 상품을 모읍니다.
+        가격은 <b>제목에 적힌 판매가</b>이고, <b>정가는 설명글에 있을 때만</b> 채웁니다. 비어 있으면 직접 고쳐 주세요(지어내지 않음).</p>
+      <div class="muted small" id="dealNote"></div>
+      <div id="dealTable"><div class="muted">아직 불러오지 않았습니다. [핫딜 새로 불러오기]를 눌러 주세요.</div></div>
+    </div>
+
+    <div class="card">
+      <h3>직접 넣기 (자동 수집에 없는 상품·제휴사 상품)</h3>
+      <div class="grid2">
+        <div class="field"><label>상품명</label><input type="text" id="dealName" placeholder="예: NEPA 업사이폰 구스다운"></div>
+        <div class="field"><label>상품 원본 URL</label><input type="text" id="dealUrl" placeholder="https://..."></div>
+        <div class="field"><label>정가 (선택)</label><input type="number" id="dealListPrice" placeholder="199000"></div>
+        <div class="field"><label>할인가</label><input type="number" id="dealPrice" placeholder="89900"></div>
+      </div>
+      <div class="btns"><button class="btn" onclick="addManualDeal()">목록에 추가</button></div>
+    </div>
+
+    <div class="card">
+      <h3>① 상품 고르기 → ② 제휴 링크</h3>
+      <div id="dealSelected"><div class="muted">위 표에서 [고르기]를 누르세요.</div></div>
+    </div>
+
+    <div class="card">
+      <h3>③ 수익용 문안 3종</h3>
+      <p class="muted small">스레드(본문 링크 분리·가격 대비형 첫 줄) · 유튜브 쇼츠/명품실속상회(설명란·고정댓글·대가성 문구) · 카톡 오픈채팅방.
+        숫자는 표의 값을 그대로 씁니다.</p>
+      <div class="btns"><button class="btn go" onclick="buildCopies()">문안 3종 만들기</button></div>
+      <div id="copiesBox"><div class="muted" style="margin-top:10px">상품을 고르면 여기에 나옵니다.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= 링크 분석·적용 회의 ================= -->
+  <section class="pane" id="pane-link">
+    <div class="card">
+      <h2>링크 분석 · 적용 회의</h2>
+      <p class="muted">유튜브·웹 링크를 주면 내용을 읽고, 우리 채널·루틴 관점에서 <b>기획자·제작자·수익화 담당</b>이 회의합니다.
+        적용할 것과 보류할 것을 가르고, 바로 쓸 프롬프트·규칙 초안 파일을 <b>data/applied_ideas/</b> 에 남깁니다.
+        (AI 호출은 링크 하나에 1회, 자막·본문 추출은 무료)</p>
+      <div class="field"><label>링크</label>
+        <input type="text" id="linkUrl" placeholder="https://www.youtube.com/watch?v=... 또는 https://..."></div>
+      <div class="field"><label>짧은 메모 (선택)</label>
+        <input type="text" id="linkMemo" placeholder="예: 이 편집 방식 우리 마음뭉클에 적용할까?"></div>
+      <div class="btns">
+        <button class="btn primary" onclick="analyzeLink()">분석 및 회의 시작</button>
+        <button class="btn" onclick="copyLinkExtract()">추출 정보 복사 (피클에게 보내기)</button>
+        <button class="btn" onclick="loadRecentLinks()">최근 분석 열기</button>
+      </div>
+      <div class="muted small" id="linkNote" style="margin-top:8px"></div>
+      <div id="linkRecent" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">핵심 요약</h3>
+        <span class="muted small" id="linkMeta"></span>
+      </div>
+      <div id="linkSummary"><div class="muted">아직 분석하지 않았습니다. 링크를 넣고 [분석 및 회의 시작]을 눌러 주세요.</div></div>
+    </div>
+    <div class="card">
+      <h3>역할별 회의</h3>
+      <div id="linkMeeting"><div class="muted">회의 결과가 여기에 나옵니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>적용안 · 보류안</h3>
+      <div id="linkApply"><div class="muted">적용할 것과 보류할 것을 나눠 보여 줍니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>바로 쓸 초안 파일</h3>
+      <div class="muted small">파일은 data/applied_ideas/ 에 저장되고, [복사]로 그대로 가져다 쓸 수 있습니다.</div>
+      <div id="linkDrafts"><div class="muted">초안이 여기에 나옵니다.</div></div>
+    </div>
+  </section>
+
   <!-- ================= 모니터링 ================= -->
   <section class="pane" id="pane-monitor">
     <div class="card">
@@ -407,6 +499,53 @@
     <div class="card">
       <h3>오늘의 키워드·레퍼런스</h3>
       <div id="researchBox"><div class="muted">아직 리서치하지 않았습니다.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= 확장·업데이트 ================= -->
+  <section class="pane" id="pane-ext">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">프로그램 업데이트 <span class="muted small" id="extVersion"></span></h2>
+        <div class="row">
+          <button class="btn" onclick="checkUpdate()">업데이트 확인</button>
+          <button class="btn go" onclick="applyUpdate()">지금 업데이트</button>
+        </div>
+      </div>
+      <p class="muted small">GitHub Pages 의 최신 zip 을 받아 <b>프로그램 코드만</b> 덮어씁니다.
+        설정(config.json)·data/·로그·결과물·브라우저 로그인 프로필·.venv 와 사장님이 고친 플러그인은 그대로 둡니다.</p>
+      <div id="updateBox"><div class="muted">아직 확인하지 않았습니다.</div></div>
+      <div class="muted small" id="updateNote" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">확장 기능 (플러그인)</h2>
+        <button class="btn small" onclick="reloadPlugins()">플러그인 다시 읽기</button>
+      </div>
+      <p class="muted small">plugins 폴더에 .py 파일을 넣으면 서버를 다시 켤 때 자동으로 여기에 나타납니다.
+        플러그인은 <b>PLUGIN</b> 딕셔너리와 <b>run(fields)</b> 함수만 있으면 됩니다. 예제: plugins/sample_memo.py</p>
+      <div id="pluginList"><div class="muted">플러그인을 읽는 중…</div></div>
+      <div id="pluginErrors"></div>
+    </div>
+
+    <div class="card">
+      <h2>기능 추가 요청</h2>
+      <p class="muted small">원하는 새 기능을 한국어로 편하게 적으세요. 플러그인 파일 뼈대를 만들어 주거나,
+        피클에게 그대로 보낼 요청 문구를 만들어 줍니다.</p>
+      <div class="field"><label>원하는 기능</label>
+        <textarea id="featReq" placeholder="예: 매일 아침 유튜브 채널별 조회수를 표로 보여줘"></textarea></div>
+      <div class="grid2">
+        <div class="field"><label>플러그인 파일 이름 (선택, 영문)</label>
+          <input type="text" id="featId" placeholder="예: daily_views"></div>
+        <div class="field"><label>&nbsp;</label>
+          <button class="btn primary" onclick="featureRequest('skeleton')">플러그인 뼈대 만들기</button></div>
+      </div>
+      <div class="btns">
+        <button class="btn" onclick="featureRequest('prompt')">피클에게 보낼 요청 문구</button>
+        <button class="btn" onclick="copyText(window.FEAT_PROMPT)">문구 복사</button>
+      </div>
+      <div id="featResult" style="margin-top:10px"></div>
     </div>
   </section>
 
@@ -440,6 +579,18 @@
         <div class="field"><label>하루 블로그 상한</label><input type="number" id="capBlog" min="1" max="5"></div>
         <div class="field"><label>하루 새소식 상한</label><input type="number" id="capPlace" min="1" max="5"></div>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>제휴·수익 (쿠팡 파트너스·카톡 오픈채팅)</h2>
+      <p class="muted small">쿠팡 파트너스 Open API 키를 넣으면 [핫딜] 탭에서 상품 링크를 내 단축 링크로 바꿉니다.
+        키는 이 PC의 config.json 에만 저장되고 화면에는 가려서 보입니다.</p>
+      <div class="grid2">
+        <div class="field"><label>쿠팡 Access Key</label><input type="password" id="affAccess" placeholder="쿠팡 파트너스에서 발급"></div>
+        <div class="field"><label>쿠팡 Secret Key</label><input type="password" id="affSecret" placeholder="••••"></div>
+      </div>
+      <div class="field"><label>카톡 오픈채팅방 링크 (선택)</label><input type="text" id="affKakao" placeholder="https://open.kakao.com/o/..."></div>
+      <div class="field"><label>대가성 문구 (유튜브 설명란·고정댓글에 들어감)</label><input type="text" id="affDisclosure"></div>
     </div>
 
     <div class="card">
@@ -480,7 +631,7 @@
 <script>
 const PREVIEW = false;
 const DEMO = {
- "version": "2.0",
+ "version": "2.1",
  "now": "2026-12-06 (일) 17:53",
  "preview": true,
  "login": {
@@ -1152,6 +1303,239 @@ const DEMO = {
   "log": "C:\\Users\\사장님\\Desktop\\pc-worker\\logs",
   "output": "C:\\Users\\사장님\\Desktop\\pc-worker\\output",
   "screenshot": "C:\\Users\\사장님\\Desktop\\pc-worker\\logs\\screenshots"
+ },
+ "plugins": [
+  {
+   "id": "sample_memo",
+   "name": "빠른 메모",
+   "icon": "🧩",
+   "version": "1.0",
+   "description": "회의·작업 중 떠오른 아이디어를 적어 두면 data/memos.json 에 쌓입니다. 플러그인 예제이기도 합니다.",
+   "tab": "",
+   "action_label": "메모 저장",
+   "file": "sample_memo.py",
+   "loaded_at": "12-06 21:40",
+   "fields": [
+    {
+     "key": "text",
+     "label": "메모",
+     "type": "textarea",
+     "placeholder": "예: 마음뭉클 12화 오프닝에 이 문장 써보기"
+    },
+    {
+     "key": "tag",
+     "label": "분류 (선택)",
+     "type": "text",
+     "placeholder": "아이디어 / 할 일 / 링크"
+    }
+   ]
+  }
+ ],
+ "plugin_errors": [],
+ "system": {
+  "version": "2.1",
+  "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
+  "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
+  "last_update": {
+   "at": "12-06 21:05",
+   "result": {
+    "ok": true,
+    "current": "2.1",
+    "latest": "2.1",
+    "has_update": false,
+    "notes": [],
+    "checked_at": "2026-12-06 21:05:12",
+    "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip"
+   }
+  }
+ },
+ "link_recent": [
+  {
+   "id": "20261206-211200_조용한-새벽",
+   "at": "2026-12-06T21:12:00",
+   "url": "https://www.youtube.com/watch?v=예시영상",
+   "title": "조용한 새벽, 40대가 다시 일어서는 이야기",
+   "mode": "meeting",
+   "one_line": "감정선은 배우지만 우리 톤에 맞게 8초 오프닝만 바꾸자"
+  },
+  {
+   "id": "20261206-204455_블로그-상위노출",
+   "at": "2026-12-06T20:44:55",
+   "url": "https://example.com/blog/seo-tips",
+   "title": "동네 업체 블로그 상위노출 5가지",
+   "mode": "meeting",
+   "one_line": "사진 15장·지역명 반복은 이미 하고 있음, 나머지 2개만 적용"
+  }
+ ],
+ "deal_list": [
+  {
+   "id": "뽐뿌게시판:754461",
+   "source": "뽐뿌게시판",
+   "mall": "11번가",
+   "name": "빈타이포타 저염 베트남 쌀국수 30개입",
+   "title": "[11번가] 빈타이포타 저염 베트남 쌀국수 30개입 (22,710원/무료)",
+   "price": 22710,
+   "list_price": 0,
+   "diff": 0,
+   "pct": 0,
+   "price_text": "22,710원",
+   "currency": "KRW",
+   "url": "http://www.ppomppu.co.kr/zboard/view.php?id=ppomppu&no=754461",
+   "desc": "조리 간단하고 맛있어요",
+   "posted": "12-06 21:30",
+   "manual": false
+  },
+  {
+   "id": "뽐뿌게시판:754453",
+   "source": "뽐뿌게시판",
+   "mall": "롯데온",
+   "name": "NEPA 남녀 업사이폰 구스다운",
+   "title": "[롯데온] NEPA 남녀 업사이폰 구스다운 (157,610원/무료)",
+   "price": 157610,
+   "list_price": 259000,
+   "diff": 101390,
+   "pct": 39,
+   "price_text": "157,610원",
+   "currency": "KRW",
+   "url": "http://www.ppomppu.co.kr/zboard/view.php?id=ppomppu&no=754453",
+   "desc": "스트레치 튜브 원단",
+   "posted": "12-06 21:28",
+   "manual": false
+  },
+  {
+   "id": "manual:1",
+   "source": "직접 입력",
+   "mall": "쿠팡",
+   "name": "삼성 비스포크 공기청정기 60㎡",
+   "title": "삼성 비스포크 공기청정기 60㎡",
+   "price": 399000,
+   "list_price": 649000,
+   "diff": 250000,
+   "pct": 39,
+   "price_text": "399,000원",
+   "currency": "KRW",
+   "url": "https://www.coupang.com/vp/products/예시상품",
+   "desc": "",
+   "posted": "12-06 21:10",
+   "manual": true
+  }
+ ],
+ "hotdeal": {
+  "manual": [],
+  "affiliate_ready": false,
+  "kakao_openchat": ""
+ },
+ "link_result": {
+  "ok": true,
+  "mode": "meeting",
+  "url": "https://www.youtube.com/watch?v=예시영상",
+  "memo": "이 편집 방식 우리 마음뭉클에 적용할까?",
+  "at": "2026-12-06T21:12:00",
+  "extract": {
+   "kind": "youtube",
+   "video_id": "예시영상",
+   "title": "조용한 새벽, 40대가 다시 일어서는 이야기",
+   "author": "레퍼런스 채널",
+   "length": "8:42",
+   "description": "새벽 4시, 편의점 불빛 아래서 다시 시작하는 사람들. 8분 42초짜리 짧은 다큐멘터리.",
+   "transcript": "새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. 새벽 네 시, 편의점 불빛만 남은 골목. 누군가는 퇴근길이고 누군가는 출근길입니다. ",
+   "transcript_source": "ko (자동)",
+   "text": "",
+   "note": ""
+  },
+  "pickle_prompt": "링크 하나 분석해서 우리 채널에 적용할지 봐줘.\n\n[링크] https://www.youtube.com/watch?v=예시영상\n[제목] 조용한 새벽, 40대가 다시 일어서는 이야기\n...",
+  "idea": {
+   "summary": {
+    "one_line": "감정선·자막 톤은 배울 만하지만, 우리 채널엔 8초 오프닝 훅만 가져오자",
+    "key_points": [
+     "첫 8초에 소리 없이 화면만으로 상황을 보여 주고, 9초에 첫 대사를 넣는다",
+     "자막은 문장을 자르지 않고 한 줄에 12자 이내로 유지한다",
+     "마지막 15초에 다음 화 예고를 넣어 이어 보게 만든다"
+    ],
+    "source_note": "자동 자막 전체(8분 42초)와 영상 설명으로 판단"
+   },
+   "meeting": [
+    {
+     "role": "기획자",
+     "stance": "찬성",
+     "point": "오프닝 8초 무음 컷은 우리 3초 훅 규칙보다 느리지만 감정선엔 맞다",
+     "why": "마음뭉클은 사연이 핵심이라 첫 문장을 늦게 꺼내도 이탈이 적다."
+    },
+    {
+     "role": "제작자",
+     "stance": "조건부",
+     "point": "8초 무음은 자막·효과음까지 다시 잡아야 해서 편당 25분쯤 더 든다",
+     "why": "이번 주 3편 마감을 맞추려면 1편만 시험 제작하는 게 안전하다."
+    },
+    {
+     "role": "수익화",
+     "stance": "반대",
+     "point": "8분대 롱폼은 광고 단가가 낮다. 같은 시간이면 쇼츠 3편이 낫다",
+     "why": "구독자 1천 전이라 롱폼 수익은 아직 거의 없다. 노출용으로만 봐야 한다."
+    }
+   ],
+   "apply": [
+    {
+     "title": "마음뭉클 8초 무음 오프닝 1편 시험",
+     "target": "마음뭉클",
+     "verdict": "적용",
+     "action": "12화 앞부분만 무음 컷으로 다시 자르고, 9초에 첫 대사",
+     "effort": "25분",
+     "why": "감정선이 핵심인 채널이라 이탈률을 3초가 아니라 10초로 봐도 된다."
+    },
+    {
+     "title": "자막 12자 규칙 전 채널 적용",
+     "target": "전 채널",
+     "verdict": "적용",
+     "action": "shorts_factory 자막 줄바꿈을 12자 기준으로 고정",
+     "effort": "10분",
+     "why": "이미 지적받은 규칙과 같은 방향이라 한 번에 맞추는 게 낫다."
+    },
+    {
+     "title": "8분 롱폼 주 2편 확대",
+     "target": "마음뭉클",
+     "verdict": "보류",
+     "action": "구독자 1천·시청지속 50% 넘으면 재검토",
+     "effort": "-",
+     "why": "지금은 쇼츠가 노출에 유리하고 제작 시간이 모자란다."
+    }
+   ],
+   "drafts": [
+    {
+     "name": "마음뭉클 12화 오프닝 프롬프트",
+     "kind": "프롬프트",
+     "content": "12화 도입부를 다시 써 주세요.\n- 8초: 대사 없이 화면 묘사 3줄(골목, 편의점 불빛, 손)\n- 9초: 첫 대사 1문장(질문형)\n- 자막은 한 줄 12자 이내\n- 마지막 15초에 다음 화 예고 2문장"
+    },
+    {
+     "name": "자막 12자 규칙",
+     "kind": "규칙",
+     "content": "모든 쇼츠·롱폼 자막은 한 줄 12자 이내. 넘치면 의미 단위로 줄바꿈하고, 문장부호는 줄 끝에 두지 않는다."
+    }
+   ],
+   "risks": [
+    "무음 8초는 모바일 자동재생에서 정지 화면처럼 보일 수 있음 — 첫 컷에 움직임 필수",
+    "원본 채널의 편집·음악을 그대로 쓰면 저작권 문제, 참고만 할 것"
+   ],
+   "next_step": "12화 앞 20초만 다시 잘라 보고, 3초 이탈률과 비교하기"
+  },
+  "saved": {
+   "folder": "20261206-211200_조용한-새벽",
+   "path": "C:\\Users\\사장님\\Desktop\\pc-worker\\data\\applied_ideas\\20261206-211200_조용한-새벽",
+   "drafts": [
+    {
+     "name": "마음뭉클 12화 오프닝 프롬프트",
+     "kind": "프롬프트",
+     "file": "01_마음뭉클-12화-오프닝-프롬프트.md",
+     "content": "12화 도입부를 다시 써 주세요.\n- 8초: 대사 없이 화면 묘사 3줄(골목, 편의점 불빛, 손)\n- 9초: 첫 대사 1문장(질문형)\n- 자막은 한 줄 12자 이내\n- 마지막 15초에 다음 화 예고 2문장"
+    },
+    {
+     "name": "자막 12자 규칙",
+     "kind": "규칙",
+     "file": "02_자막-12자-규칙.md",
+     "content": "모든 쇼츠·롱폼 자막은 한 줄 12자 이내. 넘치면 의미 단위로 줄바꿈하고, 문장부호는 줄 끝에 두지 않는다."
+    }
+   ]
+  }
  }
 };
 let S = null;
@@ -1222,6 +1606,11 @@ function render(){
   renderAdpost();
   renderMonitor();
   renderResearch();
+  renderPlugins();
+  renderSystem();
+  renderRecentLinks(S.link_recent || []);
+  if(!LINK && S.link_result){ LINK = S.link_result; renderLink(S.link_result); }
+  if(PREVIEW && S.deal_list && !DEALS.length){ DEALS = S.deal_list; renderDeals(); }
   renderSettings();
   renderLogs();
   renderPaths();
@@ -1337,7 +1726,7 @@ function renderForms(){
 ['placeTitle','placeBody','placeTopic'].forEach(id=>{
   $(id).addEventListener('input', ()=>{ dirty.place = true; });
 });
-['llmBase','llmKey','llmModel','brandName','brandPhone','naverBlogId','placeManagerId','placeId','daangnId','capBlog','capPlace','ytSecret'].forEach(id=>{
+['llmBase','llmKey','llmModel','brandName','brandPhone','naverBlogId','placeManagerId','placeId','daangnId','capBlog','capPlace','ytSecret','affAccess','affSecret','affKakao','affDisclosure'].forEach(id=>{
   $(id).addEventListener('input', ()=>{ dirty.settings = true; });
 });
 
@@ -1476,7 +1865,30 @@ async function ytComment(){
 /* ---------- 인스타·틱톡·체험단 ---------- */
 async function publerPrepare(){
   const r = await post('/api/publer/post', {text:$('publerText').value, media:uploads.publer});
-  if(r) toast('Publer 화면을 열고 문구를 넣습니다.');
+  if(!r) return;
+  toast('Publer 화면을 열고 문구를 넣습니다.');
+  const j = await waitJob(r.job_id);
+  if(!j) return;
+  if(j.status === 'error'){ $('publerLinkNote').innerHTML = `<div class="notice">${esc(j.error||'Publer 준비에 실패했습니다.')}</div>`; return; }
+  const res = j.result || {};
+  if((res.links||[]).length){
+    $('publerLinkNote').innerHTML = `<div class="notice"><b>본문에 있던 링크 ${res.links.length}개는 빼 두었습니다.</b> 게시 후 첫 댓글에 붙여 넣으세요.<br>${esc(res.links.join(' '))}</div>`;
+  }
+}
+async function threadDraft(){
+  const topic = $('publerTopic').value.trim();
+  if(!topic) return toast('주제를 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기에서는 문구를 만들지 않습니다.'); return; }
+  let r = null;
+  try{ r = await post('/api/social/thread', {topic:topic}); }catch(e){ return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j || j.status !== 'done'){ toast('스레드 문구를 만들지 못했습니다. AI 키를 확인해 주세요.'); return; }
+  const d = j.result || {};
+  $('publerText').value = d.body || '';
+  const linkNote = d.link_comment ? ('링크는 첫 댓글에: ' + d.link_comment) : '링크는 프로필에 걸어 두세요 (본문에는 넣지 않음).';
+  $('publerLinkNote').innerHTML = `<div class="hint">첫 줄 훅: <b>${esc(d.hook||'')}</b><br>${esc(linkNote)}<br>태그: ${esc(((d.tags||[]).map(t=>'#'+t)).join(' '))}</div>`;
+  toast('문구를 채웠습니다. 고쳐서 Publer로 보내세요.');
 }
 async function tiktokSend(){
   if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
@@ -1557,6 +1969,544 @@ function renderResearch(){
   box.innerHTML = html;
 }
 
+/* ---------- 공통: 작업 기다리기·복사 ---------- */
+async function waitJob(jobId, onTick){
+  if(!jobId) return null;
+  for(let i=0;i<300;i++){
+    await new Promise(r=>setTimeout(r,1200));
+    let j = null;
+    try{ j = await api('/api/job/' + jobId); }catch(e){ return null; }
+    if(!j) return null;
+    if(onTick) onTick(j);
+    if(j.status==='done' || j.status==='error') return j;
+  }
+  return null;
+}
+function copyText(text){
+  if(!text){ toast('복사할 내용이 없습니다.'); return; }
+  const done = ()=>toast('복사했습니다. 그대로 붙여넣으면 됩니다.');
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done, ()=>legacyCopy(text, done));
+  } else { legacyCopy(text, done); }
+}
+function legacyCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ toast('복사하지 못했습니다. 긴 글은 파일(data/applied_ideas)에서 열어 주세요.'); }
+  ta.remove();
+}
+function fmtList(rows, cls){
+  return (rows||[]).map(r=>`<span class="pill ${cls||''}">${esc(r)}</span>`).join(' ');
+}
+
+/* ---------- 확장·업데이트 화면 공통 ---------- */
+function renderSystem(){
+  const sys = (S && S.system) || {};
+  $('extVersion').textContent = 'v' + ((S && S.version) || '');
+  if(!window.UPD && sys.last_update && sys.last_update.result) renderUpdate(sys.last_update.result);
+}
+
+/* ---------- 핫딜·제휴 수익 ---------- */
+let DEALS = [], DEAL_SEL = -1, DEAL_COPIES = null, AFF_LINK = '';
+
+function fmt(n){ return Number(n||0).toLocaleString('ko-KR'); }
+function dealPrice(d){
+  if(d.list_price && d.price) return '정가 ' + fmt(d.list_price) + '원 → ' + fmt(d.price) + '원';
+  return d.price ? fmt(d.price) + '원' : (d.price_text || '-');
+}
+
+async function fetchDeals(){
+  if(PREVIEW){
+    toast('미리보기입니다 — 실제 수집은 노트북에서 합니다.');
+    if(S && S.deal_list && !DEALS.length){ DEALS = S.deal_list; renderDeals(); }
+    return;
+  }
+  $('dealNote').textContent = '핫딜 목록을 읽는 중… (3~10초)';
+  let r = null;
+  try{ r = await api('/api/hotdeal/list?limit=30'); }catch(e){ $('dealNote').textContent = '불러오지 못했습니다.'; return; }
+  if(!r) return;
+  DEALS = r.deals || []; DEAL_SEL = -1; DEAL_COPIES = null; AFF_LINK = '';
+  $('dealNote').textContent = [r.message || '', (r.notes||[]).join(' / ')].filter(Boolean).join(' · ');
+  renderDeals(); renderSelected();
+}
+
+async function loadManualDeals(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 목록은 노트북에서 보입니다.'); return; }
+  const r = await api('/api/hotdeal/manual');
+  if(!r) return;
+  const rows = r.deals || [];
+  if(!rows.length) return toast('직접 넣은 상품이 없습니다.');
+  DEALS = rows.concat(DEALS.filter(d=>!rows.some(x=>x.id===d.id)));
+  renderDeals();
+  toast('내가 넣은 상품 ' + rows.length + '개를 앞에 붙였습니다.');
+}
+
+function renderDeals(){
+  const box = $('dealTable');
+  if(!DEALS.length){ box.innerHTML = '<div class="muted">불러온 상품이 없습니다.</div>'; return; }
+  box.innerHTML = `<div class="muted small" style="margin:8px 0 6px">${DEALS.length}개 · [고르기]를 누르면 아래에서 제휴 링크와 문안을 만듭니다.</div>` +
+    `<table><tr><th style="width:60px"></th><th>상품</th><th style="width:200px">가격</th><th style="width:90px">차이</th><th style="width:90px">출처</th></tr>` +
+    DEALS.map((d,i)=>`<tr>
+      <td><button class="btn small" onclick="selectDeal(${i})">${DEAL_SEL===i?'✔':'고르기'}</button></td>
+      <td><b>${esc(d.name||d.title)}</b><div class="muted small">${esc((d.mall||'') + (d.posted? ' · '+d.posted : ''))}</div></td>
+      <td>${esc(dealPrice(d))}</td>
+      <td>${d.diff ? '<span class="ok">'+fmt(d.diff)+'원</span>' + (d.pct? '<div class="muted small">'+d.pct+'%</div>':'') : '<span class="na">-</span>'}</td>
+      <td class="muted">${esc(d.source||'')}</td></tr>`).join('') + `</table>`;
+}
+
+function selectDeal(i){
+  DEAL_SEL = i; DEAL_COPIES = null; AFF_LINK = '';
+  renderDeals(); renderSelected();
+}
+
+function renderSelected(){
+  const box = $('dealSelected');
+  const d = DEALS[DEAL_SEL];
+  if(!d){ box.innerHTML = '<div class="muted">위 표에서 [고르기]를 누르세요.</div>'; return; }
+  const aff = ((S && S.config && S.config.affiliate) || {});
+  box.innerHTML = `
+    <div style="font-size:18px;font-weight:700">${esc(d.name||d.title)}</div>
+    <div class="kv" style="margin:8px 0">
+      <div>${esc(dealPrice(d))}</div>
+      ${d.diff ? `<div>차이 <b>${fmt(d.diff)}원</b> (${d.pct}%)</div>` : '<div class="muted">정가 미확인 — 직접 넣어 주세요</div>'}
+      <div>${esc(d.source||'')}</div></div>
+    <div class="grid2">
+      <div class="field"><label>정가 직접 넣기 (넣으면 차이·문안이 맞춰집니다)</label>
+        <div class="row"><input type="number" id="dealListFix" value="${d.list_price||''}" placeholder="${d.price||''}">
+        <button class="btn small" onclick="applyListPrice()">적용</button></div></div>
+      <div class="field"><label>원본 링크</label>
+        <a class="btn small" href="${esc(d.url||'#')}" target="_blank" rel="noreferrer">원본 열기</a></div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" onclick="convertAffiliate()">쿠팡 파트너스 링크로 변환</button>
+      ${aff.has_coupang ? '<span class="badge auto">쿠팡 키 저장됨</span>' : '<span class="badge pending">쿠팡 키 미설정 — 설정 탭</span>'}
+    </div>
+    <div class="field" style="margin-top:10px"><label>제휴 링크 (자동 변환했거나 직접 만든 링크)</label>
+      <div class="row"><input type="text" id="affLink" value="${esc(AFF_LINK)}" placeholder="쿠팡·네이버 브랜드커넥트·알리·WDRB 링크 붙여넣기">
+      <button class="btn small" onclick="useManualLink()">이 링크 쓰기</button></div></div>
+    <div id="affBox"></div>`;
+}
+
+function recompute(d){
+  d.diff = (d.list_price && d.price && d.list_price > d.price) ? d.list_price - d.price : 0;
+  d.pct = d.list_price ? Math.round(d.diff / d.list_price * 100) : 0;
+}
+function applyListPrice(){
+  const d = DEALS[DEAL_SEL]; if(!d) return;
+  d.list_price = Number($('dealListFix').value) || 0;
+  recompute(d);
+  renderDeals(); renderSelected();
+  toast(d.diff ? ('차이 ' + fmt(d.diff) + '원으로 맞췄습니다.') : '정가가 할인가보다 커야 합니다.');
+}
+function useManualLink(){
+  const v = ($('affLink').value || '').trim();
+  if(!v) return toast('링크를 먼저 붙여넣어 주세요.');
+  AFF_LINK = v;
+  toast('이 링크를 문안에 넣습니다.');
+}
+
+async function convertAffiliate(){
+  const d = DEALS[DEAL_SEL]; if(!d) return;
+  if(PREVIEW){ toast('미리보기에서는 변환하지 않습니다.'); return; }
+  const box = $('affBox');
+  box.innerHTML = '<div class="muted">변환 중…</div>';
+  let r = null;
+  try{ r = await post('/api/hotdeal/affiliate', {url:d.url}); }catch(e){ return; }
+  if(!r) return;
+  if(r.ok && r.affiliate_url){
+    AFF_LINK = r.affiliate_url;
+    $('affLink').value = AFF_LINK;
+    box.innerHTML = `<div class="hint">내 제휴 링크: <b>${esc(AFF_LINK)}</b><br>${esc(r.note||'')}
+      <div class="btns"><button class="btn small" onclick="copyText('${esc(AFF_LINK)}')">링크 복사</button></div></div>`;
+  } else {
+    box.innerHTML = `<div class="notice"><b>${r.mode==='error'?'변환 실패':'직접 만들어 주세요'}</b><br>${esc(r.message||'')}
+      ${(r.partners||[]).length? '<div class="muted small" style="margin-top:6px">대상: '+esc((r.partners||[]).join(' · '))+'</div>':''}</div>`;
+  }
+}
+
+async function buildCopies(){
+  const d = DEALS[DEAL_SEL]; if(!d) return toast('상품을 먼저 골라 주세요.');
+  if(PREVIEW){ toast('미리보기에서는 문안을 만들지 않습니다.'); return; }
+  const link = AFF_LINK || (($('affLink')||{}).value || '') || d.url || '';
+  let r = null;
+  try{ r = await post('/api/hotdeal/copies', {deal:d, link:link}); }catch(e){ return; }
+  if(!r) return;
+  renderCopies(r);
+  toast('문안 3종을 만들었습니다. 필요 없는 곳은 지우고 쓰세요.');
+}
+
+function copyBlock(label, hint, text, kind){
+  const id = 'copytxt-' + kind;
+  return `<div style="margin-top:14px">
+    <div class="row" style="justify-content:space-between"><b>${esc(label)}</b>
+      <button class="btn small" onclick="copyEdited('${id}')">복사</button></div>
+    <div class="muted small">${esc(hint||'')}</div>
+    <textarea id="${id}" style="min-height:150px;margin-top:6px">${esc(text)}</textarea></div>`;
+}
+
+function renderCopies(res){
+  DEAL_COPIES = res;
+  const d = res.deal || {};
+  $('copiesBox').innerHTML =
+    copyBlock('① 스레드', res.threads.note + ' 첫 댓글: ' + res.threads.link_comment,
+              res.threads.body + '\n\n[첫 댓글] ' + res.threads.link_comment, 'threads') +
+    copyBlock('② 유튜브 쇼츠·명품실속상회 설명란', res.youtube.note + ' 제목: ' + res.youtube.title,
+              res.youtube.description + '\n\n[고정댓글]\n' + res.youtube.pinned_comment, 'shorts') +
+    copyBlock('③ 카톡 오픈채팅방 알림', res.kakao.note, res.kakao.text, 'kakao') +
+    `<div class="btns" style="margin-top:12px">
+      <button class="btn" onclick="sendTo('blog')">블로그로 보내기</button>
+      <button class="btn" onclick="sendTo('threads')">스레드(인스타)로 보내기</button>
+      <button class="btn" onclick="sendTo('shorts')">쇼츠로 보내기</button>
+    </div>
+    <div class="muted small" style="margin-top:8px">저장: ${esc((res.saved||{}).folder||'')}</div>`;
+}
+
+function copyEdited(id){
+  const el = $(id);
+  if(el) copyText(el.value);
+}
+
+function sendTo(kind){
+  if(!DEAL_COPIES) return toast('문안을 먼저 만들어 주세요.');
+  if(kind === 'blog'){
+    const y = DEAL_COPIES.youtube;
+    $('blogTitle').value = y.title;
+    $('blogBody').value = y.description;
+    $('blogTags').value = (DEAL_COPIES.threads.tags || []).join(', ');
+    dirty.blog = true;
+    showTab('blog'); toast('블로그 칸에 넣었습니다. 사진만 붙이면 됩니다.');
+  } else if(kind === 'threads'){
+    $('publerText').value = DEAL_COPIES.threads.body;
+    $('publerLinkNote').innerHTML = `<div class="hint">첫 댓글에 붙일 링크: <b>${esc(DEAL_COPIES.threads.link_comment)}</b></div>`;
+    showTab('social'); toast('스레드 문구를 넣었습니다. 링크는 첫 댓글에 붙여 주세요.');
+  } else if(kind === 'shorts'){
+    $('shortsTopic').value = DEAL_COPIES.youtube.title;
+    copyText(DEAL_COPIES.youtube.description);
+    showTab('shorts'); toast('쇼츠 주제를 넣고 설명란을 복사했습니다.');
+  }
+}
+
+async function addManualDeal(){
+  const name = $('dealName').value.trim(), url = $('dealUrl').value.trim();
+  if(!name) return toast('상품명을 넣어 주세요.');
+  if(!url) return toast('상품 원본 URL을 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기에서는 저장하지 않습니다.'); return; }
+  let r = null;
+  try{ r = await post('/api/hotdeal/manual', {name:name, url:url,
+    price:Number($('dealPrice').value)||0, list_price:Number($('dealListPrice').value)||0}); }catch(e){ return; }
+  if(!r) return;
+  DEALS.unshift(r.deal); DEAL_SEL = 0; renderDeals(); renderSelected();
+  $('dealName').value=''; $('dealUrl').value=''; $('dealPrice').value=''; $('dealListPrice').value='';
+  toast('목록에 넣었습니다. 아래에서 제휴 링크·문안을 만드세요.');
+}
+
+/* ---------- 링크 분석·적용 회의 ---------- */
+let LINK = null;
+
+async function analyzeLink(){
+  const url = $('linkUrl').value.trim();
+  if(!url) return toast('링크를 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기입니다 — 실제 분석은 노트북에서 합니다.'); return; }
+  $('linkNote').textContent = '링크를 읽고 회의하는 중… 보통 20~60초 걸립니다. (자막 추출 + AI 호출 1회)';
+  let r = null;
+  try{ r = await post('/api/link/analyze', {url:url, memo:$('linkMemo').value}); }catch(e){ $('linkNote').textContent='요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id, jj=>{ $('linkNote').textContent = '진행 중… (' + (jj.status==='queued'?'대기':'실행 중') + ')'; });
+  if(!j){ $('linkNote').textContent = '작업 상태를 확인하지 못했습니다. 로그를 확인해 주세요.'; return; }
+  if(j.status === 'error'){ $('linkNote').textContent = '실패: ' + (j.error||''); return; }
+  LINK = j.result || null;
+  $('linkNote').textContent = '';
+  renderLink(LINK);
+  load(false);
+}
+
+function renderLink(res){
+  if(!res) return;
+  const ext = res.extract || {};
+  const idea = res.idea || {};
+  if(res.url) $('linkUrl').value = res.url;
+  if(res.memo && !$('linkMemo').value) $('linkMemo').value = res.memo;
+
+  const bits = [ext.author || ext.site, ext.length,
+    ext.transcript ? ('자막 ' + ext.transcript.length.toLocaleString() + '자') :
+    ext.text ? ('본문 ' + ext.text.length.toLocaleString() + '자') : ''].filter(Boolean);
+  $('linkMeta').textContent = bits.join(' · ');
+
+  const sm = idea.summary || {};
+  let sum = `<div style="font-size:18px;font-weight:700;margin-bottom:6px">${esc(sm.one_line || ext.title || res.url || '')}</div>`;
+  if(ext.title && sm.one_line) sum += `<div class="muted small" style="margin-bottom:6px">${esc(ext.title)}</div>`;
+  if((sm.key_points||[]).length) sum += '<ul style="margin:0 0 0 18px;padding:0">' + sm.key_points.map(k=>`<li>${esc(k)}</li>`).join('') + '</ul>';
+  if(sm.source_note) sum += `<div class="muted small" style="margin-top:6px">근거: ${esc(sm.source_note)}</div>`;
+  if(ext.note) sum += `<div class="muted small" style="margin-top:6px">${esc(ext.note)}</div>`;
+  if(res.mode === 'extract_only'){
+    sum += `<div class="notice" style="margin-top:10px"><b>추출만 했습니다(회의는 건너뜀).</b> ${esc(res.error||'')}<br>
+      [추출 정보 복사]로 그대로 피클에게 보내면 회의를 대신 해 줍니다.</div>`;
+  }
+  if(res.mode === 'extract_failed'){
+    sum += `<div class="notice" style="margin-top:10px"><b>링크를 읽지 못했습니다.</b> ${esc(res.error||'')}</div>`;
+  }
+  $('linkSummary').innerHTML = sum;
+
+  const meeting = idea.meeting || [];
+  $('linkMeeting').innerHTML = meeting.length
+    ? `<table><tr><th style="width:96px">역할</th><th style="width:90px">입장</th><th>핵심 발언</th><th>이유</th></tr>` +
+      meeting.map(m=>{
+        const st = m.stance||'';
+        const cls = st.indexOf('찬성')>=0 ? 'ok' : st.indexOf('반대')>=0 ? 'warn' : 'na';
+        return `<tr><td><b>${esc(m.role)}</b></td><td class="${cls}">${esc(st)}</td><td>${esc(m.point||'')}</td><td class="muted">${esc(m.why||'')}</td></tr>`;
+      }).join('') + `</table>`
+    : '<div class="muted">회의 결과가 없습니다.</div>';
+
+  const apply = idea.apply || [];
+  $('linkApply').innerHTML = apply.length
+    ? `<table><tr><th style="width:70px">판단</th><th>아이디어</th><th style="width:120px">담당</th><th>실행 방법</th><th style="width:80px">걸리는 시간</th></tr>` +
+      apply.map(a=>{
+        const yes = (a.verdict||'') === '적용';
+        return `<tr><td>${yes?'<span class="ok">적용</span>':'<span class="na">보류</span>'}</td>
+          <td><b>${esc(a.title||'')}</b>${a.why?`<div class="muted small">${esc(a.why)}</div>`:''}</td>
+          <td>${esc(a.target||'')}</td><td>${esc(a.action||'')}</td><td class="muted">${esc(a.effort||'')}</td></tr>`;
+      }).join('') + `</table>`
+    : '<div class="muted">적용안이 없습니다.</div>';
+  if((idea.risks||[]).length || idea.next_step){
+    $('linkApply').innerHTML += (idea.risks||[]).length
+      ? `<div class="notice" style="margin-top:10px"><b>위험·주의</b><br>${idea.risks.map(r=>'· '+esc(r)).join('<br>')}</div>` : '';
+    if(idea.next_step) $('linkApply').innerHTML += `<div class="hint" style="margin-top:10px"><b>지금 할 한 가지:</b> ${esc(idea.next_step)}</div>`;
+  }
+
+  const drafts = (res.saved && res.saved.drafts) || [];
+  $('linkDrafts').innerHTML = drafts.length
+    ? drafts.map((d,i)=>`<div style="margin-top:12px">
+        <div class="row" style="justify-content:space-between">
+          <b>${esc(d.name||('초안 '+(i+1)))}</b>
+          <span class="row"><span class="badge pending">${esc(d.kind||'초안')}</span>
+          <button class="btn small" onclick="copyDraft(${i})">복사</button></span>
+        </div>
+        <div class="muted small">${esc(d.file||'')}</div>
+        <pre class="logs" style="height:auto;max-height:220px;margin-top:6px">${esc(d.content||'')}</pre>
+      </div>`).join('')
+    : '<div class="muted">저장된 초안이 없습니다. (적용안만 나온 경우)' +
+      (res.saved ? `<br>폴더: ${esc(res.saved.folder||'')}` : '') + '</div>';
+  if(res.saved && res.saved.path) $('linkDrafts').innerHTML += `<div class="muted small" style="margin-top:10px">저장 위치: ${esc(res.saved.path)}</div>`;
+}
+
+function copyDraft(i){
+  const d = ((LINK && LINK.saved && LINK.saved.drafts) || [])[i];
+  if(d) copyText(d.content || '');
+}
+function copyLinkExtract(){
+  if(!LINK){ toast('먼저 링크를 분석해 주세요.'); return; }
+  copyText(LINK.pickle_prompt || '');
+}
+
+async function loadRecentLinks(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 목록은 노트북에서 보입니다.'); return; }
+  const r = await api('/api/link/recent');
+  renderRecentLinks((r && r.items) || []);
+}
+function renderRecentLinks(items){
+  const box = $('linkRecent');
+  if(!items || !items.length){ box.innerHTML = '<div class="muted small">최근 분석이 없습니다.</div>'; return; }
+  box.innerHTML = '<div class="muted small" style="margin-bottom:6px">최근 분석 (누르면 다시 엽니다)</div>' +
+    items.map(it=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">
+      <div><b>${esc((it.title||it.url||'').slice(0,60))}</b>
+      <div class="muted small">${esc(it.at||'')} · ${esc(it.mode||'')} ${it.one_line?'· '+esc(it.one_line):''}</div></div>
+      <button class="btn small" onclick="openLinkItem('${esc(it.id)}')">열기</button></div>`).join('');
+}
+async function openLinkItem(id){
+  if(PREVIEW){ toast('미리보기에서는 열 수 없습니다.'); return; }
+  try{
+    const r = await api('/api/link/item?id=' + encodeURIComponent(id));
+    if(!r) return;
+    LINK = r; renderLink(r); window.scrollTo({top:0, behavior:'smooth'});
+  }catch(e){}
+}
+
+/* ---------- 확장 기능(플러그인) ---------- */
+let pluginSig = '';
+let pluginTabs = {};
+
+function pluginCard(p){
+  const inputs = (p.fields||[]).map(f=>{
+    const id = `pf-${p.id}-${f.key}`;
+    return f.type === 'textarea'
+      ? `<div class="field"><label>${esc(f.label)}</label><textarea id="${esc(id)}" placeholder="${esc(f.placeholder||'')}"></textarea></div>`
+      : `<div class="field"><label>${esc(f.label)}</label><input type="text" id="${esc(id)}" placeholder="${esc(f.placeholder||'')}"></div>`;
+  }).join('');
+  return `<div class="card" style="border-style:dashed">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">${esc(p.icon||'🧩')} ${esc(p.name)} <span class="muted small">v${esc(p.version||'1.0')}</span></h3>
+      <span class="muted small">${esc(p.file||'')}</span></div>
+    <div class="muted small" style="margin:4px 0 10px">${esc(p.description||'')}</div>
+    ${inputs}
+    <div class="btns">
+      <button class="btn go small" onclick="runPlugin('${esc(p.id)}')">${esc(p.action_label||'실행')}</button>
+      <button class="btn small" onclick="pluginState('${esc(p.id)}')">상태 보기</button>
+      ${p.tab?`<button class="btn small" onclick="showTab('plug-${esc(p.id)}')">탭으로 열기</button>`:''}
+    </div>
+    <div class="small" id="plugstate-${esc(p.id)}" style="margin-top:8px"></div>
+  </div>`;
+}
+
+function renderPlugins(){
+  const list = (S && S.plugins) || [];
+  const sig = JSON.stringify(list.map(p=>[p.id,p.name,p.description,p.fields,p.action_label,p.version,p.tab]));
+  if(sig !== pluginSig){
+    pluginSig = sig;
+    $('pluginList').innerHTML = list.length ? list.map(pluginCard).join('')
+      : '<div class="muted">아직 플러그인이 없습니다. plugins 폴더에 .py 파일을 넣어 주세요.</div>';
+    syncPluginTabs(list);
+  }
+  const errs = (S && S.plugin_errors) || [];
+  $('pluginErrors').innerHTML = errs.length
+    ? `<div class="notice" style="margin-top:12px"><b>불러오지 못한 파일</b><br>` +
+      errs.map(e=>`${esc(e.file)} — ${esc(e.error)}`).join('<br>') + `</div>` : '';
+}
+
+function syncPluginTabs(list){
+  const alive = {};
+  list.forEach(p=>{
+    if(!p.tab) return;
+    alive[p.id] = true;
+    if(pluginTabs[p.id]) return;
+    const key = 'plug-' + p.id;
+    const btn = document.createElement('button');
+    btn.className = 'tab'; btn.dataset.tab = key;
+    btn.textContent = (p.icon||'🧩') + ' ' + p.tab;
+    btn.onclick = ()=>showTab(key);
+    $('tabs').appendChild(btn);
+    const pane = document.createElement('section');
+    pane.className = 'pane'; pane.id = 'pane-' + key;
+    pane.innerHTML = pluginCard(p);
+    document.querySelector('.wrap').appendChild(pane);
+    pluginTabs[p.id] = {btn:btn, pane:pane};
+  });
+  Object.keys(pluginTabs).forEach(id=>{
+    if(alive[id]) return;
+    pluginTabs[id].btn.remove(); pluginTabs[id].pane.remove(); delete pluginTabs[id];
+  });
+}
+
+async function runPlugin(id){
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  const p = ((S && S.plugins) || []).find(x=>x.id===id) || {};
+  const fields = {};
+  (p.fields||[]).forEach(f=>{ const el = $('pf-' + id + '-' + f.key); if(el) fields[f.key] = el.value; });
+  const box = $('plugstate-' + id);
+  if(box) box.innerHTML = '<span class="muted">실행 중…</span>';
+  let r = null;
+  try{ r = await post('/api/plugins/' + encodeURIComponent(id) + '/run', {fields:fields}); }catch(e){ return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j){ if(box) box.textContent='작업 상태를 확인하지 못했습니다.'; return; }
+  if(j.status === 'error'){ if(box) box.innerHTML = `<span class="warn">실패: ${esc(j.error||'')}</span>`; return; }
+  if(box) box.innerHTML = `<b>결과</b><pre class="logs" style="height:auto;max-height:220px;margin-top:6px">${esc(JSON.stringify(j.result, null, 2))}</pre>`;
+  pluginState(id);
+}
+
+async function pluginState(id){
+  if(PREVIEW){ toast('미리보기에서는 상태를 읽지 않습니다.'); return; }
+  const box = $('plugstate-' + id);
+  try{
+    const r = await api('/api/plugins/' + encodeURIComponent(id) + '/state');
+    if(!r) return;
+    const empty = !Object.keys(r).length;
+    if(box) box.innerHTML = empty ? '<span class="muted">보여 줄 상태가 없습니다.</span>'
+      : `<b>상태</b><pre class="logs" style="height:auto;max-height:180px;margin-top:6px">${esc(JSON.stringify(r, null, 2))}</pre>`;
+  }catch(e){}
+}
+
+async function reloadPlugins(){
+  if(PREVIEW){ toast('미리보기에서는 다시 읽지 않습니다.'); return; }
+  const r = await api('/api/plugins/reload', {method:'POST'});
+  if(r){ pluginSig = ''; toast('플러그인을 다시 읽었습니다: ' + (r.plugins||[]).length + '개'); load(false); }
+}
+
+/* ---------- 프로그램 업데이트 ---------- */
+function renderUpdate(u){
+  const box = $('updateBox');
+  if(!u){ box.innerHTML = '<div class="muted">아직 확인하지 않았습니다. [업데이트 확인]을 눌러 주세요.</div>'; return; }
+  if(u.ok === false && !u.current){
+    box.innerHTML = `<div class="warn">${esc(u.error||'확인하지 못했습니다.')}</div>`;
+    return;
+  }
+  if(u.ok === false){
+    box.innerHTML = `<div class="warn">${esc(u.error||'업데이트하지 못했습니다.')}</div>` + (u.check? renderUpdateRow(u.check):'');
+    return;
+  }
+  let html = '';
+  if(u.updated === true){
+    html += `<div class="hint" style="margin-bottom:10px"><b>업데이트 완료:</b> v${esc(u.from||'')} → v${esc(u.to||'')} · 코드 ${u.files||0}개 파일 교체` +
+      (u.preserved_count?` · 보존 ${u.preserved_count}개`:'') + `</div>` +
+      `<div class="notice">${esc(u.note||'[시작하기.bat] 창을 닫고 다시 켜면 새 판이 뜨립니다.')}</div>`;
+  } else if(u.updated === false){
+    html += `<div class="hint" style="margin-bottom:10px"><b>이미 최신 판입니다.</b> v${esc(u.latest||u.current||'')}</div>`;
+  } else {
+    html += (u.has_update
+      ? `<div class="notice" style="margin-bottom:10px"><b>새 판이 있습니다: v${esc(u.latest)}</b> (지금 v${esc(u.current)})<br>` +
+        (u.notes||[]).map(n=>'· '+esc(n)).join('<br>') + `</div>`
+      : `<div class="hint" style="margin-bottom:10px"><b>이미 최신 판입니다.</b> v${esc(u.current||u.latest||'')}</div>`);
+  }
+  html += renderUpdateRow(u.check || u);
+  box.innerHTML = html;
+}
+function renderUpdateRow(u){
+  return `<div class="kv">
+    <div>지금 판 <b>v${esc(u.current||'')}</b></div>
+    <div>최신 판 <b>v${esc(u.latest||'')}</b></div>
+    <div>확인 ${esc(u.checked_at||'')}</div>
+    <div>받는 곳 ${esc(u.zip_url||'')}</div>
+  </div>`;
+}
+
+async function checkUpdate(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 확인은 노트북에서 합니다.'); return; }
+  $('updateNote').textContent = '최신 판을 확인하는 중…';
+  let r = null;
+  try{ r = await api('/api/system/update/check'); }catch(e){ $('updateNote').textContent='확인하지 못했습니다.'; return; }
+  if(!r) return;
+  window.UPD = r;
+  $('updateNote').textContent = '';
+  renderUpdate(r);
+}
+
+async function applyUpdate(){
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  if(!confirm('지금 최신 판으로 업데이트할까요?\n\n설정·data·로그·결과물·브라우저 로그인 프로필은 그대로 둡니다.')) return;
+  $('updateNote').textContent = '내려받아 덮어쓰는 중…';
+  let r = null;
+  try{ r = await post('/api/system/update', {}); }catch(e){ return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j){ $('updateNote').textContent = '작업 상태를 확인하지 못했습니다.'; return; }
+  $('updateNote').textContent = '';
+  if(j.status === 'error'){ $('updateNote').textContent = '실패: ' + (j.error||''); return; }
+  renderUpdate(j.result || {});
+  toast('업데이트 작업이 끝났습니다. [시작하기.bat] 창을 닫고 다시 켜 주세요.');
+}
+
+async function featureRequest(kind){
+  const text = $('featReq').value.trim();
+  if(!text) return toast('원하는 기능을 먼저 적어 주세요.');
+  if(PREVIEW){ toast('미리보기에서는 파일을 만들지 않습니다.'); return; }
+  let r = null;
+  try{ r = await post('/api/feature/request', {request:text, plugin_id:$('featId').value.trim(), dry_run: kind!=='skeleton'}); }
+  catch(e){ return; }
+  if(!r) return;
+  window.FEAT_PROMPT = r.pickle_prompt || '';
+  if(kind === 'skeleton'){
+    pluginSig = '';
+    $('featResult').innerHTML = `<div class="hint"><b>플러그인 파일을 만들었습니다:</b> plugins/${esc(r.id)}.py —
+      [확장 기능] 목록에 바로 나타납니다. 메모장으로 열어 run() 안만 채우면 됩니다.</div>
+      <pre class="logs" style="height:auto;max-height:240px;margin-top:8px">${esc(r.code||'')}</pre>`;
+    load(false);
+    toast('플러그인 뼈대를 만들었습니다: plugins/' + r.id + '.py');
+  } else {
+    $('featResult').innerHTML = `<div class="hint">피클에게 보낼 요청 문구를 만들었습니다. [문구 복사]를 누르세요.</div>
+      <pre class="logs" style="height:auto;max-height:240px;margin-top:8px">${esc(r.pickle_prompt||'')}</pre>`;
+  }
+}
+
 /* ---------- 설정 ---------- */
 const AUTO_LABELS = {
   blog_draft:'블로그 초안·임시저장', place_news:'플레이스 새소식 게시', daangn_news:'당근 소식',
@@ -1580,6 +2530,13 @@ function renderSettings(){
   $('naverBlogId').value = n.blog_id||''; $('placeManagerId').value = n.place_manager_id||''; $('placeId').value = n.place_id||'';
   $('daangnId').value = (c.daangn||{}).business_id||'';
   $('capBlog').value = (c.limits||{}).blog_per_day||1; $('capPlace').value = (c.limits||{}).place_per_day||1;
+  const aff = c.affiliate||{};
+  if(document.activeElement !== $('affAccess')) $('affAccess').value = '';
+  $('affAccess').placeholder = aff.has_coupang? ('저장됨: '+aff.coupang_access_key) : '쿠팡 파트너스에서 발급';
+  if(document.activeElement !== $('affSecret')) $('affSecret').value = '';
+  $('affSecret').placeholder = aff.coupang_secret_key? ('저장됨: '+aff.coupang_secret_key) : '••••';
+  if(document.activeElement !== $('affKakao')) $('affKakao').value = aff.kakao_openchat||'';
+  if(document.activeElement !== $('affDisclosure')) $('affDisclosure').value = aff.disclosure||'';
 
   const auto = c.auto||{};
   $('autoSwitches').innerHTML = Object.keys(AUTO_LABELS).map(k=>`
@@ -1595,11 +2552,13 @@ async function saveConfig(){
     naver:{blog_id:$('naverBlogId').value, place_manager_id:$('placeManagerId').value, place_id:$('placeId').value},
     daangn:{business_id:$('daangnId').value},
     limits:{blog_per_day:Number($('capBlog').value)||1, place_per_day:Number($('capPlace').value)||1},
+    affiliate:{coupang_access_key:$('affAccess').value, coupang_secret_key:$('affSecret').value,
+      kakao_openchat:$('affKakao').value, disclosure:$('affDisclosure').value},
     youtube:{client_secret_path:$('ytSecret').value},
     auto
   };
   const r = await post('/api/config', body);
-  if(r){ dirty.settings=false; stamps.settings=''; toast('설정을 저장했습니다.'); $('llmKey').value=''; load(); }
+  if(r){ dirty.settings=false; stamps.settings=''; toast('설정을 저장했습니다.'); $('llmKey').value=''; $('affAccess').value=''; $('affSecret').value=''; load(); }
 }
 async function testLlm(){ const r = await post('/api/llm/test', {}); if(r) toast('AI 연결을 확인하는 중입니다.'); }
 
