@@ -1,0 +1,15 @@
+# 실행하면서 생기는 파일 (깃허브에 올리지 않음)
+.venv/
+__pycache__/
+*.pyc
+logs/
+output/
+uploads/
+config.json
+ui_state.json
+daily_counts.json
+channel_ids.json
+browser_profile/
+profile/
+tokens/
+*.zip.tmp

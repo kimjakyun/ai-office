@@ -1,305 +1,742 @@
+"""반짝반짝홈케어 PC 작업실 (로컬 대시보드 서버).
+
+실행: python server.py  →  http://127.0.0.1:8787
+모든 작업은 이 PC에서만 돕니다. 외부 서버로 아무것도 보내지 않습니다.
+"""
+import json
 import os
 import threading
 import time
+import uuid
 from datetime import datetime
-from fastapi import FastAPI, BackgroundTasks, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
-from apscheduler.schedulers.background import BackgroundScheduler
+from starlette.staticfiles import StaticFiles
 import uvicorn
 
-from modules.ai_writer import (
-    load_config,
-    save_config,
-    generate_blog_post,
-    generate_shorts_script,
+from modules import (
+    browser,
+    config,
+    logs,
+    paths,
+    routine,
 )
-from modules.naver_blog import open_naver_login_window, post_naver_blog
-from modules.shorts_factory import build_shorts_video
+from modules import (
+    ai_writer,
+    benefit_apply,
+    daangn,
+    monitor,
+    naver_adpost,
+    naver_blog,
+    naver_clip,
+    naver_login,
+    naver_place,
+    research,
+    shorts_factory,
+    thumbnail,
+    threads_publer,
+    tiktok_draft,
+    tistory,
+    youtube_api,
+)
+from scheduler import RoutineScheduler
 
-app = FastAPI(title="AI Office PC Worker")
+APP_VERSION = "2.0"
+app = FastAPI(title="반짝반짝홈케어 PC 작업실", version=APP_VERSION)
 
-LOGS: list[str] = []
+JOB_LOCK = threading.Lock()
 JOBS: dict[str, dict] = {}
-LOCK = threading.Lock()
-SCHEDULER = BackgroundScheduler()
+STATE_PATH = os.path.join(paths.BASE_DIR, "ui_state.json")
+STATE_LOCK = threading.Lock()
+
+LOGIN = {"logged_in": None, "checked_at": "", "note": "아직 확인하지 않았습니다"}
+LAST = {}
 
 
-def add_log(msg: str):
-    ts = datetime.now().strftime("%H:%M:%S")
-    line = f"[{ts}] {msg}"
-    with LOCK:
-        LOGS.append(line)
-        if len(LOGS) > 200:
-            LOGS.pop(0)
-    print(line, flush=True)
-
-
-class ConfigUpdate(BaseModel):
-    llm_base_url: str
-    llm_api_key: str
-    llm_model: str
-    tts_voice: str = "ko-KR-InJoonNeural"
-    blog_mode: str = "draft"
-    schedule_enabled: bool = False
-    schedule_blog_time: str = "06:00"
-    schedule_shorts_time: str = "07:00"
-
-
-class BlogRunReq(BaseModel):
-    topic: str
-    publish: bool = False
-
-
-class ShortsRunReq(BaseModel):
-    topic: str
-    channel_type: str = "30s_issue"
-
-
-def _run_blog_job(job_id: str, topic: str, publish: bool):
+# ---------------------------------------------------------------- 보조
+def ui_state() -> dict:
     try:
-        JOBS[job_id]["status"] = "running"
-        add_log(f"📝 블로그 자동 작성 시작: {topic}")
-        post = generate_blog_post(topic, style="naver")
-        add_log(f"✅ AI 원고 완성: {post['title']}")
-        res = post_naver_blog(
-            title=post["title"],
-            body=post["body"],
-            tags=post.get("tags", []),
-            publish=publish,
-            log_fn=add_log,
-        )
-        JOBS[job_id]["status"] = "done"
-        JOBS[job_id]["result"] = {"title": post["title"], **res}
-        add_log(f"🎉 네이버 블로그 작업 완료 ({res['status']})")
-    except Exception as e:
-        JOBS[job_id]["status"] = "error"
-        JOBS[job_id]["error"] = str(e)
-        add_log(f"❌ 블로그 오류: {e}")
+        with open(STATE_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
-def _run_shorts_job(job_id: str, topic: str, channel_type: str):
-    try:
-        JOBS[job_id]["status"] = "running"
-        cfg = load_config()
-        add_log(f"🎬 쇼츠 자동 제작 시작: {topic}")
-        script = generate_shorts_script(topic, channel_type=channel_type)
-        add_log(f"✅ 대본 완성: {script['title']} ({len(script.get('scenes', []))}장면)")
-        mp4_path = build_shorts_video(
-            script, voice=cfg.get("tts_voice", "ko-KR-InJoonNeural"), log_fn=add_log
-        )
-        JOBS[job_id]["status"] = "done"
-        JOBS[job_id]["result"] = {"title": script["title"], "mp4": mp4_path}
-        add_log(f"🎉 쇼츠 제작 완료: {mp4_path}")
-    except Exception as e:
-        JOBS[job_id]["status"] = "error"
-        JOBS[job_id]["error"] = str(e)
-        add_log(f"❌ 쇼츠 오류: {e}")
+def save_ui_state(data: dict):
+    with STATE_LOCK:
+        cur = ui_state()
+        cur.update(data)
+        try:
+            with open(STATE_PATH, "w", encoding="utf-8") as f:
+                json.dump(cur, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            logs.log(f"화면 입력 저장 실패: {e}", level="warn")
 
 
-@app.get("/", response_class=HTMLResponse)
+def start_job(kind: str, title: str, fn) -> str:
+    job_id = f"{kind}_{uuid.uuid4().hex[:8]}"
+    JOBS[job_id] = {
+        "id": job_id, "kind": kind, "title": title, "status": "queued",
+        "started": datetime.now().strftime("%H:%M:%S"), "result": None, "error": "",
+    }
+    threading.Thread(target=_run_job, args=(job_id, fn), daemon=True).start()
+    return job_id
+
+
+def _run_job(job_id: str, fn):
+    job = JOBS[job_id]
+    with JOB_LOCK:  # 브라우저 작업이 겹치지 않게 순서대로
+        job["status"] = "running"
+        job["started"] = datetime.now().strftime("%H:%M:%S")
+        try:
+            job["result"] = fn()
+            job["status"] = "done"
+        except browser.NotLoggedIn as e:
+            job["status"] = "error"
+            job["error"] = str(e)
+            logs.log(f"🔒 로그인 필요: {e}", level="error")
+        except Exception as e:
+            job["status"] = "error"
+            job["error"] = str(e)
+            logs.log(f"❌ {job['title']} 실패: {e}", level="error")
+        finally:
+            job["ended"] = datetime.now().strftime("%H:%M:%S")
+
+
+def latest_jobs(kind: str = "", limit: int = 8) -> list[dict]:
+    rows = [j for j in JOBS.values() if not kind or j["kind"] == kind]
+    return rows[-limit:][::-1]
+
+
+def _require(form: dict, *keys):
+    missing = [k for k in keys if not str(form.get(k, "")).strip()]
+    if missing:
+        raise HTTPException(400, f"입력이 비었습니다: {', '.join(missing)}")
+
+
+# ---------------------------------------------------------------- 화면
+@app.get("/")
 def index():
-    return HTML_PAGE
+    return FileResponse(os.path.join(paths.APP_DIR, "ui", "index.html"))
 
 
-@app.get("/api/status")
-def status():
-    return {"logs": LOGS[-60:], "jobs": list(JOBS.values())[-10:], "config": load_config()}
+@app.get("/preview.html")
+def preview():
+    return FileResponse(os.path.join(paths.APP_DIR, "preview.html"))
+
+
+@app.get("/api/state")
+def state():
+    cfg = config.load_config()
+    items = []
+    for it in routine.ITEMS:
+        row = dict(it)
+        row["running"] = any(
+            j["status"] in ("queued", "running") and j["kind"] == it["id"] for j in JOBS.values()
+        )
+        row["last"] = LAST.get(it["id"])
+        items.append(row)
+
+    youtube_channels = []
+    try:
+        youtube_channels = youtube_api.channel_status()
+    except Exception:
+        pass
+
+    return {
+        "version": APP_VERSION,
+        "now": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "login": LOGIN,
+        "config": config.public_view(cfg),
+        "routine": {"items": items, "summary": routine.summary(items), "blocked": routine.BLOCKED_CAPABILITIES},
+        "scheduler": SCHEDULER.status(),
+        "today": logs.today_counts(),
+        "logs": logs.recent(60),
+        "jobs": latest_jobs(limit=10),
+        "ui": ui_state(),
+        "last": LAST,
+        "youtube_channels": youtube_channels,
+        "paths": {"log": paths.LOG_DIR, "output": paths.OUTPUT_DIR, "screenshot": paths.SCREENSHOT_DIR},
+    }
+
+
+@app.get("/api/logs")
+def get_logs(after: int = -1):
+    return {"logs": logs.recent(120, after_seq=after), "last": logs.last_seq()}
+
+
+@app.post("/api/upload")
+def upload(file: UploadFile = File(...)):
+    os.makedirs(paths.UPLOAD_DIR, exist_ok=True)
+    safe_name = os.path.basename(file.filename or "file")
+    dest = os.path.join(paths.UPLOAD_DIR, f"{int(time.time())}_{safe_name}")
+    with open(dest, "wb") as f:
+        f.write(file.file.read())
+    logs.log(f"📎 파일 받음: {safe_name}")
+    return {"ok": True, "path": dest, "name": safe_name}
+
+
+@app.get("/api/file")
+def get_file(path: str):
+    """output·uploads 안의 파일만 내보냅니다(다른 경로 차단)."""
+    real = os.path.realpath(path)
+    allowed = [os.path.realpath(paths.OUTPUT_DIR), os.path.realpath(paths.UPLOAD_DIR),
+               os.path.realpath(paths.SCREENSHOT_DIR)]
+    if not any(real.startswith(a + os.sep) or real == a for a in allowed):
+        raise HTTPException(403, "허용되지 않은 경로입니다.")
+    if not os.path.exists(real):
+        raise HTTPException(404, "파일이 없습니다.")
+    return FileResponse(real)
+
+
+# ---------------------------------------------------------------- 설정·로그인
+class ConfigBody(BaseModel):
+    llm: dict | None = None
+    tts_voice: str | None = None
+    naver: dict | None = None
+    youtube: dict | None = None
+    limits: dict | None = None
+    auto: dict | None = None
+    routine: dict | None = None
+    brand: dict | None = None
+    tistory: dict | None = None
+    publer: dict | None = None
+    tiktok: dict | None = None
+    benefit: dict | None = None
+    daangn: dict | None = None
 
 
 @app.post("/api/config")
-def update_config(req: ConfigUpdate):
-    save_config(req.model_dump())
-    add_log("⚙️ 설정 저장 완료")
-    _reload_schedule()
-    return {"ok": True}
+def set_config(body: ConfigBody):
+    incoming = {k: v for k, v in body.model_dump().items() if v is not None}
+    cfg = config.save_config(incoming)
+    SCHEDULER.apply(cfg)
+    logs.log("⚙️ 설정을 저장했습니다.")
+    return {"ok": True, "config": config.public_view(cfg)}
+
+
+@app.post("/api/llm/test")
+def llm_test():
+    job_id = start_job("llm_test", "AI 연결 확인", ai_writer.test_connection)
+    return {"job_id": job_id}
 
 
 @app.post("/api/naver/login")
-def naver_login(bg: BackgroundTasks):
-    add_log("🔐 네이버 로그인 창을 여는 중입니다. 노트북 화면에서 직접 로그인해 주세요.")
-    bg.add_task(open_naver_login_window)
+def naver_login_start():
+    def run():
+        res = naver_login.open_login_window()
+        LOGIN.update({"logged_in": bool(res.get("ok")), "checked_at": datetime.now().isoformat(timespec="seconds"),
+                      "note": "" if res.get("ok") else res.get("reason", "")})
+        return res
+    return {"job_id": start_job("naver_login", "네이버 로그인 창", run)}
+
+
+@app.post("/api/naver/check")
+def naver_check():
+    def run():
+        res = naver_login.check_login()
+        LOGIN.update({
+            "logged_in": res.get("logged_in"),
+            "checked_at": res.get("checked_at", ""),
+            "note": res.get("error", ""),
+        })
+        return res
+    return {"job_id": start_job("naver_check", "네이버 로그인 확인", run)}
+
+
+# ---------------------------------------------------------------- 블로그
+class BlogForm(BaseModel):
+    title: str = ""
+    body: str = ""
+    tags: list[str] = []
+    images: list[str] = []
+
+
+@app.post("/api/blog/save")
+def blog_save(form: BlogForm):
+    save_ui_state({"blog_form": form.model_dump()})
     return {"ok": True}
 
 
-@app.post("/api/run/blog")
-def run_blog(req: BlogRunReq, bg: BackgroundTasks):
-    if not req.topic.strip():
-        raise HTTPException(400, "주제를 입력해 주세요.")
-    job_id = f"blog_{int(time.time())}"
-    JOBS[job_id] = {"id": job_id, "type": "blog", "topic": req.topic, "status": "queued"}
-    bg.add_task(_run_blog_job, job_id, req.topic.strip(), req.publish)
-    return {"job_id": job_id}
+class BlogGen(BaseModel):
+    topic: str
+    keywords: str = ""
+    tone: str = "친근한 전문가"
 
 
-@app.post("/api/run/shorts")
-def run_shorts(req: ShortsRunReq, bg: BackgroundTasks):
-    if not req.topic.strip():
-        raise HTTPException(400, "주제를 입력해 주세요.")
-    job_id = f"shorts_{int(time.time())}"
-    JOBS[job_id] = {"id": job_id, "type": "shorts", "topic": req.topic, "status": "queued"}
-    bg.add_task(_run_shorts_job, job_id, req.topic.strip(), req.channel_type)
-    return {"job_id": job_id}
+@app.post("/api/blog/generate")
+def blog_generate(req: BlogGen):
+    def run():
+        post = ai_writer.generate_blog_post(req.topic, req.keywords, req.tone)
+        cur = ui_state().get("blog_form", {})
+        cur.update({"title": post.get("title", ""), "body": post.get("body", ""),
+                    "tags": post.get("tags", []), "photo_notes": post.get("photo_notes", []),
+                    "topic": req.topic})
+        save_ui_state({"blog_form": cur})
+        return post
+    return {"job_id": start_job("blog", "블로그 초안 생성", run)}
 
 
-def _reload_schedule():
-    SCHEDULER.remove_all_jobs()
-    cfg = load_config()
-    if cfg.get("schedule_enabled"):
-        bh, bm = cfg.get("schedule_blog_time", "06:00").split(":")
-        SCHEDULER.add_job(
-            lambda: _run_blog_job(
-                f"sched_blog_{int(time.time())}",
-                "대전 세종 에어컨 청소 전문가가 알려주는 겨울철 실내 공기 관리 팁",
-                cfg.get("blog_mode") == "publish",
-            ),
-            "cron",
-            hour=int(bh),
-            minute=int(bm),
-            id="daily_blog",
-        )
-        add_log(f"⏰ 매일 {bh}:{bm} 블로그 자동 예약 활성화됨")
+class BlogRun(BaseModel):
+    mode: str = "draft"          # draft | manual | publish
+    title: str | None = None
+    body: str | None = None
+    tags: list[str] | None = None
+    images: list[str] | None = None
+    confirm: bool = False
+
+
+@app.post("/api/blog/draft")
+def blog_run(req: BlogRun):
+    form = ui_state().get("blog_form", {})
+    title = (req.title if req.title is not None else form.get("title", "")).strip()
+    body = (req.body if req.body is not None else form.get("body", "")).strip()
+    tags = req.tags if req.tags is not None else form.get("tags", [])
+    images = req.images if req.images is not None else form.get("images", [])
+    _require({"t": title, "b": body}, "t", "b")
+    cfg = config.load_config()
+    if req.mode == "publish" and not (req.confirm and cfg.get("auto", {}).get("blog_draft")):
+        raise HTTPException(400, "바로 발행은 '자동 발행'을 켜고 확인을 눌러야 동작합니다. 지금은 임시저장을 써 주세요.")
+    if req.mode == "publish":
+        logs.log("⚠️ 블로그 '바로 발행'이 요청되었습니다(자동 발행 켜짐).")
+
+    def run():
+        res = naver_blog.write_post(title, body, tags, images, mode=req.mode)
+        LAST["blog"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("blog", "네이버 블로그", run)}
+
+
+# ---------------------------------------------------------------- 플레이스
+class PlaceRun(BaseModel):
+    title: str | None = None
+    body: str | None = None
+    images: list[str] | None = None
+    mode: str = "auto"           # auto | manual
+    generate: bool = False
+    topic: str = ""
+
+
+@app.post("/api/place/post")
+def place_post(req: PlaceRun):
+    form = ui_state().get("place_form", {})
+    title = (req.title if req.title is not None else form.get("title", "")).strip()
+    body = (req.body if req.body is not None else form.get("body", "")).strip()
+    images = req.images if req.images is not None else form.get("images", [])
+
+    def run():
+        nonlocal title, body
+        if req.generate or not title or not body:
+            try:
+                data = ai_writer.generate_place_news(req.topic or "겨울철 난방기 첫 가동 분해세척")
+                title = title or data.get("title", "")
+                body = body or data.get("body", "")
+                save_ui_state({"place_form": {"title": title, "body": body, "tags": data.get("tags", [])}})
+            except Exception as e:
+                logs.log(f"새소식 초안 생성 실패(AI 키 확인): {e}", level="warn")
+        if not title or not body:
+            raise ValueError("새소식 제목·내용이 없습니다. 직접 입력하거나 AI 초안을 만들어 주세요.")
+        res = naver_place.post_news(title, body, images, mode=req.mode)
+        LAST["place"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("place", "스마트플레이스 새소식", run)}
+
+
+@app.post("/api/place/save")
+def place_save(form: BlogForm):
+    save_ui_state({"place_form": form.model_dump()})
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- 클립
+@app.post("/api/clip/upload")
+def clip_upload(video: UploadFile = File(None), video_path: str = Form(""),
+                title: str = Form(""), description: str = Form(""), tags: str = Form(""),
+                mode: str = Form("auto")):
+    saved = video_path
+    if video is not None and video.filename:
+        os.makedirs(paths.UPLOAD_DIR, exist_ok=True)
+        saved = os.path.join(paths.UPLOAD_DIR, f"{int(time.time())}_{os.path.basename(video.filename)}")
+        with open(saved, "wb") as f:
+            f.write(video.file.read())
+
+    def run():
+        res = naver_clip.upload_clip(saved, title, description, [t for t in tags.split(",") if t.strip()], mode=mode)
+        LAST["clip"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("clip", "네이버 클립 업로드", run)}
+
+
+# ---------------------------------------------------------------- 애드포스트
+@app.post("/api/adpost/read")
+def adpost_read():
+    def run():
+        res = naver_adpost.read_adpost()
+        LAST["adpost"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("adpost", "애드포스트 읽기", run)}
+
+
+# ---------------------------------------------------------------- 유튜브
+@app.post("/api/youtube/connect")
+def yt_connect(account: str = Form(...)):
+    def run():
+        return youtube_api.connect(account)
+    return {"job_id": start_job("youtube", f"구글 연결 ({account})", run)}
+
+
+@app.post("/api/youtube/upload")
+def yt_upload(video: UploadFile = File(None), video_path: str = Form(""), account: str = Form(""),
+              meta_json: str = Form("{}"), playlist_id: str = Form("")):
+    saved = video_path
+    if video is not None and video.filename:
+        os.makedirs(paths.UPLOAD_DIR, exist_ok=True)
+        saved = os.path.join(paths.UPLOAD_DIR, f"{int(time.time())}_{os.path.basename(video.filename)}")
+        with open(saved, "wb") as f:
+            f.write(video.file.read())
+    meta = json.loads(meta_json or "{}")
+
+    def run():
+        res = youtube_api.upload(account, saved, meta, playlist_id)
+        LAST["yt_upload"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("yt_upload", "유튜브 예약 업로드", run)}
+
+
+@app.post("/api/youtube/preview")
+def yt_preview(meta_json: str = Form("{}")):
+    return {"payload": youtube_api.preview_payload(json.loads(meta_json or "{}"))}
+
+
+class CommentReq(BaseModel):
+    account: str
+    video_id: str
+    text: str
+
+
+@app.post("/api/youtube/comment")
+def yt_comment(req: CommentReq):
+    def run():
+        res = youtube_api.add_comment(req.account, req.video_id, req.text)
+        LAST["yt_comment"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("yt_comment", "유튜브 댓글", run)}
+
+
+# ---------------------------------------------------------------- 썸네일·쇼츠
+class ThumbReq(BaseModel):
+    text: str
+    photo_path: str = ""
+    ratio: str = "1:1"
+    brand: str = ""
+
+
+@app.post("/api/thumbnail")
+def make_thumb(req: ThumbReq):
+    def run():
+        out = thumbnail.make_thumbnail(req.photo_path, req.text, ratio=req.ratio, brand=req.brand or "반짝반짝홈케어")
+        res = {"ok": True, "path": out}
+        LAST["thumbnail"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("thumbnail", "썸네일 생성", run)}
+
+
+class ShortsReq(BaseModel):
+    topic: str = ""
+    script: dict | None = None
+    voice: str = ""
+
+
+@app.post("/api/shorts")
+def make_shorts(req: ShortsReq):
+    cfg = config.load_config()
+
+    def run():
+        script = req.script
+        if not script:
+            if not req.topic.strip():
+                raise ValueError("주제를 입력하거나 대본을 붙여 넣어 주세요.")
+            script = ai_writer.generate_shorts_script(req.topic)
+        mp4 = shorts_factory.build_shorts_video(script, voice=req.voice or cfg.get("tts_voice", "ko-KR-InJoonNeural"))
+        res = {"ok": True, "mp4": mp4, "title": script.get("title", "")}
+        LAST["shorts"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("shorts", "쇼츠 조립", run)}
+
+
+# ---------------------------------------------------------------- 티스토리·픽블러·틱톡·체험단
+class TistoryReq(BaseModel):
+    title: str = ""
+    body: str = ""
+    tags: list[str] = []
+    images: list[str] = []
+    generate_topic: str = ""
+    mode: str = "semi"
+
+
+@app.post("/api/tistory/publish")
+def tistory_publish(req: TistoryReq):
+    def run():
+        title, body = req.title.strip(), req.body.strip()
+        if req.generate_topic:
+            data = ai_writer.generate_tistory_post(req.generate_topic)
+            title, body = data.get("title", title), data.get("body", body)
+        if not title or not body:
+            raise ValueError("티스토리 원고가 없습니다. AI로 생성하거나 직접 입력해 주세요.")
+        res = tistory.publish_post(title, body, req.tags, req.images, mode=req.mode)
+        LAST["tistory"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("tistory", "티스토리", run)}
+
+
+class PublerReq(BaseModel):
+    text: str
+    media: list[str] = []
+    targets: list[str] = ["인스타그램", "스레드"]
+
+
+@app.post("/api/publer/post")
+def publer_post(req: PublerReq):
+    def run():
+        res = threads_publer.prepare_post(req.text, req.media, req.targets)
+        LAST["publer"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("publer", "Publer 준비", run)}
+
+
+class TikTokReq(BaseModel):
+    video_path: str
+    caption: str = ""
+
+
+@app.post("/api/tiktok/draft")
+def tiktok_send(req: TikTokReq):
+    def run():
+        res = tiktok_draft.send_draft(req.video_path, req.caption)
+        LAST["tiktok"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("tiktok", "틱톡 초안", run)}
+
+
+class BenefitReq(BaseModel):
+    url: str = ""
+    name: str = ""
+    phone: str = ""
+    address: str = ""
+    blog: str = ""
+
+
+@app.post("/api/benefit/apply")
+def benefit(req: BenefitReq):
+    def run():
+        profile = {k: v for k, v in {"name": req.name, "phone": req.phone,
+                                     "address": req.address, "blog": req.blog}.items() if v}
+        res = benefit_apply.fill_application(req.url, profile or None)
+        LAST["benefit"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("benefit", "체험단 신청 준비", run)}
+
+
+# ---------------------------------------------------------------- 점검·리서치
+@app.post("/api/monitor/run")
+def monitor_run():
+    def run():
+        res = monitor.run_all()
+        LAST["monitor"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("monitor", "노출 점검", run)}
+
+
+@app.post("/api/research/run")
+def research_run():
+    def run():
+        res = research.run()
+        LAST["research"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("research", "키워드 리서치", run)}
+
+
+@app.post("/api/daangn/post")
+def daangn_post(req: PlaceRun):
+    form = ui_state().get("daangn_form", {})
+    title = (req.title if req.title is not None else form.get("title", "")).strip()
+    body = (req.body if req.body is not None else form.get("body", "")).strip()
+
+    def run():
+        nonlocal title, body
+        if not title or not body:
+            try:
+                data = ai_writer.generate_place_news(req.topic or "겨울철 난방기 분해세척")
+                title = title or data.get("title", "")
+                body = body or data.get("body", "")
+                save_ui_state({"daangn_form": {"title": title, "body": body}})
+            except Exception as e:
+                logs.log(f"당근 소식 초안 생성 실패: {e}", level="warn")
+        if not title or not body:
+            raise ValueError("당근 소식 제목·내용이 없습니다.")
+        res = daangn.post_news(title, body, req.images or [], mode="auto" if req.mode == "auto" else "manual")
+        LAST["daangn"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("daangn", "당근 소식", run)}
+
+
+# ---------------------------------------------------------------- 루틴 실행
+def execute_item(item_id: str, mode: str = "auto"):
+    """스케줄러·화면의 [실행] 버튼이 같이 쓰는 진입점."""
+    cfg = config.load_config()
+    item = next((i for i in routine.ITEMS if i["id"] == item_id), None)
+    if not item:
+        raise ValueError(f"알 수 없는 항목입니다: {item_id}")
+    semi = mode in ("prepare", "manual") or item["status"] != "auto"
+    blog_mode = "manual" if semi else "publish"
+    result = None
+
+    if item_id == "blog":
+        form = ui_state().get("blog_form", {})
+        if not form.get("title"):
+            data = ai_writer.generate_blog_post("겨울철 난방기 첫 가동, 곰팡이·분진 냄새")
+            form.update({"title": data["title"], "body": data["body"], "tags": data["tags"]})
+            save_ui_state({"blog_form": form})
+        result = naver_blog.write_post(form["title"], form["body"], form.get("tags", []),
+                                       form.get("images", []), mode="draft" if semi else "publish")
+    elif item_id == "place":
+        form = ui_state().get("place_form", {})
+        if not form.get("title"):
+            data = ai_writer.generate_place_news("겨울철 난방기 첫 가동, 곰팡이·분진 냄새")
+            form.update({"title": data["title"], "body": data["body"]})
+            save_ui_state({"place_form": form})
+        result = naver_place.post_news(form["title"], form["body"], form.get("images", []),
+                                       mode="manual" if semi else "auto")
+    elif item_id == "daangn":
+        form = ui_state().get("daangn_form", {})
+        if not form.get("title"):
+            data = ai_writer.generate_place_news("겨울철 난방기 분해세척")
+            form.update({"title": data["title"], "body": data["body"]})
+            save_ui_state({"daangn_form": form})
+        result = daangn.post_news(form["title"], form["body"], form.get("images", []),
+                                  mode="manual" if semi else "auto")
+    elif item_id == "clip":
+        form = ui_state().get("clip_form", {})
+        if not form.get("video_path"):
+            raise ValueError("클립에 올릴 영상이 아직 없습니다. [클립] 탭에서 영상을 골라 주세요.")
+        result = naver_clip.upload_clip(form["video_path"], form.get("title", ""),
+                                        form.get("description", ""), form.get("tags", []),
+                                        mode="manual" if semi else "auto")
+    elif item_id == "adpost":
+        result = naver_adpost.read_adpost()
+    elif item_id == "monitor":
+        result = monitor.run_all()
+    elif item_id == "research":
+        result = research.run()
+    elif item_id == "thumbnail":
+        form = ui_state().get("thumb_form", {})
+        out = thumbnail.make_thumbnail(form.get("photo_path", ""), form.get("text", "겨울 난방기 세척"),
+                                       brand=cfg.get("brand", {}).get("name", ""))
+        result = {"ok": True, "path": out}
+    elif item_id == "shorts":
+        form = ui_state().get("shorts_form", {})
+        script = form.get("script")
+        if not script:
+            if not form.get("topic"):
+                raise ValueError("쇼츠 주제나 대본이 없습니다. [썸네일·쇼츠] 탭에서 준비해 주세요.")
+            script = ai_writer.generate_shorts_script(form["topic"])
+        result = {"ok": True, "mp4": shorts_factory.build_shorts_video(script, cfg.get("tts_voice"))}
+    elif item_id == "tistory":
+        form = ui_state().get("tistory_form", {})
+        title, body = form.get("title", ""), form.get("body", "")
+        if not title:
+            data = ai_writer.generate_tistory_post("겨울철 에어컨·난방기 전기세 절약")
+            title, body = data["title"], data["body"]
+            save_ui_state({"tistory_form": {"title": title, "body": body}})
+        result = tistory.publish_post(title, body, form.get("tags", []), form.get("images", []), mode="semi")
+    elif item_id == "publer":
+        form = ui_state().get("publer_form", {})
+        if not form.get("text"):
+            raise ValueError("Publer에 올릴 문구가 없습니다. [인스타·틱톡] 탭에서 준비해 주세요.")
+        result = threads_publer.prepare_post(form["text"], form.get("media", []))
+    elif item_id == "tiktok":
+        form = ui_state().get("tiktok_form", {})
+        if not form.get("video_path"):
+            raise ValueError("틱톡으로 보낼 영상이 없습니다.")
+        result = tiktok_draft.send_draft(form["video_path"], form.get("caption", ""))
+    elif item_id == "benefit":
+        result = benefit_apply.fill_application()
+    elif item_id == "yt_upload":
+        form = ui_state().get("yt_form", {})
+        if not form.get("video_path"):
+            raise ValueError("업로드할 영상이 없습니다.")
+        if not form.get("account"):
+            raise ValueError("구글 연결 계정을 골라 주세요.")
+        result = youtube_api.upload(form["account"], form["video_path"], form.get("meta", {}),
+                                    form.get("playlist_id", ""))
+    elif item_id == "yt_comment":
+        form = ui_state().get("yt_comment", {})
+        if not (form.get("video_id") and form.get("text")):
+            raise ValueError("댓글을 달 영상 ID와 문구가 없습니다.")
+        result = youtube_api.add_comment(form.get("account", ""), form["video_id"], form["text"])
+
+    LAST[item_id] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": result}
+    return result
+
+
+class ItemRun(BaseModel):
+    item_id: str
+    mode: str = "auto"
+
+
+@app.post("/api/routine/run")
+def routine_run(req: ItemRun):
+    return {"job_id": start_job(req.item_id, f"루틴: {req.item_id}", lambda: execute_item(req.item_id, req.mode))}
+
+
+class RoutineToggle(BaseModel):
+    enabled: bool
+
+
+@app.post("/api/routine/toggle")
+def routine_toggle(req: RoutineToggle):
+    cfg = config.load_config()
+    cfg.setdefault("routine", {})["enabled"] = req.enabled
+    config.save_config({"routine": cfg["routine"]})
+    res = SCHEDULER.apply(config.load_config())
+    logs.log(("▶️" if req.enabled else "⏸️") + f" 하루 루틴 자동 실행 {'켜짐' if req.enabled else '꺼짐'}")
+    return res
+
+
+@app.get("/api/job/{job_id}")
+def job_status(job_id: str):
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(404, "작업을 찾지 못했습니다.")
+    return job
+
+
+# ---------------------------------------------------------------- 시작
+SCHEDULER = RoutineScheduler(execute_item)
 
 
 @app.on_event("startup")
 def on_startup():
-    if not SCHEDULER.running:
-        SCHEDULER.start()
-    _reload_schedule()
-    add_log("🚀 AI Office PC 자동화 공장 준비 완료! (http://127.0.0.1:8787)")
+    logs.log(f"🚀 반짝반짝홈케어 PC 작업실 v{APP_VERSION} 시작 (http://127.0.0.1:8787)")
+    logs.log(f"📁 로그: {paths.LOG_DIR}")
+    try:
+        SCHEDULER.apply()
+    except Exception as e:
+        logs.log(f"스케줄러 시작 실패: {e}", level="warn")
 
+    def _auto_login_check():
+        time.sleep(2)
+        try:
+            res = naver_login.check_login()
+            LOGIN.update({"logged_in": res.get("logged_in"),
+                          "checked_at": res.get("checked_at", ""),
+                          "note": res.get("error", "")})
+        except Exception as e:
+            LOGIN["note"] = str(e)
+    threading.Thread(target=_auto_login_check, daemon=True).start()
 
-HTML_PAGE = """<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI 비서실 PC 자동화 공장</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; background:#0f172a; color:#f1f5f9; margin:0; padding:18px; }
-  .wrap { max-width: 820px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  .sub { color:#94a3b8; font-size: 13px; margin-bottom: 18px; }
-  .card { background:#1e293b; border:1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  .card h2 { font-size: 16px; margin: 0 0 12px; color:#38bdf8; }
-  label { display:block; font-size: 12px; color:#cbd5e1; margin: 8px 0 4px; }
-  input, select { width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#f8fafc; font-size:14px; }
-  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
-  button { padding:11px 16px; border:none; border-radius:9px; font-weight:700; font-size:14px; cursor:pointer; }
-  .btn-primary { background:#0ea5e9; color:#fff; }
-  .btn-green { background:#10b981; color:#fff; }
-  .btn-amber { background:#f59e0b; color:#111827; }
-  .btn-gray { background:#475569; color:#fff; }
-  .logs { background:#020617; border:1px solid #1e293b; border-radius:10px; padding:12px; height:220px; overflow-y:auto; font-family:monospace; font-size:12px; line-height:1.55; color:#a7f3d0; white-space:pre-wrap; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>🤖 AI 비서실 · 노트북 24시간 자동화 공장</h1>
-  <div class="sub">버튼 한 번으로 블로그 작성/등록, 쇼츠 음성·영상 조립까지 무료로 자동 처리합니다.</div>
-
-  <div class="card">
-    <h2>1. 기본 연결 설정 (최초 1회)</h2>
-    <label>AI API 주소 (APInex / OpenAI 호환)</label>
-    <input id="baseUrl" placeholder="https://api.apinex.bond/v1">
-    <label>AI API 키</label>
-    <input id="apiKey" type="password" placeholder="API 키 입력">
-    <label>모델명</label>
-    <input id="model" placeholder="gpt-4o-mini">
-    <label>무료 성우(TTS) 목소리</label>
-    <select id="voice">
-      <option value="ko-KR-InJoonNeural">남성 - 인준 (차분·신뢰감)</option>
-      <option value="ko-KR-SunHiNeural">여성 - 선희 (또렷·밝음)</option>
-    </select>
-    <div class="row">
-      <button class="btn-primary" onclick="saveCfg()">설정 저장</button>
-      <button class="btn-amber" onclick="naverLogin()">🔐 네이버 로그인 연결 (최초 1회)</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>2. 네이버 블로그 원클릭 자동 작성</h2>
-    <label>블로그 주제</label>
-    <input id="blogTopic" placeholder="예: 대전 유성구 아파트 시스템에어컨 청소 시기 및 비용 총정리">
-    <div class="row">
-      <button class="btn-green" onclick="runBlog(false)">📝 글 생성 + 네이버 임시저장</button>
-      <button class="btn-primary" onclick="runBlog(true)">🚀 글 생성 + 바로 발행</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>3. 유튜브 쇼츠 원클릭 공장 (대본 → 무료음성 → MP4 완성)</h2>
-    <label>쇼츠 주제</label>
-    <input id="shortsTopic" placeholder="예: 겨울철 난방비 아끼는 보일러 외출모드 진실">
-    <div class="row">
-      <button class="btn-green" onclick="runShorts()">🎬 쇼츠 1편 즉시 제작 (output 폴더 저장)</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>4. 실시간 작업 로그</h2>
-    <div id="logs" class="logs">로딩 중...</div>
-  </div>
-</div>
-
-<script>
-async function loadStatus() {
-  try {
-    const r = await fetch('/api/status');
-    const d = await r.json();
-    document.getElementById('logs').textContent = (d.logs || []).join('\\n');
-    const l = document.getElementById('logs');
-    l.scrollTop = l.scrollHeight;
-    if (!window._cfgLoaded && d.config) {
-      document.getElementById('baseUrl').value = d.config.llm_base_url || '';
-      document.getElementById('apiKey').value = d.config.llm_api_key || '';
-      document.getElementById('model').value = d.config.llm_model || '';
-      document.getElementById('voice').value = d.config.tts_voice || 'ko-KR-InJoonNeural';
-      window._cfgLoaded = true;
-    }
-  } catch (e) {}
-}
-async function saveCfg() {
-  await fetch('/api/config', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({
-      llm_base_url: document.getElementById('baseUrl').value,
-      llm_api_key: document.getElementById('apiKey').value,
-      llm_model: document.getElementById('model').value,
-      tts_voice: document.getElementById('voice').value
-    })
-  });
-  alert('설정이 저장되었습니다!');
-}
-async function naverLogin() {
-  await fetch('/api/naver/login', {method:'POST'});
-  alert('노트북 화면에 네이버 로그인 창이 열립니다. 로그인 후 창을 닫아주세요.');
-}
-async function runBlog(publish) {
-  const topic = document.getElementById('blogTopic').value;
-  if (!topic) return alert('블로그 주제를 입력해 주세요.');
-  await fetch('/api/run/blog', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({topic, publish})
-  });
-}
-async function runShorts() {
-  const topic = document.getElementById('shortsTopic').value;
-  if (!topic) return alert('쇼츠 주제를 입력해 주세요.');
-  await fetch('/api/run/shorts', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({topic})
-  });
-}
-loadStatus();
-setInterval(loadStatus, 2000);
-</script>
-</body>
-</html>
-"""
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8787)
+    uvicorn.run(app, host="127.0.0.1", port=8787, log_level="warning")

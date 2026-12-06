@@ -1,0 +1,16 @@
+{
+  "updated": "2026-12-06",
+  "note": "유튜브 10채널. channel_id는 2026-12-06에 각 채널 공개 페이지에서 확인한 값입니다. account는 구글 로그인 계정 이름표입니다(토큰은 이 PC에만 저장).",
+  "channels": [
+    {"name": "마음뭉클", "handle": "@마음뭉클", "channel_id": "UCADUcesr46DDcPgIGE25WeQ", "account": "free087809", "reference": true},
+    {"name": "1분컷시네마", "handle": "@1mincinema_kr", "channel_id": "UChxnTOBoPJQVVKgWFfowQTQ", "account": "free087809", "reference": true},
+    {"name": "원피스극장", "handle": "@onepiecegeukjang", "channel_id": "UCE5iGWhKJslhxbnOU8heUDQ", "account": "free087809", "reference": true},
+    {"name": "명품실속상회", "handle": "@myeongpumsilsok", "channel_id": "UCXMixKlrUQukQ7gBFunEBow", "account": "free087809", "reference": true},
+    {"name": "웹툰극장", "handle": "@webtoongeukjang", "channel_id": "UCnw1w0TVjNCe8YdDhdfgC8A", "account": "free816623", "reference": true},
+    {"name": "유자몽만물", "handle": "@유자몽만물", "channel_id": "UC3wVd7Vv91EN4HzSFFYJwjw", "account": "free816623", "reference": true},
+    {"name": "인생 한 페이지", "handle": "@인생한페이지-d3m", "channel_id": "UC7dBNmTKSHmvakPARF5H3wA", "account": "free260902", "reference": true},
+    {"name": "오늘의 30초 이슈", "handle": "@30secissue", "channel_id": "UC2mT1B4pdlVQNxDcCt5s63g", "account": "free260902", "reference": true},
+    {"name": "Warm Note Café", "handle": "@WarmNoteCafeBGM", "channel_id": "UCRf7eFxYkuvi69SbqhGEB4w", "account": "free12310124", "reference": true},
+    {"name": "Velvet Lyric Café", "handle": "@VelvetLyricCafe", "channel_id": "UCuvOzA_rx76I6DplDOgqZHA", "account": "free12310124", "reference": true}
+  ]
+}

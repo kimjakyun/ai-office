@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>반짝반짝홈케어 PC 작업실 v2.0</title>
+<style>
+  :root{
+    --blue:#1f6feb; --blue-dark:#1550b8; --blue-soft:#e8f0fe;
+    --ink:#14202b; --muted:#5b6b7c; --line:#e3e8ef; --bg:#f6f8fb; --card:#ffffff;
+    --green:#0f7b45; --green-soft:#e4f5ec; --amber:#a15c00; --amber-soft:#fdf1dc;
+    --red:#b3261e; --red-soft:#fce8e6; --gray:#5f6b7a; --gray-soft:#eef1f5;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:17px; line-height:1.55;}
+  h1{font-size:26px;margin:0}
+  h2{font-size:20px;margin:0 0 10px}
+  h3{font-size:18px;margin:0 0 8px}
+  p{margin:0 0 10px}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 18px 60px}
+  .muted{color:var(--muted);font-size:15px}
+  .small{font-size:14px}
+  .top{display:flex;align-items:center;gap:14px;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{font-size:34px;line-height:1}
+  .sub{color:var(--muted);font-size:15px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}
+  .badge.auto{background:var(--green-soft);color:var(--green)}
+  .badge.semi{background:var(--blue-soft);color:var(--blue-dark)}
+  .badge.blocked{background:var(--red-soft);color:var(--red)}
+  .badge.pending{background:var(--gray-soft);color:var(--gray)}
+  .badge.preview{background:#fff4d6;color:#7a5200;border:1px solid #f2d79b}
+  .badge.hold{background:var(--amber-soft);color:var(--amber)}
+  .notice{background:#fff8e6;border:1px solid #f3dd9f;border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:15px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .statusbar{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dot{width:12px;height:12px;border-radius:50%;background:#b0b8c2;display:inline-block}
+  .dot.on{background:#12b76a}.dot.off{background:#e04b3a}.dot.unknown{background:#f0b429}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;
+    padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:#c3cfdd}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.primary:hover{background:var(--blue-dark)}
+  .btn.go{background:#0b7a4b;border-color:#0b7a4b;color:#fff}
+  .btn.small{padding:8px 12px;font-size:15px;border-radius:10px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:8px;margin:16px 0 14px;position:sticky;top:0;z-index:5}
+  .tab{border:0;background:transparent;color:var(--muted);font-weight:700;font-size:16px;
+    padding:10px 14px;border-radius:10px;cursor:pointer;font-family:inherit}
+  .tab.active{background:var(--blue-soft);color:var(--blue-dark)}
+  .pane{display:none}.pane.active{display:block}
+  .counts-row{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{padding:7px 12px;border-radius:999px;font-size:15px;font-weight:700;background:var(--gray-soft);color:var(--gray)}
+  .pill.auto{background:var(--green-soft);color:var(--green)}
+  .pill.semi{background:var(--blue-soft);color:var(--blue-dark)}
+  .pill.blocked{background:var(--red-soft);color:var(--red)}
+  .rlist{margin-top:6px}
+  .rhead,.ritem{display:grid;grid-template-columns:64px 1.25fr 96px 1.45fr 108px;gap:10px;align-items:center}
+  .rhead{padding:6px 8px;color:var(--muted);font-size:14px;border-bottom:1px solid var(--line)}
+  .ritem{padding:12px 8px;border-bottom:1px solid var(--line)}
+  .ritem:last-child{border-bottom:0}
+  .rtime{font-weight:700;color:var(--blue-dark)}
+  .rname b{font-size:17px}
+  .rreason{font-size:14px}
+  .ract{text-align:right}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:15px;font-weight:700;margin-bottom:6px}
+  input[type=text],input[type=password],input[type=number],input[type=datetime-local],textarea,select{
+    width:100%;border:1px solid #ccd6e0;border-radius:10px;padding:11px 12px;font-size:16px;
+    font-family:inherit;background:#fff;color:var(--ink)}
+  textarea{min-height:120px;resize:vertical;line-height:1.6}
+  textarea.tall{min-height:300px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .switch{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}
+  .switch:last-child{border-bottom:0}
+  .switch input{width:22px;height:22px}
+  .switch .lab{flex:1}
+  table{width:100%;border-collapse:collapse;font-size:16px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:14px;font-weight:700}
+  .ok{color:var(--green);font-weight:700}.warn{color:var(--amber);font-weight:700}.na{color:var(--gray);font-weight:700}
+  .logs{background:#0f1720;color:#d7e3ee;border-radius:12px;padding:14px;height:240px;overflow:auto;
+    font-family:Consolas,"D2Coding",monospace;font-size:14px;line-height:1.65;white-space:pre-wrap}
+  .logs .t{color:#7fb2e5}
+  .logs .e{color:#ff9e8a}
+  .logs .w{color:#ffd479}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#14202b;color:#fff;
+    padding:12px 18px;border-radius:12px;font-size:16px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw}
+  .toast.show{opacity:1}
+  .kv{display:flex;gap:10px;flex-wrap:wrap}
+  .kv > div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px}
+  .hint{background:var(--blue-soft);border-radius:12px;padding:12px 14px;font-size:15px;color:#173f7a}
+  .preview-img{max-width:280px;border-radius:12px;border:1px solid var(--line);display:block;margin-top:10px}
+  .thumb-ph{width:280px;height:280px;border-radius:12px;border:1px dashed #c3cfdd;background:
+    linear-gradient(135deg,#dbe7f5,#f6f9fd);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+  .filelist{font-size:14px;color:var(--muted);margin-top:6px;word-break:break-all}
+  .sep{height:1px;background:var(--line);margin:16px 0}
+  .status-line{font-size:15px}
+  @media (max-width:900px){
+    .statusbar,.grid2,.grid3{grid-template-columns:1fr}
+    .rhead{display:none}
+    .ritem{grid-template-columns:52px 1fr 88px;grid-auto-rows:auto}
+    .rreason{grid-column:2 / span 2}
+    .ract{grid-column:3;grid-row:1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="logo">🧽</span>
+      <div>
+        <h1>반짝반짝홈케어 PC 작업실 <span class="small muted" id="verText">v2.0</span></h1>
+        <div class="sub">대전·세종 에어컨·냉난방기 분해세척 · 하루 운영을 이 노트북에서</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="badge preview" id="previewBadge" hidden>미리보기</span>
+      <span class="muted small" id="nowText"></span>
+    </div>
+  </header>
+
+  <div class="notice" id="previewNote" hidden>
+    <b>이 화면은 미리보기입니다.</b> 실제 프로그램은 노트북에서 <b>시작하기.bat</b>을 더블클릭해 실행하고
+    브라우저에서 <b>http://127.0.0.1:8787</b> 을 열면 됩니다. 여기 버튼은 화면 확인용이라 실제로 실행되지 않습니다.
+  </div>
+
+  <section class="statusbar">
+    <div class="card">
+      <div class="row">
+        <span class="dot unknown" id="loginDot"></span>
+        <b style="font-size:18px">네이버 로그인</b>
+        <span class="status-line" id="loginText">확인 중…</span>
+      </div>
+      <div class="muted small" id="loginWhen"></div>
+      <div class="btns">
+        <button class="btn primary" onclick="naverLogin()">네이버 로그인 / 다시 로그인</button>
+        <button class="btn" onclick="naverCheck()">로그인 유지 확인</button>
+      </div>
+      <div class="muted small" style="margin-top:8px">비밀번호는 저장하지 않습니다. 이 PC의 브라우저 프로필에만 로그인 상태가 남습니다.</div>
+    </div>
+    <div class="card">
+      <h2>오늘 한 일</h2>
+      <div class="counts-row" id="countsRow"></div>
+      <div class="muted small" id="routineHint" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="routine">하루 루틴</button>
+    <button class="tab" data-tab="blog">블로그</button>
+    <button class="tab" data-tab="place">플레이스</button>
+    <button class="tab" data-tab="clip">클립</button>
+    <button class="tab" data-tab="youtube">유튜브</button>
+    <button class="tab" data-tab="social">인스타·틱톡</button>
+    <button class="tab" data-tab="adpost">애드포스트</button>
+    <button class="tab" data-tab="shorts">썸네일·쇼츠</button>
+    <button class="tab" data-tab="monitor">모니터링</button>
+    <button class="tab" data-tab="settings">설정</button>
+  </nav>
+
+  <!-- ================= 하루 루틴 ================= -->
+  <section class="pane active" id="pane-routine">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">하루 루틴 <span class="muted small">(매일 05:00 시작)</span></h2>
+        <div class="row">
+          <button class="btn small" onclick="runMonitor()">노출 점검</button>
+          <button class="btn small" onclick="runResearch()">키워드 리서치</button>
+          <button class="btn small" onclick="toggleRoutine()" id="routineToggle">루틴 자동 켜기</button>
+        </div>
+      </div>
+      <p class="muted" style="margin:4px 0 10px">이 프로그램이 하는 일: 네이버 블로그·새소식·클립, 티스토리, 유튜브 10채널, 인스타·틱톡,
+        애드포스트 확인, 노출 점검·키워드 리서치·썸네일·영상 조립까지 — 하루 루틴 15개를 이 노트북에서 처리합니다.</p>
+      <div class="counts-row" id="routineCounts" style="margin:12px 0 6px"></div>
+      <div class="muted small" id="routineSummaryNote"></div>
+      <div class="rlist" id="routineList"></div>
+    </div>
+
+    <div class="card">
+      <h3>자동으로 할 수 없는 것 (사유)</h3>
+      <div id="blockedList"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">실행 로그</h3>
+        <span class="muted small" id="logPath"></span>
+      </div>
+      <div class="logs" id="logBox">로그를 불러오는 중…</div>
+    </div>
+  </section>
+
+  <!-- ================= 블로그 ================= -->
+  <section class="pane" id="pane-blog">
+    <div class="card">
+      <h2>네이버 블로그</h2>
+      <p class="muted">AI로 초안을 만들고, 스마트에디터에 넣은 뒤 <b>임시저장</b>까지 합니다.
+        발행은 폰이나 PC에서 사장님이 확인하고 눌러 주세요. (하루 1편 상한)</p>
+      <div class="grid2">
+        <div class="field"><label>주제</label><input type="text" id="blogTopic" placeholder="예: 대전 유성구 아파트 시스템에어컨 청소 시기"></div>
+        <div class="field"><label>키워드 (선택)</label><input type="text" id="blogKeywords" placeholder="예: 대전시스템에어컨청소, 분해세척"></div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" onclick="blogGenerate()">AI 초안 만들기</button>
+        <button class="btn" onclick="blogSave()">입력 저장</button>
+      </div>
+      <div class="sep"></div>
+      <div class="field"><label>제목 (25자 안팎)</label><input type="text" id="blogTitle"></div>
+      <div class="field"><label>본문 (공백 제외 1,500자 안팎 · [사진 1] 위치 표기)</label>
+        <textarea id="blogBody" class="tall"></textarea>
+        <div class="muted small" id="blogCount"></div></div>
+      <div class="field"><label>태그 10개 (# 없이, 쉼표로 구분)</label><input type="text" id="blogTags"></div>
+      <div class="field"><label>사진 (여러 장 선택)</label>
+        <input type="file" id="blogFiles" multiple accept="image/*">
+        <div class="filelist" id="blogFilesList"></div></div>
+      <div class="btns">
+        <button class="btn go" onclick="blogRun('draft')">임시저장 (권장)</button>
+        <button class="btn" onclick="blogRun('manual')">발행 화면 열고 마지막만 내가</button>
+      </div>
+      <div class="muted small" id="blogLast" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ================= 플레이스 ================= -->
+  <section class="pane" id="pane-place">
+    <div class="card">
+      <h2>스마트플레이스 새소식</h2>
+      <p class="muted">관리자 11782012 · 공개 플레이스 2047663721 (반짝반짝홈케어). 하루 1건 상한.</p>
+      <div class="grid2">
+        <div class="field"><label>제목</label><input type="text" id="placeTitle"></div>
+        <div class="field"><label>AI 초안 주제 (선택)</label><input type="text" id="placeTopic" placeholder="예: 난방기 첫 가동, 곰팡이·분진 냄새"></div>
+      </div>
+      <div class="field"><label>내용</label><textarea id="placeBody"></textarea></div>
+      <div class="field"><label>사진 1~2장</label><input type="file" id="placeFiles" multiple accept="image/*">
+        <div class="filelist" id="placeFilesList"></div></div>
+      <div class="btns">
+        <button class="btn primary" onclick="placeGenerate()">AI 초안 만들기</button>
+        <button class="btn go" onclick="placeRun('auto')">자동 게시</button>
+        <button class="btn" onclick="placeRun('manual')">화면 열고 마지막만 내가</button>
+      </div>
+      <div class="muted small" id="placeLast" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ================= 클립 ================= -->
+  <section class="pane" id="pane-clip">
+    <div class="card">
+      <h2>네이버 클립</h2>
+      <p class="muted">영상 파일을 골라 제목·설명·태그를 넣고 클립 크리에이터에 올립니다.</p>
+      <div class="field"><label>영상 파일</label><input type="file" id="clipFile" accept="video/*"></div>
+      <div class="grid2">
+        <div class="field"><label>제목</label><input type="text" id="clipTitle"></div>
+        <div class="field"><label>태그 (쉼표)</label><input type="text" id="clipTags" placeholder="에어컨청소, 대전"></div>
+      </div>
+      <div class="field"><label>설명</label><textarea id="clipDesc"></textarea></div>
+      <div class="btns"><button class="btn go" onclick="clipUpload()">클립 업로드</button></div>
+      <div class="muted small" id="clipLast" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ================= 유튜브 ================= -->
+  <section class="pane" id="pane-youtube">
+    <div class="card">
+      <h2>유튜브 10채널</h2>
+      <p class="muted">YouTube Data API로 예약 업로드합니다. 구글 OAuth 연결이 필요합니다(계정별 1회).</p>
+      <div id="ytChannels"></div>
+      <div class="sep"></div>
+      <div class="grid3">
+        <div class="field"><label>계정</label><input type="text" id="ytAccount" placeholder="free087809"></div>
+        <div class="field"><label>OAuth 클라이언트 JSON 경로</label><input type="text" id="ytSecret" placeholder="C:\\Users\\...\\client_secret.json"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn" onclick="ytConnect()">구글 연결</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>예약 업로드</h3>
+      <div class="field"><label>영상 파일</label><input type="file" id="ytFile" accept="video/*"></div>
+      <div class="grid2">
+        <div class="field"><label>제목</label><input type="text" id="ytTitle"></div>
+        <div class="field"><label>예약 시각 (비우면 비공개 업로드)</label><input type="datetime-local" id="ytWhen"></div>
+      </div>
+      <div class="field"><label>설명</label><textarea id="ytDesc"></textarea></div>
+      <div class="grid3">
+        <div class="field"><label>태그 (쉼표)</label><input type="text" id="ytTags"></div>
+        <div class="field"><label>재생목록 ID (선택)</label><input type="text" id="ytPlaylist"></div>
+        <div class="field"><label>계정</label><input type="text" id="ytAccountUpload" placeholder="free087809"></div>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <label class="row small"><input type="checkbox" id="ytKids"> 아동용(madeForKids)</label>
+        <label class="row small"><input type="checkbox" id="ytAltered" checked> AI 생성·변형 콘텐츠 고지</label>
+      </div>
+      <div class="btns">
+        <button class="btn" onclick="ytPreview()">요청 본문 미리보기</button>
+        <button class="btn go" onclick="ytUpload()">예약 업로드</button>
+      </div>
+      <pre class="logs" id="ytPreviewBox" style="height:auto;max-height:220px;margin-top:10px" hidden></pre>
+    </div>
+    <div class="card">
+      <h3>첫 댓글</h3>
+      <p class="muted small">댓글 등록은 API로 자동입니다. <b>고정(pin)</b>은 YouTube API에 기능이 없어 스튜디오에서 한 번 눌러야 합니다.</p>
+      <div class="grid3">
+        <div class="field"><label>계정</label><input type="text" id="ytCommentAccount" placeholder="free816623"></div>
+        <div class="field"><label>영상 ID</label><input type="text" id="ytVideoId" placeholder="예: DgcbZ1DH45V"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn" onclick="ytComment()">댓글 등록</button></div>
+      </div>
+      <div class="field"><label>댓글 내용</label><textarea id="ytCommentText"></textarea></div>
+    </div>
+  </section>
+
+  <!-- ================= 인스타·틱톡 ================= -->
+  <section class="pane" id="pane-social">
+    <div class="card">
+      <h2>인스타그램 릴스·스레드 (Publer)</h2>
+      <p class="muted">Publer는 공식 API가 없어 브라우저로 접근합니다. 문구·미디어까지 넣고 <b>게시 버튼만</b> 사장님이 누릅니다.</p>
+      <div class="field"><label>게시 문구</label><textarea id="publerText"></textarea></div>
+      <div class="field"><label>미디어</label><input type="file" id="publerFiles" multiple accept="image/*,video/*">
+        <div class="filelist" id="publerFilesList"></div></div>
+      <div class="btns"><button class="btn primary" onclick="publerPrepare()">Publer 준비</button></div>
+    </div>
+    <div class="card">
+      <h2>틱톡 받은편지함 초안 (@free816623)</h2>
+      <p class="muted">영상과 문구를 받은편지함으로 보내면 폰에서 이어서 올릴 수 있습니다.</p>
+      <div class="grid2">
+        <div class="field"><label>영상 파일</label><input type="file" id="tiktokFile" accept="video/*"></div>
+        <div class="field"><label>문구</label><input type="text" id="tiktokCaption"></div>
+      </div>
+      <div class="btns"><button class="btn go" onclick="tiktokSend()">받은편지함으로 보내기</button></div>
+    </div>
+    <div class="card">
+      <h2>무료 체험단 신청 준비</h2>
+      <p class="muted">신청 폼을 채워 두고, 제출은 사장님이 확인 후 누릅니다(개인정보·약관 동의).</p>
+      <div class="grid2">
+        <div class="field"><label>신청 페이지 주소</label><input type="text" id="benefitUrl" placeholder="https://www.tqueens.com/..."></div>
+        <div class="field"><label>이름/업체명</label><input type="text" id="benefitName" value="반짝반짝홈케어"></div>
+        <div class="field"><label>연락처</label><input type="text" id="benefitPhone" value="010-3430-6000"></div>
+        <div class="field"><label>블로그 주소</label><input type="text" id="benefitBlog" value="https://blog.naver.com/free4253"></div>
+      </div>
+      <div class="btns"><button class="btn primary" onclick="benefitApply()">신청 폼 채우기</button></div>
+    </div>
+  </section>
+
+  <!-- ================= 애드포스트 ================= -->
+  <section class="pane" id="pane-adpost">
+    <div class="card">
+      <h2>네이버 애드포스트 <span class="badge hold" id="adpostDemo" hidden>미리보기용 예시 값</span></h2>
+      <p class="muted">로그인 세션으로 수익·검수 상태를 <b>읽기만</b> 합니다. 쓰기 동작은 없습니다.</p>
+      <div class="btns"><button class="btn primary" onclick="adpostRead()">지금 읽기</button></div>
+      <div class="sep"></div>
+      <div id="adpostBox"><div class="muted">아직 읽지 않았습니다.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= 썸네일·쇼츠 ================= -->
+  <section class="pane" id="pane-shorts">
+    <div class="card">
+      <h2>썸네일 만들기 (1080×1080)</h2>
+      <p class="muted">사진 위에 굵은 고딕 + 검정 외곽선 큰 글씨. 핵심 4~8자, 최대 2줄, 위쪽 50%에 배치합니다.</p>
+      <div class="grid2">
+        <div class="field"><label>큰 글씨 (4~8자)</label><input type="text" id="thumbText" placeholder="예: 난방기 곰팡이"></div>
+        <div class="field"><label>비율</label>
+          <select id="thumbRatio"><option value="1:1">정사각 1080×1080</option><option value="16:9">가로 1280×720</option></select></div>
+      </div>
+      <div class="field"><label>사진</label><input type="file" id="thumbFile" accept="image/*"></div>
+      <div class="btns"><button class="btn go" onclick="makeThumb()">썸네일 생성</button></div>
+      <div id="thumbPreview"></div>
+    </div>
+    <div class="card">
+      <h2>영상 조립 (컷편집·자막·TTS)</h2>
+      <p class="muted">대본 → Edge TTS 음성 → 9:16 MP4. 이 조립은 이 PC에서 무료로 돕니다.</p>
+      <div class="field"><label>주제 (대본 자동 생성)</label><input type="text" id="shortsTopic" placeholder="예: 겨울철 난방비 아끼는 보일러 외출모드"></div>
+      <div class="btns"><button class="btn go" onclick="makeShorts()">쇼츠 조립</button></div>
+      <div class="muted small" id="shortsLast" style="margin-top:8px"></div>
+      <div class="sep"></div>
+      <h3>이 조립에서 자동으로 못 하는 것</h3>
+      <div id="blockedShorts"></div>
+    </div>
+  </section>
+
+  <!-- ================= 모니터링 ================= -->
+  <section class="pane" id="pane-monitor">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">노출 점검 (16곳)</h2>
+        <div class="row">
+          <button class="btn primary" onclick="runMonitor()">점검 실행</button>
+          <button class="btn" onclick="runResearch()">키워드 리서치</button>
+        </div>
+      </div>
+      <p class="muted">공개 페이지만 읽습니다(쓰기 없음). 플레이스·블로그·티스토리·유튜브 10채널·홈페이지·카카오맵·애드포스트.</p>
+      <div id="monitorBox"><div class="muted">아직 점검하지 않았습니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>오늘의 키워드·레퍼런스</h3>
+      <div id="researchBox"><div class="muted">아직 리서치하지 않았습니다.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= 설정 ================= -->
+  <section class="pane" id="pane-settings">
+    <div class="card">
+      <h2>AI 연결</h2>
+      <div class="grid3">
+        <div class="field"><label>API 주소</label><input type="text" id="llmBase"></div>
+        <div class="field"><label>API 키 (이 PC에만 저장)</label><input type="password" id="llmKey" placeholder="sk-…"></div>
+        <div class="field"><label>모델</label><input type="text" id="llmModel"></div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" onclick="saveConfig()">설정 저장</button>
+        <button class="btn" onclick="testLlm()">AI 연결 테스트</button>
+      </div>
+      <div class="muted small" id="llmHint"></div>
+    </div>
+
+    <div class="card">
+      <h2>계정·상호</h2>
+      <div class="grid3">
+        <div class="field"><label>업체명</label><input type="text" id="brandName"></div>
+        <div class="field"><label>연락처</label><input type="text" id="brandPhone"></div>
+        <div class="field"><label>네이버 블로그 ID</label><input type="text" id="naverBlogId"></div>
+        <div class="field"><label>플레이스 관리자 번호</label><input type="text" id="placeManagerId"></div>
+        <div class="field"><label>플레이스 공개 ID</label><input type="text" id="placeId"></div>
+        <div class="field"><label>당근 비즈프로필 ID</label><input type="text" id="daangnId"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>하루 블로그 상한</label><input type="number" id="capBlog" min="1" max="5"></div>
+        <div class="field"><label>하루 새소식 상한</label><input type="number" id="capPlace" min="1" max="5"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>자동 실행 스위치</h2>
+      <p class="muted small">기본은 모두 꺼짐입니다. 켜면 그 항목만 예약 시각에 자동으로 돕니다. (읽기 작업은 켜 둠)</p>
+      <div id="autoSwitches"></div>
+    </div>
+
+    <div class="card">
+      <h2>안전 기본값</h2>
+      <ul class="muted" style="margin:0;padding-left:20px">
+        <li>네이버·당근·픽블러 쓰기 작업은 <b>기본이 '미리보기 후 사람이 확인'</b>입니다.</li>
+        <li>하루 발행 상한: 블로그 1편 · 새소식 1건.</li>
+        <li>모든 실행은 화면과 <b>logs/</b> 파일에 남습니다.</li>
+        <li>로그인 비밀번호·API 키는 이 PC 밖으로 나가지 않습니다. (깃허브에도 안 올라감)</li>
+        <li>셀렉터가 맞지 않으면 <b>화면 캡처</b>를 logs/screenshots 에 남깁니다.</li>
+      </ul>
+      <div class="muted small" id="pathInfo" style="margin-top:10px"></div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PREVIEW = true;
+const DEMO = {
+ "version": "2.0",
+ "now": "2026-12-06 (일) 17:53",
+ "preview": true,
+ "login": {
+  "logged_in": false,
+  "checked_at": "12-06 17:52",
+  "note": "노트북에서 아직 네이버 로그인을 하지 않았습니다"
+ },
+ "config": {
+  "llm": {
+   "base_url": "https://api.apinex.bond/v1",
+   "model": "gpt-4o-mini",
+   "api_key": "sk-ab••••••7f2c",
+   "has_key": true
+  },
+  "brand": {
+   "name": "반짝반짝홈케어",
+   "phone": "010-3430-6000",
+   "region": "대전·세종"
+  },
+  "naver": {
+   "blog_id": "free4253",
+   "place_manager_id": "11782012",
+   "place_id": "2047663721"
+  },
+  "daangn": {
+   "business_id": "3054118"
+  },
+  "limits": {
+   "blog_per_day": 1,
+   "place_per_day": 1
+  },
+  "youtube": {
+   "client_secret_path": ""
+  },
+  "auto": {
+   "blog_draft": false,
+   "place_news": false,
+   "daangn_news": false,
+   "tistory_publish": false,
+   "youtube_upload": false,
+   "youtube_comment": false,
+   "clip_upload": false,
+   "publer_post": false,
+   "tiktok_draft": false,
+   "adpost_read": true,
+   "monitor": true,
+   "research": true,
+   "thumbnail": true,
+   "shorts_build": false,
+   "benefit_apply": false
+  }
+ },
+ "routine": {
+  "items": [
+   {
+    "id": "blog",
+    "no": 1,
+    "time": "05:00",
+    "name": "네이버 블로그 글 1편",
+    "desc": "AI 초안 → 임시저장까지 자동, 발행은 사장님 확인",
+    "status": "semi",
+    "reason": "발행은 정책상 사장님 확인 후 (기본 임시저장)",
+    "module": "naver_blog",
+    "verified": false,
+    "auto_key": "blog_draft",
+    "api": "/api/blog/draft",
+    "running": false,
+    "last": {
+     "at": "12-06 05:06"
+    }
+   },
+   {
+    "id": "place",
+    "no": 2,
+    "time": "05:20",
+    "name": "스마트플레이스 새소식 1건",
+    "desc": "제목·본문·사진 1~2장으로 새소식 게시",
+    "status": "auto",
+    "reason": "첫 네이버 로그인 후 자동",
+    "module": "naver_place",
+    "verified": false,
+    "auto_key": "place_news",
+    "api": "/api/place/post",
+    "running": false,
+    "last": {
+     "at": "12-06 05:21"
+    }
+   },
+   {
+    "id": "daangn",
+    "no": 3,
+    "time": "05:30",
+    "name": "당근 비즈프로필 소식 1건",
+    "desc": "동네 소식 게시 (비즈프로필 ID 3054118)",
+    "status": "auto",
+    "reason": "당근 로그인 세션이 살아 있을 때 자동 · 만료되면 반자동",
+    "module": "daangn",
+    "verified": false,
+    "auto_key": "daangn_news",
+    "api": "/api/daangn/post",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "tistory",
+    "no": 4,
+    "time": "05:40",
+    "name": "티스토리 '가전백과' 원고",
+    "desc": "원고 1편을 에디터에 넣고 발행 화면까지",
+    "status": "semi",
+    "reason": "발행 버튼은 사장님 확인 후",
+    "module": "tistory",
+    "verified": false,
+    "auto_key": "tistory_publish",
+    "api": "/api/tistory/publish",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "yt_upload",
+    "no": 5,
+    "time": "06:00",
+    "name": "유튜브 10채널 예약 업로드",
+    "desc": "제목·설명·태그·재생목록·AI 고지까지 YouTube API로",
+    "status": "auto",
+    "reason": "구글 OAuth 연결 후 자동 (API 키 입력 필요)",
+    "module": "youtube_api",
+    "verified": false,
+    "auto_key": "youtube_upload",
+    "api": "/api/youtube/upload",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "yt_comment",
+    "no": 6,
+    "time": "06:10",
+    "name": "유튜브 고정댓글",
+    "desc": "댓글 등록은 API로 자동, '고정'은 스튜디오에서 한 번",
+    "status": "semi",
+    "reason": "YouTube API에 '고정' 기능이 없어 마지막 클릭은 사장님",
+    "module": "youtube_api",
+    "verified": true,
+    "auto_key": "youtube_comment",
+    "api": "/api/youtube/comment",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "clip",
+    "no": 7,
+    "time": "06:20",
+    "name": "네이버 클립 업로드",
+    "desc": "영상 + 제목·설명·태그 입력 후 업로드",
+    "status": "auto",
+    "reason": "네이버 로그인 세션이 살아 있을 때 자동",
+    "module": "naver_clip",
+    "verified": false,
+    "auto_key": "clip_upload",
+    "api": "/api/clip/upload",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "publer",
+    "no": 8,
+    "time": "06:30",
+    "name": "인스타 릴스·스레드 게시",
+    "desc": "Publer에 예약/게시 준비까지",
+    "status": "semi",
+    "reason": "Publer 공식 API 미제공 → 브라우저 자동화, 마지막 게시는 사장님 확인",
+    "module": "threads_publer",
+    "verified": false,
+    "auto_key": "publer_post",
+    "api": "/api/publer/post",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "tiktok",
+    "no": 9,
+    "time": "06:40",
+    "name": "틱톡 받은편지함 초안",
+    "desc": "영상·문구를 받은편지함 초안으로 전송",
+    "status": "auto",
+    "reason": "틱톡 로그인 세션이 살아 있을 때 자동",
+    "module": "tiktok_draft",
+    "verified": false,
+    "auto_key": "tiktok_draft",
+    "api": "/api/tiktok/draft",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "adpost",
+    "no": 10,
+    "time": "07:00",
+    "name": "애드포스트 수익·검수 상태",
+    "desc": "금액·검수 상태·최근 수익을 읽어서 요약 (쓰기 없음)",
+    "status": "auto",
+    "reason": "읽기만 하므로 자동",
+    "module": "naver_adpost",
+    "verified": false,
+    "auto_key": "adpost_read",
+    "api": "/api/adpost/read",
+    "running": false,
+    "last": {
+     "at": "12-06 07:02"
+    }
+   },
+   {
+    "id": "monitor",
+    "no": 11,
+    "time": "09:10",
+    "name": "노출 점검 (플레이스·블로그·유튜브·카카오맵)",
+    "desc": "공개 페이지 읽기만 해서 살아 있는지 표로",
+    "status": "auto",
+    "reason": "공개 페이지 읽기만 하므로 자동",
+    "module": "monitor",
+    "verified": true,
+    "auto_key": "monitor",
+    "api": "/api/monitor/run",
+    "running": false,
+    "last": {
+     "at": "12-06 09:12"
+    }
+   },
+   {
+    "id": "research",
+    "no": 12,
+    "time": "04:30",
+    "name": "핫 키워드·레퍼런스 리서치",
+    "desc": "공개 검색 결과에서 오늘의 키워드·유사 채널 요약",
+    "status": "auto",
+    "reason": "공개 검색 결과 읽기만 하므로 자동",
+    "module": "research",
+    "verified": true,
+    "auto_key": "research",
+    "api": "/api/research/run",
+    "running": false,
+    "last": {
+     "at": "12-06 04:31"
+    }
+   },
+   {
+    "id": "benefit",
+    "no": 13,
+    "time": "10:45",
+    "name": "무료 체험단 신청",
+    "desc": "신청 폼을 자동으로 채우고, 제출은 사장님 확인",
+    "status": "semi",
+    "reason": "제출은 사장님 확인 후 (개인정보·약관 동의)",
+    "module": "benefit_apply",
+    "verified": false,
+    "auto_key": "benefit_apply",
+    "api": "/api/benefit/apply",
+    "running": false,
+    "last": null
+   },
+   {
+    "id": "thumbnail",
+    "no": 14,
+    "time": "07:20",
+    "name": "썸네일 생성 (1080×1080)",
+    "desc": "사진 위에 굵은 고딕 큰 글씨, 로컬에서 생성",
+    "status": "auto",
+    "reason": "Pillow 로컬 처리라 자동",
+    "module": "thumbnail",
+    "verified": true,
+    "auto_key": "thumbnail",
+    "api": "/api/thumbnail",
+    "running": false,
+    "last": {
+     "at": "12-06 07:21"
+    }
+   },
+   {
+    "id": "shorts",
+    "no": 15,
+    "time": "07:30",
+    "name": "영상 조립 (컷편집·자막·TTS)",
+    "desc": "대본 → 음성(Edge TTS) → 9:16 MP4",
+    "status": "semi",
+    "reason": "조립은 로컬 자동 · 생성형 영상·이미지·음악은 유료 크레딧 필요(불가)",
+    "module": "shorts_factory",
+    "verified": true,
+    "auto_key": "shorts_build",
+    "api": "/api/shorts",
+    "running": false,
+    "last": null
+   }
+  ],
+  "summary": {
+   "auto": 9,
+   "semi": 6,
+   "blocked": 0,
+   "pending": 0,
+   "total": 15,
+   "unverified": 10
+  },
+  "blocked": [
+   {
+    "name": "생성형 영상 (클링 AI)",
+    "reason": "유료 크레딧 필요 · API 키 입력 시 자동 전환"
+   },
+   {
+    "name": "생성형 이미지",
+    "reason": "유료 크레딧 필요 · API 키 입력 시 자동 전환"
+   },
+   {
+    "name": "AI 음악 (Suno)",
+    "reason": "유료 크레딧 필요 · 월 크레딧 소진됨"
+   }
+  ]
+ },
+ "scheduler": {
+  "enabled": false,
+  "start_time": "05:00",
+  "last": {}
+ },
+ "today": {
+  "blog": 1,
+  "place": 1,
+  "clip": 0,
+  "daangn": 0,
+  "yt_upload": 0
+ },
+ "logs": [
+  {
+   "seq": 0,
+   "time": "05:00",
+   "level": "info",
+   "msg": "🌅 하루 루틴 시작 — 자동 2개(읽기), 확인 대기 13개"
+  },
+  {
+   "seq": 1,
+   "time": "05:02",
+   "level": "info",
+   "msg": "✍️ 블로그 초안 생성: 난방기 첫 가동 전, 곰팡이 냄새 없애는 분해세척 순서 (공백 제외 1,487자)"
+  },
+  {
+   "seq": 2,
+   "time": "05:06",
+   "level": "info",
+   "msg": "💾 네이버 블로그에 임시저장했습니다. 폰에서 확인 후 발행하세요."
+  },
+  {
+   "seq": 3,
+   "time": "05:21",
+   "level": "info",
+   "msg": "📣 스마트플레이스 새소식을 올렸습니다."
+  },
+  {
+   "seq": 4,
+   "time": "05:30",
+   "level": "warn",
+   "msg": "⚠️ 당근 로그인 세션이 만료되었습니다. 반자동으로 전환합니다."
+  },
+  {
+   "seq": 5,
+   "time": "07:02",
+   "level": "info",
+   "msg": "💰 애드포스트 읽기 완료 · 검수중"
+  },
+  {
+   "seq": 6,
+   "time": "09:12",
+   "level": "info",
+   "msg": "🔎 노출 점검 16곳: 정상 14 · 주의 0 · 확인 불가 2"
+  },
+  {
+   "seq": 7,
+   "time": "09:12",
+   "level": "warn",
+   "msg": "카카오맵: 카카오가 자동 접속을 막습니다(HTTP 403) — 브라우저 점검 필요"
+  }
+ ],
+ "jobs": [],
+ "ui": {
+  "blog_form": {
+   "topic": "주거/인테리어 — 난방기 첫 가동 냄새",
+   "title": "난방기 첫 가동 전, 곰팡이 냄새 없애는 분해세척 순서",
+   "body": "12월 들어 난방기를 처음 켰더니 퀴퀴한 냄새가 났다는 연락이 늘었습니다.\n대전 유성구 아파트에서 4way 난방기를 분해해 보면, 필터는 깨끗한데 열교환기 핀 사이에 먼지가 눌러붙어 있는 경우가 많습니다.\n\n[사진 1]\n\n먼지는 난방을 켤 때마다 타면서 냄새가 됩니다.\n겉만 닦으면 다음 달에 또 같은 냄새가 돌아옵니다.\n\n[사진 2]\n\n분해세척은 송풍팬과 열교환기를 떼어내 100bar 고압수로 씻고, 피톤치드 연막살균까지 하는 작업입니다.\n2in1은 17~20만 원, 벽걸이는 8만 원부터, 스탠드는 13만 원, 4way는 15만 원 선입니다.\n\n[사진 3]\n\n대전·세종 출장은 010-3430-6000으로 연락 주시면 됩니다.",
+   "tags": [
+    "대전에어컨청소",
+    "난방기청소",
+    "시스템에어컨청소",
+    "4way청소",
+    "세종에어컨청소",
+    "에어컨분해세척",
+    "곰팡이냄새",
+    "유성구에어컨청소",
+    "겨울철가전관리",
+    "반짝반짝홈케어"
+   ],
+   "images": []
+  },
+  "place_form": {
+   "title": "난방기 첫 가동, 곰팡이·분진 냄새는 분해세척으로",
+   "body": "난방기를 처음 켜면 먼지가 타면서 곰팡이·분진 냄새가 납니다. 겉만 닦으면 다음 달에 다시 돌아옵니다.\n반짝반짝홈케어는 대전·세종 출장으로 송풍팬·열교환기를 분해해 100bar 고압세척하고 피톤치드 연막살균까지 합니다.\n상담 010-3430-6000",
+   "images": []
+  },
+  "thumb_form": {
+   "text": "난방기 곰팡이",
+   "photo_path": ""
+  },
+  "shorts_form": {
+   "topic": "겨울철 난방기 냄새, 필터만 닦으면 안 되는 이유"
+  },
+  "clip_form": {
+   "title": "",
+   "video_path": ""
+  }
+ },
+ "last": {
+  "blog": {
+   "at": "12-06 05:06",
+   "result": {
+    "ok": true,
+    "status": "draft_saved",
+    "title": "난방기 첫 가동 전, 곰팡이 냄새 없애는 분해세척 순서"
+   }
+  },
+  "place": {
+   "at": "12-06 05:21",
+   "result": {
+    "ok": true,
+    "status": "posted",
+    "title": "난방기 첫 가동, 곰팡이·분진 냄새는 분해세척으로"
+   }
+  },
+  "adpost": {
+   "at": "12-06 07:02",
+   "result": {
+    "ok": true,
+    "검수상태": "검수중 (12-01 재검수 신청)",
+    "금액후보": [
+     "0원",
+     "예시 12,340원"
+    ],
+    "security_block": false,
+    "checked_at": "12-06 07:02"
+   }
+  },
+  "monitor": {
+   "at": "12-06 09:12",
+   "result": {
+    "summary": {
+     "ok": 14,
+     "warn": 0,
+     "unknown": 2,
+     "total": 16
+    },
+    "rows": [
+     {
+      "name": "네이버 플레이스",
+      "status": "정상",
+      "detail": "업체명 확인됨 · 대표키워드 노출",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "네이버 블로그",
+      "status": "정상",
+      "detail": "최신 글 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "티스토리 가전백과",
+      "status": "정상",
+      "detail": "최신 글 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 마음뭉클",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 1분컷시네마",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 원피스극장",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 명품실속상회",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 웹툰극장",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 유자몽만물",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 인생 한 페이지",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 오늘의 30초 이슈",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 Warm Note Café",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "유튜브 Velvet Lyric Café",
+      "status": "정상",
+      "detail": "최신 영상 확인됨",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "홈페이지",
+      "status": "정상",
+      "detail": "응답 200",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "카카오맵",
+      "status": "확인 불가",
+      "detail": "카카오가 자동 접속을 막습니다(HTTP 403) — 브라우저 점검 필요",
+      "checked_at": "12-06 09:12"
+     },
+     {
+      "name": "네이버 애드포스트",
+      "status": "확인 불가",
+      "detail": "로그인 세션 필요 — [애드포스트] 탭에서 확인",
+      "checked_at": "12-06 09:12"
+     }
+    ]
+   }
+  }
+ },
+ "adpost_sample": {
+  "검수상태": "검수중 (12-01 재검수 신청)",
+  "금액후보": [
+   "0원",
+   "예시 12,340원"
+  ],
+  "security_block": false,
+  "checked_at": "12-06 07:02"
+ },
+ "research_sample": {
+  "keywords": {
+   "대전에어컨청소": [
+    "대전에어컨청소비용",
+    "대전시스템에어컨청소",
+    "유성구에어컨청소",
+    "대전에어컨분해세척"
+   ],
+   "시스템에어컨청소": [
+    "시스템에어컨청소가격",
+    "4way에어컨청소",
+    "천장형에어컨청소",
+    "시스템에어컨분해"
+   ],
+   "세종에어컨청소": [
+    "세종시에어컨청소",
+    "세종아파트에어컨청소",
+    "세종시스템에어컨"
+   ],
+   "난방기청소": [
+    "난방기분해세척",
+    "난방기곰팡이냄새",
+    "겨울철난방기청소"
+   ],
+   "에어컨분해세척": [
+    "에어컨분해세척비용",
+    "에어컨고압세척",
+    "에어컨피톤치드"
+   ]
+  },
+  "news": [
+   {
+    "title": "겨울철 실내 공기 관리, 난방기 청소가 먼저입니다",
+    "date": "12-06 08:10"
+   },
+   {
+    "title": "에어컨 분해세척, 겉만 닦는 것과 무엇이 다른가",
+    "date": "12-06 07:40"
+   }
+  ],
+  "note": "미리보기 예시 값입니다. 실제로는 네이버 자동완성·구글 뉴스 RSS를 그때그때 읽습니다."
+ },
+ "youtube_channels": [
+  {
+   "name": "마음뭉클",
+   "handle": "@maeum-mungkeul",
+   "account": "free087809",
+   "connected": false
+  },
+  {
+   "name": "1분컷시네마",
+   "handle": "@1mincut",
+   "account": "free087809",
+   "connected": false
+  },
+  {
+   "name": "원피스극장",
+   "handle": "@onepiecegeukjang",
+   "account": "free087809",
+   "connected": false
+  },
+  {
+   "name": "명품실속상회",
+   "handle": "@myeongpumsilsok",
+   "account": "free087809",
+   "connected": false
+  },
+  {
+   "name": "웹툰극장",
+   "handle": "@webtoongeukjang",
+   "account": "free816623",
+   "connected": false
+  },
+  {
+   "name": "유자몽만물",
+   "handle": "@유자몽만물",
+   "account": "free816623",
+   "connected": false
+  },
+  {
+   "name": "인생 한 페이지",
+   "handle": "@인생한페이지-d3m",
+   "account": "free260902",
+   "connected": false
+  },
+  {
+   "name": "오늘의 30초 이슈",
+   "handle": "@30secissue",
+   "account": "free260902",
+   "connected": false
+  },
+  {
+   "name": "Warm Note Café",
+   "handle": "@warmnotecafe",
+   "account": "free12310124",
+   "connected": false
+  },
+  {
+   "name": "Velvet Lyric Café",
+   "handle": "@velvetlyriccafe",
+   "account": "free12310124",
+   "connected": false
+  }
+ ],
+ "paths": {
+  "log": "C:\\Users\\사장님\\Desktop\\pc-worker\\logs",
+  "output": "C:\\Users\\사장님\\Desktop\\pc-worker\\output",
+  "screenshot": "C:\\Users\\사장님\\Desktop\\pc-worker\\logs\\screenshots"
+ }
+};
+let S = null;
+let uploads = { blog: [], place: [], publer: [], clip: null, tiktok: null, yt: null, thumb: null };
+let lastLogSeq = -1;
+let dirty = { blog: false, place: false, settings: false };
+let stamps = { blog: '', place: '', settings: '' };
+
+/* ---------- 기본 도구 ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(window._tt); window._tt=setTimeout(()=>t.classList.remove('show'), 2600); }
+function badge(status, label){
+  const map={auto:'자동',semi:'반자동',blocked:'불가',pending:'준비 중'};
+  return `<span class="badge ${status}">${esc(label||map[status]||status)}</span>`;
+}
+async function api(path, opts){
+  if(PREVIEW){ toast('미리보기 화면입니다 — 실제 실행은 노트북에서 합니다.'); return null; }
+  const r = await fetch(path, opts);
+  if(!r.ok){
+    let msg = '요청 실패 ('+r.status+')';
+    try{ const j = await r.json(); msg = j.detail || msg; }catch(e){}
+    toast(msg); throw new Error(msg);
+  }
+  return r.json();
+}
+function post(path, body){ return api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); }
+
+/* ---------- 탭 ---------- */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active', p.id==='pane-'+name));
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ---------- 상태 ---------- */
+async function load(initial){
+  if(PREVIEW){ S = JSON.parse(JSON.stringify(DEMO)); render(); return; }
+  try{
+    const r = await fetch('/api/state'); S = await r.json();
+    render();
+  }catch(e){ if(initial) $('logBox').textContent = '서버에 연결하지 못했습니다. 시작하기.bat이 켜져 있는지 확인해 주세요.'; }
+}
+
+function render(){
+  if(!S) return;
+  $('verText').textContent = 'v' + (S.version||'2.0');
+  $('nowText').textContent = S.now || '';
+  const lg = S.login || {};
+  const dot = $('loginDot');
+  dot.className = 'dot ' + (lg.logged_in===true?'on':lg.logged_in===false?'off':'unknown');
+  $('loginText').textContent = lg.logged_in===true ? '로그인됨' : lg.logged_in===false ? '만료됨 — 다시 로그인해 주세요' : '확인 전';
+  $('loginWhen').textContent = (lg.checked_at? '마지막 확인 '+lg.checked_at : '') + (lg.note? ' · '+lg.note : '');
+
+  const c = S.today || {};
+  $('countsRow').innerHTML =
+    `<span class="pill">블로그 ${c.blog||0}편</span>` +
+    `<span class="pill">새소식 ${c.place||0}건</span>` +
+    `<span class="pill">클립 ${c.clip||0}건</span>` +
+    `<span class="pill">당근 ${c.daangn||0}건</span>` +
+    `<span class="pill">유튜브 ${c.yt_upload||0}편</span>`;
+  $('routineHint').textContent = '상한: 블로그 ' + ((S.config.limits||{}).blog_per_day||1) + '편 · 새소식 ' + ((S.config.limits||{}).place_per_day||1) + '건';
+
+  renderRoutine();
+  renderForms();
+  renderYoutube();
+  renderAdpost();
+  renderMonitor();
+  renderResearch();
+  renderSettings();
+  renderLogs();
+  renderPaths();
+
+  if(S.last && S.last.blog) $('blogLast').textContent = lastLine('블로그', S.last.blog);
+  if(S.last && S.last.place) $('placeLast').textContent = lastLine('새소식', S.last.place);
+  if(S.last && S.last.clip) $('clipLast').textContent = lastLine('클립', S.last.clip);
+  if(S.last && S.last.shorts) $('shortsLast').textContent = lastLine('쇼츠', S.last.shorts);
+
+  const rb = $('routineToggle');
+  rb.textContent = (S.scheduler && S.scheduler.enabled) ? '루틴 자동 끄기' : '루틴 자동 켜기';
+}
+
+function lastLine(label, obj){
+  if(!obj) return '';
+  const r = obj.result || {};
+  const st = r.status || (r.ok===false ? '실패' : '완료');
+  return `${label} 마지막 실행 ${obj.at||''} · ${st}` + (obj.error? ' · '+obj.error : '');
+}
+
+/* ---------- 하루 루틴 ---------- */
+function renderRoutine(){
+  const rt = S.routine || {items:[], summary:{}};
+  const sm = rt.summary || {};
+  $('routineCounts').innerHTML =
+    `<span class="pill auto">자동 ${sm.auto||0}</span>` +
+    `<span class="pill semi">반자동 ${sm.semi||0}</span>` +
+    `<span class="pill blocked">불가 ${sm.blocked||0}</span>` +
+    `<span class="pill">준비 중 ${sm.pending||0}</span>` +
+    `<span class="pill">전체 ${sm.total||0}</span>`;
+  $('routineSummaryNote').textContent =
+    `루틴 ${sm.total||0}개 중 자동 ${sm.auto||0} · 반자동 ${sm.semi||0} · 불가 ${sm.blocked||0}` +
+    (sm.unverified? ` · 첫 실행 검증 필요 ${sm.unverified}개(셀렉터 미검증)` : '');
+
+  let html = `<div class="rhead"><div>시각</div><div>할 일</div><div>상태</div><div>사유</div><div></div></div>`;
+  (rt.items||[]).forEach(it=>{
+    html += `<div class="ritem">
+      <div class="rtime">${esc(it.time)}</div>
+      <div class="rname"><b>${esc(it.name)}</b><div class="muted small">${esc(it.desc||'')}</div></div>
+      <div>${badge(it.status)}${it.verified===false?'<div class="muted small">검증 전</div>':''}</div>
+      <div class="rreason muted">${esc(it.reason||'')}${it.last?`<div class="small">최근: ${esc(it.last.at||'')}</div>`:''}</div>
+      <div class="ract"><button class="btn small" onclick="runItem('${esc(it.id)}','${it.status==='auto'?'auto':'prepare'}')">${it.running?'실행 중…':'실행'}</button></div>
+    </div>`;
+  });
+  $('routineList').innerHTML = html;
+
+  const bl = rt.blocked || [];
+  $('blockedList').innerHTML = bl.length
+    ? `<table><tr><th>항목</th><th>사유</th></tr>` + bl.map(b=>`<tr><td>${esc(b.name)}</td><td class="muted">${esc(b.reason)}</td></tr>`).join('') + `</table>`
+    : '<div class="muted">없습니다.</div>';
+  $('blockedShorts').innerHTML = bl.length
+    ? `<table><tr><th>항목</th><th>사유</th></tr>` + bl.map(b=>`<tr><td>${esc(b.name)}</td><td class="muted">${esc(b.reason)}</td></tr>`).join('') + `</table>`
+    : '<div class="muted">없습니다.</div>';
+}
+
+async function runItem(id, mode){
+  const r = await post('/api/routine/run', {item_id:id, mode:mode});
+  if(r) toast('실행을 시작했습니다. 아래 로그에서 진행을 볼 수 있습니다.');
+}
+
+async function toggleRoutine(){
+  const on = !(S && S.scheduler && S.scheduler.enabled);
+  const r = await post('/api/routine/toggle', {enabled:on});
+  if(r){ toast(on? '하루 루틴 자동을 켰습니다.':'하루 루틴 자동을 껐습니다.'); load(); }
+}
+
+/* ---------- 로그 ---------- */
+function renderLogs(){
+  const box = $('logBox');
+  const rows = (S.logs||[]).slice(-80);
+  if(!rows.length){ box.textContent = '아직 로그가 없습니다.'; return; }
+  box.innerHTML = rows.map(e=>{
+    const cls = e.level==='error'?'e':e.level==='warn'?'w':'';
+    return `<div class="${cls}"><span class="t">[${esc(e.time)}]</span> ${esc(e.msg)}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+  if(rows.length) lastLogSeq = rows[rows.length-1].seq;
+}
+function renderPaths(){
+  const p = S.paths||{};
+  $('logPath').textContent = p.log? '로그 폴더: '+p.log : '';
+  $('pathInfo').textContent = p.log? `로그 ${p.log} · 결과물 ${p.output}` : '';
+}
+
+/* ---------- 블로그/플레이스 폼 ---------- */
+function renderForms(){
+  const f = (S.ui && S.ui.blog_form) || {};
+  const bStamp = JSON.stringify(f);
+  if(!dirty.blog && bStamp !== stamps.blog){
+    $('blogTitle').value = f.title||'';
+    $('blogBody').value = f.body||'';
+    $('blogTags').value = (f.tags||[]).join(', ');
+    if(f.topic) $('blogTopic').value = f.topic;
+    $('blogCount').textContent = '공백 제외 ' + ((f.body||'').replace(/\s/g,'').length) + '자';
+    stamps.blog = bStamp;
+  }
+
+  const p = (S.ui && S.ui.place_form) || {};
+  const pStamp = JSON.stringify(p);
+  if(!dirty.place && pStamp !== stamps.place){
+    $('placeTitle').value = p.title||'';
+    $('placeBody').value = p.body||'';
+    stamps.place = pStamp;
+  }
+
+  const se = S.config || {};
+  $('llmHint').textContent = (se.llm && se.llm.has_key) ? 'API 키 저장됨 ('+se.llm.api_key+')' : 'API 키가 없습니다. 초안 생성은 키를 넣어야 동작합니다.';
+}
+
+['blogTitle','blogBody','blogTags','blogTopic','blogKeywords'].forEach(id=>{
+  $(id).addEventListener('input', ()=>{ dirty.blog = true; });
+});
+['placeTitle','placeBody','placeTopic'].forEach(id=>{
+  $(id).addEventListener('input', ()=>{ dirty.place = true; });
+});
+['llmBase','llmKey','llmModel','brandName','brandPhone','naverBlogId','placeManagerId','placeId','daangnId','capBlog','capPlace','ytSecret'].forEach(id=>{
+  $(id).addEventListener('input', ()=>{ dirty.settings = true; });
+});
+
+$('blogBody').addEventListener('input', ()=>{ $('blogCount').textContent = '공백 제외 ' + $('blogBody').value.replace(/\s/g,'').length + '자'; });
+
+async function blogSave(){
+  const body = {title:$('blogTitle').value, body:$('blogBody').value,
+    tags:$('blogTags').value.split(',').map(s=>s.trim()).filter(Boolean), images:uploads.blog};
+  const r = await post('/api/blog/save', body);
+  if(r){ dirty.blog=false; stamps.blog=''; toast('블로그 입력을 저장했습니다.'); }
+}
+async function blogGenerate(){
+  const topic = $('blogTopic').value.trim();
+  if(!topic) return toast('주제를 입력해 주세요.');
+  const r = await post('/api/blog/generate', {topic, keywords:$('blogKeywords').value});
+  if(r){ dirty.blog=false; stamps.blog=''; toast('초안을 만드는 중입니다. 잠시 뒤 화면에 채워집니다.'); }
+}
+async function blogRun(mode){
+  await blogSave();
+  const r = await post('/api/blog/draft', {mode,
+    title:$('blogTitle').value, body:$('blogBody').value,
+    tags:$('blogTags').value.split(',').map(s=>s.trim()).filter(Boolean), images:uploads.blog});
+  if(r) toast(mode==='draft'? '임시저장을 시작했습니다.':'발행 화면을 엽니다.');
+}
+async function placeGenerate(){
+  const r = await post('/api/place/post', {generate:true, topic:$('placeTopic').value, mode:'manual'});
+  if(r){ dirty.place=false; stamps.place=''; toast('새소식 초안을 만들고 있습니다.'); }
+}
+async function placeRun(mode){
+  await post('/api/place/save', {title:$('placeTitle').value, body:$('placeBody').value, tags:[], images:uploads.place});
+  dirty.place=false; stamps.place='';
+  const r = await post('/api/place/post', {title:$('placeTitle').value, body:$('placeBody').value, images:uploads.place, mode});
+  if(r) toast(mode==='auto'? '새소식 게시를 시작했습니다.':'새소식 화면을 엽니다.');
+}
+
+/* ---------- 파일 업로드 ---------- */
+async function uploadTo(serverKey, inputEl, bucket, listEl){
+  if(PREVIEW){ toast('미리보기에서는 파일을 올리지 않습니다.'); return; }
+  for(const f of inputEl.files){
+    const fd = new FormData(); fd.append('file', f);
+    try{
+      const r = await fetch('/api/upload', {method:'POST', body:fd});
+      if(!r.ok) throw new Error('업로드 실패');
+      const j = await r.json();
+      bucket.push(j.path);
+    }catch(e){ toast('파일 업로드 실패: '+f.name); }
+  }
+  if(listEl) listEl.textContent = bucket.map(p=>p.split(/[\\/]/).pop()).join(' · ');
+}
+$('blogFiles').onchange = e=>uploadTo('blog', e.target, uploads.blog, $('blogFilesList'));
+$('placeFiles').onchange = e=>uploadTo('place', e.target, uploads.place, $('placeFilesList'));
+$('publerFiles').onchange = e=>uploadTo('publer', e.target, uploads.publer, $('publerFilesList'));
+
+async function singleUpload(inputEl, key){
+  if(PREVIEW){ toast('미리보기에서는 파일을 올리지 않습니다.'); return null; }
+  const f = inputEl.files[0]; if(!f) return null;
+  const fd = new FormData(); fd.append('file', f);
+  const r = await fetch('/api/upload', {method:'POST', body:fd});
+  if(!r.ok){ toast('파일 업로드 실패'); return null; }
+  const j = await r.json(); uploads[key] = j.path; return j.path;
+}
+
+/* ---------- 클립 ---------- */
+async function clipUpload(){
+  const t = $('clipTitle').value.trim();
+  if(!t) return toast('클립 제목을 입력해 주세요.');
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  const path = await singleUpload($('clipFile'), 'clip');
+  if(!path) return toast('영상 파일을 골라 주세요.');
+  const fd = new FormData();
+  fd.append('video_path', path); fd.append('title', t);
+  fd.append('description', $('clipDesc').value); fd.append('tags', $('clipTags').value);
+  const r = await fetch('/api/clip/upload', {method:'POST', body:fd});
+  if(r.ok) toast('클립 업로드를 시작했습니다.');
+}
+
+/* ---------- 유튜브 ---------- */
+function renderYoutube(){
+  const rows = S.youtube_channels || [];
+  const connected = rows.filter(r=>r.connected).length;
+  $('ytChannels').innerHTML =
+    `<div class="muted small" style="margin-bottom:8px">채널 ${rows.length}개 · 구글 연결됨 ${connected}개</div>` +
+    `<table><tr><th>채널</th><th>핸들</th><th>계정</th><th>연결</th></tr>` +
+    rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="muted">${esc(r.handle||'-')}</td>
+      <td>${esc(r.account||'-')}</td><td>${r.connected?'<span class="ok">연결됨</span>':'<span class="na">미연결</span>'}</td></tr>`).join('') +
+    `</table>`;
+  const sec = (S.config.youtube||{});
+  if(document.activeElement !== $('ytSecret')) $('ytSecret').value = sec.client_secret_path || '';
+}
+async function ytConnect(){
+  const acc = $('ytAccount').value.trim();
+  if(!acc) return toast('계정 이름을 입력해 주세요 (예: free087809).');
+  const fd = new FormData(); fd.append('account', acc);
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  await fetch('/api/youtube/connect', {method:'POST', body:fd});
+  toast('구글 로그인 창을 엽니다. 노트북 화면에서 동의해 주세요.');
+}
+function ytMeta(){
+  return {title:$('ytTitle').value, description:$('ytDesc').value,
+    tags:$('ytTags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    publish_at:$('ytWhen').value, playlist_id:$('ytPlaylist').value,
+    account:$('ytAccountUpload').value, made_for_kids:$('ytKids').checked,
+    altered_content:$('ytAltered').checked};
+}
+async function ytPreview(){
+  const fd = new FormData(); fd.append('meta_json', JSON.stringify(ytMeta()));
+  if(PREVIEW){ toast('미리보기에서는 요청 본문을 서버에서 만들지 않습니다.'); }
+  const r = await api('/api/youtube/preview?' , {method:'POST', body:fd}).catch(()=>null);
+  if(r && r.payload){ const box=$('ytPreviewBox'); box.hidden=false; box.textContent = JSON.stringify(r.payload, null, 2); }
+}
+async function ytUpload(){
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  const path = await singleUpload($('ytFile'), 'yt');
+  if(!path) return toast('영상 파일을 골라 주세요.');
+  const fd = new FormData();
+  fd.append('video_path', path); fd.append('account', $('ytAccountUpload').value || $('ytAccount').value);
+  fd.append('playlist_id', $('ytPlaylist').value); fd.append('meta_json', JSON.stringify(ytMeta()));
+  await fetch('/api/youtube/upload', {method:'POST', body:fd});
+  toast('예약 업로드를 시작했습니다. 로그에서 진행을 확인하세요.');
+}
+async function ytComment(){
+  const r = await post('/api/youtube/comment', {account:$('ytCommentAccount').value, video_id:$('ytVideoId').value, text:$('ytCommentText').value});
+  if(r) toast('댓글 등록을 시작했습니다. 고정은 스튜디오에서 한 번 눌러 주세요.');
+}
+
+/* ---------- 인스타·틱톡·체험단 ---------- */
+async function publerPrepare(){
+  const r = await post('/api/publer/post', {text:$('publerText').value, media:uploads.publer});
+  if(r) toast('Publer 화면을 열고 문구를 넣습니다.');
+}
+async function tiktokSend(){
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  const path = await singleUpload($('tiktokFile'), 'tiktok');
+  if(!path) return toast('영상 파일을 골라 주세요.');
+  const r = await post('/api/tiktok/draft', {video_path:path, caption:$('tiktokCaption').value});
+  if(r) toast('틱톡 받은편지함으로 보내는 중입니다.');
+}
+async function benefitApply(){
+  const r = await post('/api/benefit/apply', {url:$('benefitUrl').value, name:$('benefitName').value,
+    phone:$('benefitPhone').value, blog:$('benefitBlog').value});
+  if(r) toast('신청 폼을 열고 채웁니다. 제출은 직접 눌러 주세요.');
+}
+
+/* ---------- 애드포스트 ---------- */
+async function adpostRead(){ const r = await post('/api/adpost/read', {}); if(r) toast('애드포스트를 읽는 중입니다.'); }
+function renderAdpost(){
+  const box = $('adpostBox');
+  const last = S.last && S.last.adpost;
+  const demo = PREVIEW && (S.adpost_sample);
+  const data = demo ? S.adpost_sample : (last && last.result);
+  $('adpostDemo').hidden = !PREVIEW;
+  if(!data){ box.innerHTML = '<div class="muted">아직 읽지 않았습니다.</div>'; return; }
+  const amounts = (data['금액후보']||[]).join(' · ') || '표시 없음';
+  box.innerHTML = `
+    <table>
+      <tr><th>검수 상태</th><td>${esc(data['검수상태']||'확인하지 못함')}</td></tr>
+      <tr><th>금액 후보</th><td>${esc(amounts)}</td></tr>
+      <tr><th>보안 확인</th><td>${data.security_block?'<span class="warn">폰에서 확인 필요</span>':'<span class="ok">정상</span>'}</td></tr>
+      <tr><th>읽은 시각</th><td class="muted">${esc(data.checked_at||(last&&last.at)||'')}</td></tr>
+    </table>
+    ${PREVIEW?'<div class="muted small" style="margin-top:8px">위 값은 화면 확인을 위한 예시입니다. 실제 수익은 노트북에서 읽습니다.</div>':''}`;
+}
+
+/* ---------- 썸네일·쇼츠 ---------- */
+async function makeThumb(){
+  if(PREVIEW){ toast('미리보기에서는 실행되지 않습니다.'); return; }
+  const path = await singleUpload($('thumbFile'), 'thumb');
+  const r = await post('/api/thumbnail', {text:$('thumbText').value, photo_path:path||'', ratio:$('thumbRatio').value, brand:(S.config.brand||{}).name||'반짝반짝홈케어'});
+  if(r) toast('썸네일을 만드는 중입니다.');
+  if(S.last && S.last.thumbnail && S.last.thumbnail.result && S.last.thumbnail.result.path){
+    setTimeout(()=>{
+      const p = S.last.thumbnail.result.path;
+      $('thumbPreview').innerHTML = `<img class="preview-img" src="/api/file?path=${encodeURIComponent(p)}" alt="썸네일">`;
+    }, 1500);
+  }
+}
+async function makeShorts(){
+  const r = await post('/api/shorts', {topic:$('shortsTopic').value});
+  if(r) toast('쇼츠 조립을 시작했습니다. 시간이 몇 분 걸릴 수 있습니다.');
+}
+
+/* ---------- 모니터링 ---------- */
+async function runMonitor(){ const r = await post('/api/monitor/run', {}); if(r) toast('노출 점검을 시작했습니다.'); }
+async function runResearch(){ const r = await post('/api/research/run', {}); if(r) toast('키워드 리서치를 시작했습니다.'); }
+function renderMonitor(){
+  const box = $('monitorBox');
+  const m = (S.last && S.last.monitor && S.last.monitor.result) || S.monitor_sample;
+  if(!m){ box.innerHTML = '<div class="muted">아직 점검하지 않았습니다.</div>'; return; }
+  const cls = s=> s==='정상'?'ok': s==='주의'?'warn':'na';
+  box.innerHTML = `<div class="muted small" style="margin-bottom:8px">${esc(m.summary? `정상 ${m.summary.ok} · 주의 ${m.summary.warn} · 확인 불가 ${m.summary.unknown} / ${m.summary.total}곳`:'')}</div>` +
+    `<table><tr><th>곳</th><th>상태</th><th>내용</th><th>확인</th></tr>` +
+    (m.rows||[]).map(r=>`<tr><td>${esc(r.name)}</td><td class="${cls(r.status)}">${esc(r.status)}</td>
+      <td class="muted">${esc(r.detail||'')}</td><td class="muted">${esc(r.checked_at||'')}</td></tr>`).join('') +
+    `</table>`;
+}
+function renderResearch(){
+  const box = $('researchBox');
+  const r = (S.last && S.last.research && S.last.research.result) || S.research_sample;
+  if(!r){ box.innerHTML = '<div class="muted">아직 리서치하지 않았습니다.</div>'; return; }
+  const kw = r.keywords || {};
+  let html = '<h3>자동완성 키워드</h3><table><tr><th>씨앗</th><th>같이 찾는 말</th></tr>' +
+    Object.keys(kw).map(k=>`<tr><td><b>${esc(k)}</b></td><td class="muted">${esc((kw[k]||[]).join(' · '))}</td></tr>`).join('') + '</table>';
+  if((r.news||[]).length){
+    html += '<h3 style="margin-top:14px">오늘의 뉴스</h3><table>' + r.news.slice(0,6).map(n=>`<tr><td>${esc(n.title)}</td><td class="muted">${esc(n.date||'')}</td></tr>`).join('') + '</table>';
+  }
+  if(r.note) html += `<div class="muted small" style="margin-top:8px">${esc(r.note)}</div>`;
+  box.innerHTML = html;
+}
+
+/* ---------- 설정 ---------- */
+const AUTO_LABELS = {
+  blog_draft:'블로그 초안·임시저장', place_news:'플레이스 새소식 게시', daangn_news:'당근 소식',
+  tistory_publish:'티스토리 발행', youtube_upload:'유튜브 예약 업로드', youtube_comment:'유튜브 댓글',
+  clip_upload:'네이버 클립 업로드', publer_post:'Publer 게시 준비', tiktok_draft:'틱톡 초안',
+  adpost_read:'애드포스트 읽기', monitor:'노출 점검', research:'키워드 리서치',
+  thumbnail:'썸네일 생성', shorts_build:'영상 조립', benefit_apply:'체험단 신청 준비'
+};
+function renderSettings(){
+  const c = S.config || {};
+  const cStamp = JSON.stringify(c);
+  if(dirty.settings || cStamp === stamps.settings) return;
+  stamps.settings = cStamp;
+  const llm = c.llm||{};
+  if(document.activeElement !== $('llmBase')) $('llmBase').value = llm.base_url||'';
+  if(document.activeElement !== $('llmModel')) $('llmModel').value = llm.model||'';
+  if(document.activeElement !== $('llmKey')) $('llmKey').value = '';
+  $('llmKey').placeholder = llm.has_key? ('저장됨: '+llm.api_key) : 'sk-…';
+  const b = c.brand||{}; const n = c.naver||{};
+  $('brandName').value = b.name||''; $('brandPhone').value = b.phone||'';
+  $('naverBlogId').value = n.blog_id||''; $('placeManagerId').value = n.place_manager_id||''; $('placeId').value = n.place_id||'';
+  $('daangnId').value = (c.daangn||{}).business_id||'';
+  $('capBlog').value = (c.limits||{}).blog_per_day||1; $('capPlace').value = (c.limits||{}).place_per_day||1;
+
+  const auto = c.auto||{};
+  $('autoSwitches').innerHTML = Object.keys(AUTO_LABELS).map(k=>`
+    <label class="switch"><input type="checkbox" data-auto="${k}" ${auto[k]?'checked':''}>
+    <span class="lab">${AUTO_LABELS[k]}</span></label>`).join('');
+}
+async function saveConfig(){
+  const auto = {};
+  document.querySelectorAll('[data-auto]').forEach(cb=>auto[cb.dataset.auto]=cb.checked);
+  const body = {
+    llm:{base_url:$('llmBase').value, api_key:$('llmKey').value, model:$('llmModel').value},
+    brand:{name:$('brandName').value, phone:$('brandPhone').value},
+    naver:{blog_id:$('naverBlogId').value, place_manager_id:$('placeManagerId').value, place_id:$('placeId').value},
+    daangn:{business_id:$('daangnId').value},
+    limits:{blog_per_day:Number($('capBlog').value)||1, place_per_day:Number($('capPlace').value)||1},
+    youtube:{client_secret_path:$('ytSecret').value},
+    auto
+  };
+  const r = await post('/api/config', body);
+  if(r){ dirty.settings=false; stamps.settings=''; toast('설정을 저장했습니다.'); $('llmKey').value=''; load(); }
+}
+async function testLlm(){ const r = await post('/api/llm/test', {}); if(r) toast('AI 연결을 확인하는 중입니다.'); }
+
+/* ---------- 로그인 ---------- */
+async function naverLogin(){ const r = await post('/api/naver/login', {}); if(r) toast('네이버 로그인 창을 엽니다. 노트북 화면에서 직접 로그인해 주세요.'); }
+async function naverCheck(){ const r = await post('/api/naver/check', {}); if(r) toast('로그인 상태를 확인하는 중입니다.'); }
+
+/* ---------- 시작 ---------- */
+if(PREVIEW){ $('previewBadge').hidden=false; $('previewNote').hidden=false; document.title='미리보기 · 반짝반짝홈케어 PC 작업실 v2.0'; }
+load(true);
+setInterval(()=>load(false), PREVIEW? 100000 : 3000);
+</script>
+</body>
+</html>

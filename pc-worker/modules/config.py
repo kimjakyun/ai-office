@@ -1,0 +1,121 @@
+"""설정 저장/불러오기.
+
+- 실제 키·비밀번호는 이 PC의 %LOCALAPPDATA%\\BanjjakPcWorker\\config.json 에만 저장합니다.
+- 저장소(깃허브)에는 어떤 키도 들어가지 않습니다.
+- 화면에는 키를 마스킹해서 보여 줍니다. (예: sk-ab…7f2c)
+"""
+import copy
+import json
+import os
+import threading
+
+from . import paths
+
+LOCK = threading.Lock()
+
+DEFAULTS = {
+    "llm": {
+        "base_url": "https://api.apinex.bond/v1",
+        "api_key": "",
+        "model": "gpt-4o-mini",
+    },
+    "tts_voice": "ko-KR-InJoonNeural",
+    "brand": {
+        "name": "반짝반짝홈케어",
+        "phone": "010-3430-6000",
+        "region": "대전·세종",
+    },
+    "naver": {
+        "blog_id": "free4253",
+        "place_manager_id": "11782012",
+        "place_id": "2047663721",
+        "clip_url": "https://clipcreators.naver.com/web",
+        "adpost_url": "https://adpost.naver.com/",
+    },
+    "daangn": {"business_id": "3054118"},
+    "tistory": {"blog": "gajeonbaekgwa", "publish": False},
+    "publer": {"url": "https://app.publer.com/"},
+    "tiktok": {"handle": "free816623", "url": "https://www.tiktok.com/messages?lang=ko-KR"},
+    "benefit": {"site": "https://www.tqueens.com/"},
+    "youtube": {
+        "client_secret_path": "",
+        "token_path": "",
+        "default_category_id": "22",
+    },
+    "limits": {"blog_per_day": 1, "place_per_day": 1},
+    # 네이버 쓰기 작업은 기본 '미리보기 후 확인'입니다. 자동 실행은 항목별로 켭니다.
+    "auto": {
+        "blog_draft": False,
+        "place_news": False,
+        "daangn_news": False,
+        "tistory_publish": False,
+        "youtube_upload": False,
+        "youtube_comment": False,
+        "clip_upload": False,
+        "publer_post": False,
+        "tiktok_draft": False,
+        "adpost_read": True,
+        "monitor": True,
+        "research": True,
+        "thumbnail": True,
+        "shorts_build": False,
+        "benefit_apply": False,
+    },
+    "routine": {"enabled": False, "start_time": "05:00"},
+}
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (extra or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_config() -> dict:
+    with LOCK:
+        raw = {}
+        if os.path.exists(paths.CONFIG_PATH):
+            try:
+                with open(paths.CONFIG_PATH, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+            except Exception:
+                raw = {}
+        return _merge(DEFAULTS, raw)
+
+
+def save_config(cfg: dict) -> dict:
+    """받은 설정을 기본값과 합쳐 저장합니다. 빈 값/가림표시(•)는 기존 값 유지."""
+    with LOCK:
+        current = load_config()
+        new = _merge(current, cfg or {})
+        for section in ("llm", "youtube"):
+            old_key = current.get(section, {}).get("api_key", "") if section == "llm" else ""
+            if section == "llm":
+                incoming = (cfg or {}).get("llm", {}).get("api_key", None)
+                if incoming is not None and (incoming.strip() == "" or "•" in incoming):
+                    new["llm"]["api_key"] = old_key
+        os.makedirs(os.path.dirname(paths.CONFIG_PATH), exist_ok=True)
+        with open(paths.CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(new, f, ensure_ascii=False, indent=2)
+        return new
+
+
+def mask(secret: str) -> str:
+    if not secret:
+        return ""
+    if len(secret) <= 8:
+        return "•" * len(secret)
+    return f"{secret[:4]}{'•' * 6}{secret[-4:]}"
+
+
+def public_view(cfg: dict) -> dict:
+    """화면으로 내보내는 설정. 실제 키는 절대 그대로 내보내지 않습니다."""
+    view = copy.deepcopy(cfg)
+    key = view.get("llm", {}).get("api_key", "")
+    view["llm"]["api_key"] = mask(key)
+    view["llm"]["has_key"] = bool(key)
+    return view
