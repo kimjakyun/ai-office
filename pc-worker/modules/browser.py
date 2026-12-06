@@ -64,14 +64,26 @@ def session(owner: str, headless: bool = False, timeout: int = 180):
     try:
         sync_playwright = _playwright()
         pw = sync_playwright().start()
-        ctx = pw.chromium.launch_persistent_context(
-            paths.PROFILE_DIR,
-            headless=headless,
-            viewport={"width": 1280, "height": 900},
-            locale="ko-KR",
-            timezone_id="Asia/Seoul",
-            args=["--disable-blink-features=AutomationControlled"],
-        )
+        try:
+            ctx = pw.chromium.launch_persistent_context(
+                paths.PROFILE_DIR,
+                headless=headless,
+                viewport={"width": 1280, "height": 900},
+                locale="ko-KR",
+                timezone_id="Asia/Seoul",
+                args=["--disable-blink-features=AutomationControlled"],
+            )
+        except Exception as e:
+            msg = str(e)
+            if "Executable doesn't exist" in msg or "playwright install" in msg:
+                raise RuntimeError(
+                    "브라우저 엔진이 설치되지 않았습니다. [설치하기.bat]을 한 번 실행해 주세요."
+                ) from None
+            if "ProcessSingleton" in msg or "user data directory" in msg or "lock" in msg.lower():
+                raise BrowserBusy(
+                    "이미 열려 있는 브라우저 창이 있습니다. 그 창을 닫고 다시 시도해 주세요."
+                ) from None
+            raise RuntimeError(f"브라우저를 열지 못했습니다: {msg[:180]}") from None
         ctx.set_default_timeout(15000)
         yield ctx
     finally:

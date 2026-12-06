@@ -11,7 +11,7 @@ import threading
 
 from . import paths
 
-LOCK = threading.Lock()
+LOCK = threading.RLock()
 
 DEFAULTS = {
     "llm": {
@@ -92,12 +92,9 @@ def save_config(cfg: dict) -> dict:
     with LOCK:
         current = load_config()
         new = _merge(current, cfg or {})
-        for section in ("llm", "youtube"):
-            old_key = current.get(section, {}).get("api_key", "") if section == "llm" else ""
-            if section == "llm":
-                incoming = (cfg or {}).get("llm", {}).get("api_key", None)
-                if incoming is not None and (incoming.strip() == "" or "•" in incoming):
-                    new["llm"]["api_key"] = old_key
+        incoming_key = (cfg or {}).get("llm", {}).get("api_key", None)
+        if incoming_key is not None and (incoming_key.strip() == "" or "•" in incoming_key):
+            new["llm"]["api_key"] = current.get("llm", {}).get("api_key", "")
         os.makedirs(os.path.dirname(paths.CONFIG_PATH), exist_ok=True)
         with open(paths.CONFIG_PATH, "w", encoding="utf-8") as f:
             json.dump(new, f, ensure_ascii=False, indent=2)
