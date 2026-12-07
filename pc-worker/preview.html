@@ -2702,7 +2702,7 @@ async function naverLogin(){ const r = await post('/api/naver/login', {}); if(r)
 async function naverCheck(){ const r = await post('/api/naver/check', {}); if(r) toast('로그인 상태를 확인하는 중입니다.'); }
 
 /* ---------- 시작 ---------- */
-if(PREVIEW){ $('previewBadge').hidden=false; $('previewNote').hidden=false; document.title='미리보기 · 반짝반짝홈케어 PC 작업실 v2.0'; }
+if(PREVIEW){ $('previewBadge').hidden=false; $('previewNote').hidden=false; document.title='미리보기 · 반짝반짝홈케어 PC 작업실 v' + ((DEMO.version)||''); }
 load(true);
 setInterval(()=>load(false), PREVIEW? 100000 : 3000);
 </script>
