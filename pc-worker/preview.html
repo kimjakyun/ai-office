@@ -151,8 +151,10 @@
       <div class="btns">
         <button class="btn primary" onclick="naverLogin()">네이버 로그인 / 다시 로그인</button>
         <button class="btn" onclick="naverCheck()">로그인 유지 확인</button>
+        <button class="btn" onclick="openManualBrowser()">틱톡·기타 로그인</button>
       </div>
       <div class="muted small" style="margin-top:8px">비밀번호는 저장하지 않습니다. 이 PC의 브라우저 프로필에만 로그인 상태가 남습니다.</div>
+      <div class="muted small" style="margin-top:4px">[틱톡·기타 로그인]은 같은 브라우저 창에 틱톡·티스토리·Publer·당근·숨고 로그인 탭 5개를 한 번에 엽니다. 로그인이 끝나면 창을 직접 닫아 주세요.</div>
     </div>
     <div class="card">
       <h2>오늘 한 일</h2>
@@ -646,7 +648,7 @@
 <script>
 const PREVIEW = true;
 const DEMO = {
- "version": "2.2",
+ "version": "2.3",
  "now": "2026-12-07 (월) 22:40",
  "preview": true,
  "login": {
@@ -1358,15 +1360,15 @@ const DEMO = {
   "request_is_remote": false
  },
  "system": {
-  "version": "2.2",
+  "version": "2.3",
   "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
   "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "last_update": {
    "at": "12-07 22:30",
    "result": {
     "ok": true,
-    "current": "2.2",
-    "latest": "2.2",
+    "current": "2.3",
+    "latest": "2.3",
     "has_update": false,
     "notes": [],
     "checked_at": "2026-12-06 21:05:12",
@@ -2700,6 +2702,7 @@ async function testLlm(){ const r = await post('/api/llm/test', {}); if(r) toast
 /* ---------- 로그인 ---------- */
 async function naverLogin(){ const r = await post('/api/naver/login', {}); if(r) toast('네이버 로그인 창을 엽니다. 노트북 화면에서 직접 로그인해 주세요.'); }
 async function naverCheck(){ const r = await post('/api/naver/check', {}); if(r) toast('로그인 상태를 확인하는 중입니다.'); }
+async function openManualBrowser(){ const r = await post('/api/browser/open', {}); if(r) toast('전용 브라우저에 틱톡·티스토리·Publer·당근·숨고 탭을 엽니다. 로그인 후 창을 직접 닫아 주세요.'); }
 
 /* ---------- 시작 ---------- */
 if(PREVIEW){ $('previewBadge').hidden=false; $('previewNote').hidden=false; document.title='미리보기 · 반짝반짝홈케어 PC 작업실 v' + ((DEMO.version)||''); }

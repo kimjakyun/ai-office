@@ -15,7 +15,7 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.2",
+    "version": "2.3",
     "now": "2026-12-07 (월) 22:40",
     "preview": True,
     "login": {
@@ -173,11 +173,11 @@ DEMO = {
         "request_is_remote": False,
     },
     "system": {
-        "version": "2.2",
+        "version": "2.3",
         "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
         "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
         "last_update": {"at": "12-07 22:30", "result": {
-            "ok": True, "current": "2.2", "latest": "2.2", "has_update": False,
+            "ok": True, "current": "2.3", "latest": "2.3", "has_update": False,
             "notes": [], "checked_at": "2026-12-06 21:05:12",
             "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip"}},
     },

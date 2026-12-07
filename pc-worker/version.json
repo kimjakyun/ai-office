@@ -1,11 +1,10 @@
 {
-  "version": "2.2",
+  "version": "2.3",
   "released": "2026-12-07",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
-    "🌍 원격 연결(Cloudflare Tunnel): [설정] 맨 위에서 [원격 연결 켜기] 한 번이면 https://….trycloudflare.com 주소가 열리고, [연결 정보 복사]로 URL+TOKEN을 피클에게 그대로 보냅니다",
-    "🔐 토큰 보안: 원격 요청은 X-Worker-Token(또는 Authorization: Bearer)이 맞아야 통과, 틀리면 401 — 노트북에서 직접 여는 127.0.0.1 화면은 그대로 토큰 없이",
-    "⬇️ 처음 켤 때 cloudflared(약 50MB)를 tools 폴더로 자동 내려받고, 터널을 끄거나 PC 작업실을 닫으면 cloudflared도 함께 종료",
-    "🗝️ 열쇠(remote_token)는 이 PC의 config.json 에만 저장·자동 생성되고 화면에는 가려서 표시"
+    "🧭 네이버 로그인 카드에 [틱톡·기타 로그인] 버튼 추가 — 같은 전용 브라우저에 틱톡·티스토리·Publer·당근·숨고 로그인 탭 5개를 한 번에",
+    "⏳ 로그인 창을 자동으로 닫지 않고 사장님이 창을 닫을 때까지(최대 15분) 기다린 뒤, 로그인 상태를 브라우저 프로필에 저장",
+    "🔐 원격 연결(Cloudflare Tunnel)·X-Worker-Token 보안은 v2.2 그대로"
   ]
 }

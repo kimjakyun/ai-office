@@ -1,8 +1,9 @@
-"""네이버 로그인 창 + 로그인 상태 확인.
+"""네이버 로그인 창 + 로그인 상태 확인 + 전용 브라우저(직접 로그인).
 
 비밀번호를 저장하지 않습니다.
 사장님이 열린 창에서 직접 아이디·비밀번호·2단계를 입력하면,
 그 로그인 상태는 이 PC의 브라우저 프로필(%LOCALAPPDATA%\\BanjjakPcWorker\\profile)에 남습니다.
+전용 브라우저는 같은 프로필로 틱톡·티스토리·Publer·당근·숨고에 직접 로그인할 때 씁니다.
 """
 import time
 from datetime import datetime
@@ -10,6 +11,16 @@ from datetime import datetime
 from . import browser, logs
 
 LOGIN_URL = "https://nid.naver.com/nidlogin.login?mode=form&url=https://www.naver.com/"
+
+# 전용 브라우저에서 한 번에 열어 두는 로그인 탭 (위에서부터 차례로 로그인)
+MANUAL_LOGIN_SITES = [
+    ("틱톡", "https://www.tiktok.com/login"),
+    ("티스토리", "https://www.tistory.com/auth/login"),
+    ("Publer", "https://app.publer.com/"),
+    ("당근", "https://business.daangn.com/"),
+    ("숨고", "https://soomgo.com/login"),
+]
+MANUAL_LOGIN_URL = MANUAL_LOGIN_SITES[0][1]
 
 
 def open_login_window(timeout_min: int = 15) -> dict:
@@ -34,6 +45,47 @@ def open_login_window(timeout_min: int = 15) -> dict:
             logs.log("✅ 네이버 로그인 확인됨. 이제 새소식·클립·애드포스트를 쓸 수 있습니다.")
             return {"ok": True, "checked_at": datetime.now().isoformat(timespec="seconds")}
         return {"ok": False, "reason": "로그인이 확인되지 않았습니다. 다시 시도해 주세요."}
+
+
+def open_manual_browser(timeout_min: int = 15) -> dict:
+    """틱톡·티스토리·Publer·당근·숨고에 직접 로그인할 수 있는 전용 브라우저를 엽니다.
+
+    다섯 사이트의 로그인 탭을 한 번에 열어 두고, 자동으로 닫지 않고
+    사장님이 창을 닫을 때까지(최대 timeout_min 분) 기다립니다.
+    로그인 상태는 같은 브라우저 프로필에 저장되어 이후 자동 작업에서 그대로 쓰입니다.
+    """
+    started = time.time()
+    with browser.session("전용 브라우저(직접 로그인)", headless=False, timeout=30) as ctx:
+        page = browser.first_page(ctx)
+        opened = 0
+        for idx, (name, url) in enumerate(MANUAL_LOGIN_SITES):
+            try:
+                target = page if idx == 0 else ctx.new_page()
+                browser.goto(target, url)
+                opened += 1
+            except Exception as e:
+                # 한 사이트가 느리거나 막혀도 나머지 탭과 창은 그대로 둡니다.
+                logs.log(f"전용 브라우저 '{name}' 탭을 열지 못했습니다: {e}", level="warn")
+        logs.log(f"🌐 전용 브라우저에 로그인 탭 {opened}개를 열었습니다. "
+                 "틱톡·티스토리·Publer·당근·숨고 탭에서 로그인 후 창을 닫아 주세요.")
+        end = time.time() + timeout_min * 60
+        while ctx.pages and time.time() < end:
+            time.sleep(1.5)
+        closed_by_user = not ctx.pages
+        # 창이 닫히기 전에 프로필 쿠키가 디스크에 기록될 여유를 둡니다.
+        time.sleep(1)
+        if closed_by_user:
+            logs.log("✅ 전용 브라우저를 닫았습니다. 로그인 상태가 저장되었습니다.")
+        else:
+            logs.log(f"⏱️ {timeout_min}분이 지나 전용 브라우저를 닫았습니다. 로그인 상태는 저장되었습니다.", level="warn")
+        return {
+            "ok": True,
+            "closed_by_user": closed_by_user,
+            "tabs_opened": opened,
+            "sites": [name for name, _ in MANUAL_LOGIN_SITES],
+            "waited_sec": round(time.time() - started),
+            "checked_at": datetime.now().isoformat(timespec="seconds"),
+        }
 
 
 def check_login(headless: bool = True) -> dict:

@@ -328,6 +328,12 @@ def naver_login_start():
     return {"job_id": start_job("naver_login", "네이버 로그인 창", run)}
 
 
+@app.post("/api/browser/open")
+def browser_open():
+    """틱톡·티스토리·Publer·당근·숨고 로그인용 전용 브라우저(사장님이 창을 닫을 때까지 유지)."""
+    return {"job_id": start_job("manual_browser", "전용 브라우저 열기", naver_login.open_manual_browser)}
+
+
 @app.post("/api/naver/check")
 def naver_check():
     def run():
