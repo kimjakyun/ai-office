@@ -25,7 +25,12 @@ goto :python_missing
 echo 파이썬을 찾았습니다 : %PY_CMD%
 
 rem ---- 2단계 : 전용 공간 .venv ----
-if exist ".venv\Scripts\python.exe" goto :venv_ready
+if not exist ".venv\Scripts\python.exe" goto :make_venv
+.venv\Scripts\python.exe -c "import sys" >nul 2>&1
+if errorlevel 1 goto :make_venv
+goto :venv_ready
+
+:make_venv
 echo [2/4] 전용 공간 .venv 를 만듭니다...
 %PY_CMD% -m venv .venv
 if errorlevel 1 goto :venv_fail
@@ -98,6 +103,7 @@ echo [3/4] 패키지 설치에 실패했습니다.
 echo  - 인터넷 연결을 확인해 주세요.
 echo  - 회사나 학교 네트워크라면 잠시 다른 와이파이로 바꿔 보세요.
 echo  - 잠시 뒤 [설치하기.bat]를 다시 실행해 주세요.
+echo  - 계속 실패하면 폴더 안의 .venv 폴더를 지우고 다시 실행해 주세요.
 pause
 exit /b 1
 
