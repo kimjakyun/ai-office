@@ -1,8 +1,8 @@
-# 반짝반짝홈케어 PC 작업실 v2.1
+# 반짝반짝홈케어 PC 작업실 v2.2
 
 대전·세종 에어컨·냉난방기 분해세척 **반짝반짝홈케어**의 하루 운영을 집 노트북에서 돌리는 프로그램입니다.
 네이버(블로그·스마트플레이스·클립·애드포스트) + 티스토리 + 유튜브 10채널 + 인스타·틱톡 + 점검·리서치·썸네일·영상 조립까지 **하루 루틴 15개**를 한 화면에서 처리하고,
-**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**가 더해졌습니다.
+**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**이 더해졌습니다.
 
 - 화면 미리보기: <https://대전에어컨청소.kr/ai-office/pc-worker/preview.html>
 - 프로그램 내려받기: <https://대전에어컨청소.kr/ai-office/pc-worker.zip>
@@ -29,7 +29,29 @@
 사장님이 고친 `plugins/` 파일은 그대로 둡니다. 업데이트 뒤 [시작하기.bat] 창을 닫았다 다시 켜면 새 판이 뜨고,
 새 패키지(yt-dlp 등)가 추가된 판이면 [설치하기.bat]을 한 번 더 실행해 주세요.
 
-## 1-2. v2.1 에 더해진 것
+## 1-2. v2.2 에 더해진 것 — 🌍 원격 연결 (피클에게 노트북 맡기기)
+
+노트북 앞에 있지 않을 때, **피클이 밖에서 이 노트북의 작업실을 직접 부를 수 있게** 문을 하나 엽니다.
+
+1. 대시보드 **[설정] 탭 맨 위 → `원격 연결 (피클에게 노트북 맡기기)`**
+2. **[원격 연결 켜기]** → 처음 한 번은 `cloudflared`(약 50MB)를 `tools\` 로 자동 내려받고,
+   그다음부터는 20초 안에 `https://xxxx-xxxx.trycloudflare.com` 주소가 열립니다.
+3. 연결되면 **[연결 정보 복사]** 로 아래 두 줄을 그대로 복사해 피클에게 보냅니다.
+
+```
+URL: https://xxxx-xxxx.trycloudflare.com
+TOKEN: (이 PC에서 자동 만든 열쇠)
+```
+
+- 피클은 `GET/POST` 로 부를 때 **`X-Worker-Token: <TOKEN>`** 헤더(또는 `Authorization: Bearer <TOKEN>`)를 넣습니다. 예:
+  `GET https://xxxx.trycloudflare.com/api/state` · `POST .../api/blog/draft` · `POST .../api/place/post`
+- **토큰이 없거나 다르면 401** 로 막힙니다. 원격 요청에는 진짜 토큰을 다시 내려보내지 않습니다.
+- **노트북에서 직접 여는 `http://127.0.0.1:8787` 화면은 예전처럼 토큰 없이** 그대로 됩니다.
+- 주소는 **켤 때마다 바뀌는 임시 주소**이고, **[원격 연결 끄기]·[시작하기.bat] 창 닫기·PC 종료** 중 하나면 바로 끊깁니다.
+- 열쇠(`remote_token`)는 `%LOCALAPPDATA%\BanjjakPcWorker\config.json` 에만 있고 화면에는 `abcd••••••wxyz` 처럼 가려서 보입니다.
+  열쇠를 바꾸고 싶으면 그 파일에서 `remote_token` 값을 지우고 다시 켜면 새로 만들어집니다.
+
+## 1-3. v2.1 에 더해진 것
 
 ### 🔥 핫딜 발굴 · 제휴 수익 (탭)
 - 로그인 없이 읽히는 공개 목록(**뽐뿌게시판**·**해외뽐뿌** RSS)에서 상품·판매가·원본 URL을 모읍니다.
@@ -122,6 +144,8 @@
 - 모든 실행은 화면 로그 + `logs/YYYY-MM-DD.log` 에 남습니다.
 - 비밀번호는 저장하지 않습니다. API 키는 `%LOCALAPPDATA%\BanjjakPcWorker\config.json` 에만 있고 화면에는 `sk-ab••••••7f2c` 처럼 가려서 보입니다.
 - 이 프로그램은 외부 서버로 작업 내용을 보내지 않습니다. (AI 글 생성만 사장님이 넣은 API 주소로 갑니다)
+- 원격 연결을 켜면 **바깥에서 이 PC로 들어오는 문**이 하나 열립니다. 그 문은 **토큰(X-Worker-Token)이 맞아야** 통과하고,
+  토큰이 없는 요청은 401로 막힙니다. 필요 없을 때는 **[원격 연결 끄기]** 로 문을 닫아 두세요.
 
 ## 5. 폴더 구조
 
@@ -143,7 +167,7 @@ pc-worker/
    ├─ youtube_api.py  thumbnail.py  monitor.py  research.py  ai_writer.py  shorts_factory.py
    ├─ link_analyzer.py (링크 분석·회의)  hotdeal_finder.py (핫딜·제휴 수익)
    ├─ plugin_loader.py (플러그인)  updater.py (원클릭 업데이트)  version.py
-   ├─ browser.py (공통 브라우저·셀렉터·캡처)  config.py  logs.py  paths.py  routine.py
+   ├─ tunnel.py (원격 연결·cloudflared)  browser.py (공통 브라우저·셀렉터·캡처)  config.py  logs.py  paths.py  routine.py
 ```
 
 설정·프로필·토큰: `%LOCALAPPDATA%\BanjjakPcWorker\`

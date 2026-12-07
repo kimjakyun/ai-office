@@ -5,12 +5,14 @@
 """
 import json
 import os
+import secrets
+import socket
 import threading
 import time
 import uuid
 from datetime import datetime
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.staticfiles import StaticFiles
@@ -42,6 +44,7 @@ from modules import (
     threads_publer,
     tiktok_draft,
     tistory,
+    tunnel,
     updater,
     youtube_api,
 )
@@ -57,6 +60,75 @@ STATE_LOCK = threading.Lock()
 
 LOGIN = {"logged_in": None, "checked_at": "", "note": "아직 확인하지 않았습니다"}
 LAST = {}
+
+# 노트북에서 직접 여는 주소(=로컬) 로 보는 호스트 이름들
+LOCAL_HOSTNAMES = {"127.0.0.1", "localhost", "::1", "0.0.0.0", "testclient"}
+
+
+def _hostname(value: str) -> str:
+    """Host 헤더에서 포트·대괄호를 떼고 호스트 이름만 남깁니다."""
+    text = (value or "").strip().lower()
+    if not text:
+        return ""
+    if text.startswith("["):                       # [::1]:8787
+        end = text.find("]")
+        return text[1:end] if end > 0 else text.strip("[]")
+    if text.count(":") == 1:                       # 127.0.0.1:8787
+        return text.rsplit(":", 1)[0]
+    return text
+
+
+def _is_remote(request: Request) -> bool:
+    """터널(원격)을 거친 요청인지 판별합니다.
+
+    - Cloudflare 가 붙이는 cf-connecting-ip / cf-ray, 프록시의 x-forwarded-for 가 있으면 원격
+    - Host 가 127.0.0.1·localhost 가 아니면 원격
+    - 접속한 클라이언트 주소가 루프백이 아니면 원격 (uvicorn 은 기본으로 127.0.0.1 만 엽니다)
+    """
+    headers = request.headers
+    if headers.get("cf-connecting-ip") or headers.get("cf-ray") or headers.get("x-forwarded-for"):
+        return True
+    host = _hostname(headers.get("host", ""))
+    if host and host not in LOCAL_HOSTNAMES:
+        return True
+    client = getattr(request, "client", None)
+    addr = (getattr(client, "host", "") or "").lower()
+    if addr and addr not in LOCAL_HOSTNAMES:
+        try:
+            if not socket.inet_aton(addr).startswith(b"\x7f"):
+                return True
+        except OSError:
+            if not addr.startswith("127."):
+                return True
+    return False
+
+
+def _request_token(request: Request) -> str:
+    """X-Worker-Token 헤더 → Authorization: Bearer → ?token= 순서로 열쇠를 찾습니다."""
+    token = (request.headers.get("x-worker-token") or "").strip()
+    if token:
+        return token
+    auth = (request.headers.get("authorization") or "").strip()
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return (request.query_params.get("token") or "").strip()
+
+
+@app.middleware("http")
+async def remote_token_guard(request: Request, call_next):
+    """원격(터널) 요청은 열쇠가 맞아야 통과합니다. 노트북에서 직접 여는 요청은 그대로 둡니다."""
+    if request.method == "OPTIONS" or not _is_remote(request):
+        return await call_next(request)
+    expected = config.remote_token()
+    given = _request_token(request)
+    if expected and given and secrets.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return await call_next(request)
+    logs.log(f"🔒 토큰 없는 원격 요청을 막았습니다: {request.method} {request.url.path}", level="warn")
+    return JSONResponse(
+        status_code=401,
+        content={"detail": "원격 접속에는 토큰이 필요합니다. X-Worker-Token 헤더에 설정의 remote_token 값을 넣어 주세요."},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 # ---------------------------------------------------------------- 보조
@@ -132,8 +204,16 @@ def preview():
 
 
 @app.get("/api/state")
-def state():
+def state(request: Request):
     cfg = config.load_config()
+    remote = tunnel.status()
+    from_remote = _is_remote(request)
+    if from_remote:
+        # 원격에서 읽은 화면에는 진짜 열쇠를 다시 내려보내지 않습니다.
+        remote["token"] = ""
+    else:
+        remote["token"] = config.ensure_remote_token()
+    remote["request_is_remote"] = from_remote
     items = []
     for it in routine.ITEMS:
         row = dict(it)
@@ -169,6 +249,7 @@ def state():
                     "affiliate_ready": bool((cfg.get("affiliate") or {}).get("coupang_access_key") and
                                             (cfg.get("affiliate") or {}).get("coupang_secret_key")),
                     "kakao_openchat": (cfg.get("affiliate") or {}).get("kakao_openchat", "")},
+        "remote": remote,
         "system": {"version": APP_VERSION, "update_url": updater.VERSION_URL,
                    "zip_url": updater.ZIP_URL, "last_update": LAST.get("update")},
         "paths": {"log": paths.LOG_DIR, "output": paths.OUTPUT_DIR, "screenshot": paths.SCREENSHOT_DIR},
@@ -892,6 +973,31 @@ def update_apply():
     return {"job_id": start_job("update", "프로그램 업데이트", run)}
 
 
+# ---------------------------------------------------------------- 원격 연결(터널)
+@app.get("/api/tunnel/status")
+def tunnel_status():
+    return tunnel.status()
+
+
+@app.post("/api/tunnel/start")
+def tunnel_start():
+    def run():
+        res = tunnel.start_tunnel()
+        if res.get("running"):
+            logs.log(f"✅ 원격 연결 켜짐: {res.get('url')}")
+        else:
+            logs.log(f"❌ 원격 연결 실패: {res.get('error', '알 수 없는 오류')}", level="error")
+        return res
+    return {"job_id": start_job("tunnel", "원격 연결 켜기", run)}
+
+
+@app.post("/api/tunnel/stop")
+def tunnel_stop():
+    res = tunnel.stop_tunnel()
+    LAST["tunnel"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+    return res
+
+
 @app.get("/api/job/{job_id}")
 def job_status(job_id: str):
     job = JOBS.get(job_id)
@@ -927,6 +1033,20 @@ def on_startup():
         except Exception as e:
             LOGIN["note"] = str(e)
     threading.Thread(target=_auto_login_check, daemon=True).start()
+    try:
+        if not config.remote_token():
+            config.ensure_remote_token()
+            logs.log("🔑 원격 접속 열쇠(remote_token)를 새로 만들었습니다. [설정] → 원격 연결 에서 확인하세요.")
+    except Exception as e:
+        logs.log(f"원격 접속 열쇠를 준비하지 못했습니다: {e}", level="warn")
+
+
+@app.on_event("shutdown")
+def on_shutdown():
+    try:
+        tunnel.stop_tunnel()
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":

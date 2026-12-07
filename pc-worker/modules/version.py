@@ -4,4 +4,4 @@ server.py 의 화면·업데이트 확인·version.json 이 모두 이 값을 �
 판을 올릴 때는 이 파일과 version.json 두 곳만 고치면 됩니다.
 """
 
-VERSION = "2.1"
+VERSION = "2.2"

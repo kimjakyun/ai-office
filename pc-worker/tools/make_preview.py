@@ -15,8 +15,8 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.1",
-    "now": "2026-12-06 (일) 17:53",
+    "version": "2.2",
+    "now": "2026-12-07 (월) 22:40",
     "preview": True,
     "login": {
         "logged_in": False,
@@ -162,12 +162,22 @@ DEMO = {
                     {"key": "tag", "label": "분류 (선택)", "type": "text", "placeholder": "아이디어 / 할 일 / 링크"}]},
     ],
     "plugin_errors": [],
+    "remote": {
+        "running": True,
+        "url": "https://quiet-river-1234.trycloudflare.com",
+        "token": "예시-토큰-미리보기에서는-가짜값입니다",
+        "error": "",
+        "started": "2026-12-07 22:35:10",
+        "local_url": "http://127.0.0.1:8787",
+        "installed": True,
+        "request_is_remote": False,
+    },
     "system": {
-        "version": "2.1",
+        "version": "2.2",
         "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
         "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
-        "last_update": {"at": "12-06 21:05", "result": {
-            "ok": True, "current": "2.1", "latest": "2.1", "has_update": False,
+        "last_update": {"at": "12-07 22:30", "result": {
+            "ok": True, "current": "2.2", "latest": "2.2", "has_update": False,
             "notes": [], "checked_at": "2026-12-06 21:05:12",
             "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip"}},
     },

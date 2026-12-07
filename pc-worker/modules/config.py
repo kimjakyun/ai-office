@@ -7,6 +7,7 @@
 import copy
 import json
 import os
+import secrets
 import threading
 
 from . import paths
@@ -14,6 +15,8 @@ from . import paths
 LOCK = threading.RLock()
 
 DEFAULTS = {
+    # 원격 연결(터널)에서 쓰는 열쇠. 비어 있으면 서버가 처음 켤 때 새로 만들어 저장합니다.
+    "remote_token": "",
     "llm": {
         "base_url": "https://api.apinex.bond/v1",
         "api_key": "",
@@ -108,10 +111,29 @@ def save_config(cfg: dict) -> dict:
             value = aff_in.get(key)
             if value is not None and (not str(value).strip() or "•" in str(value)):
                 new["affiliate"][key] = current.get("affiliate", {}).get(key, "")
+        incoming_token = (cfg or {}).get("remote_token", None)
+        if incoming_token is not None and (not str(incoming_token).strip() or "•" in str(incoming_token)):
+            new["remote_token"] = current.get("remote_token", "")
         os.makedirs(os.path.dirname(paths.CONFIG_PATH), exist_ok=True)
         with open(paths.CONFIG_PATH, "w", encoding="utf-8") as f:
             json.dump(new, f, ensure_ascii=False, indent=2)
         return new
+
+
+def ensure_remote_token() -> str:
+    """원격 접속 열쇠를 읽고, 비어 있으면 새로 만들어 설정에 저장합니다."""
+    with LOCK:
+        token = str(load_config().get("remote_token") or "").strip()
+        if token:
+            return token
+        token = secrets.token_urlsafe(24)
+        save_config({"remote_token": token})
+        return token
+
+
+def remote_token() -> str:
+    with LOCK:
+        return str(load_config().get("remote_token") or "").strip()
 
 
 def mask(secret: str) -> str:
@@ -135,4 +157,6 @@ def public_view(cfg: dict) -> dict:
     aff["coupang_secret_key"] = mask(cs)
     aff["has_coupang"] = bool(ck and cs)
     view["affiliate"] = aff
+    # 화면으로는 가린 값만 보냅니다. 진짜 토큰은 로컬 요청의 /api/state remote 항목에서만 나갑니다.
+    view["remote_token"] = mask(view.get("remote_token", ""))
     return view

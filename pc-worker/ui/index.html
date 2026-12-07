@@ -551,6 +551,21 @@
 
   <!-- ================= 설정 ================= -->
   <section class="pane" id="pane-settings">
+    <div class="card" id="remoteCard">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🌍 원격 연결 <span class="muted small">(피클에게 노트북 맡기기)</span></h2>
+        <span id="remoteBadge" class="badge pending">꺼짐</span>
+      </div>
+      <p class="muted small">노트북이 켜져 있는 동안 이 주소와 토큰을 피클에게 보내면 피클이 밖에서도 블로그·플레이스를 직접 실행할 수 있습니다.
+        (터널을 끄거나 PC 작업실을 닫으면 연결이 끊어집니다.)</p>
+      <div class="btns">
+        <button class="btn go" id="remoteOn" onclick="startTunnel()">원격 연결 켜기</button>
+        <button class="btn" id="remoteOff" onclick="stopTunnel()">원격 연결 끄기</button>
+      </div>
+      <div id="remoteBox" style="margin-top:12px"><div class="muted">아직 확인하지 않았습니다.</div></div>
+      <div class="muted small" id="remoteNote" style="margin-top:8px"></div>
+    </div>
+
     <div class="card">
       <h2>AI 연결</h2>
       <div class="grid3">
@@ -631,8 +646,8 @@
 <script>
 const PREVIEW = false;
 const DEMO = {
- "version": "2.1",
- "now": "2026-12-06 (일) 17:53",
+ "version": "2.2",
+ "now": "2026-12-07 (월) 22:40",
  "preview": true,
  "login": {
   "logged_in": false,
@@ -1332,16 +1347,26 @@ const DEMO = {
   }
  ],
  "plugin_errors": [],
+ "remote": {
+  "running": true,
+  "url": "https://quiet-river-1234.trycloudflare.com",
+  "token": "예시-토큰-미리보기에서는-가짜값입니다",
+  "error": "",
+  "started": "2026-12-07 22:35:10",
+  "local_url": "http://127.0.0.1:8787",
+  "installed": true,
+  "request_is_remote": false
+ },
  "system": {
-  "version": "2.1",
+  "version": "2.2",
   "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
   "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "last_update": {
-   "at": "12-06 21:05",
+   "at": "12-07 22:30",
    "result": {
     "ok": true,
-    "current": "2.1",
-    "latest": "2.1",
+    "current": "2.2",
+    "latest": "2.2",
     "has_update": false,
     "notes": [],
     "checked_at": "2026-12-06 21:05:12",
@@ -1544,6 +1569,24 @@ let lastLogSeq = -1;
 let dirty = { blog: false, place: false, settings: false };
 let stamps = { blog: '', place: '', settings: '' };
 
+/* 원격(터널)에서 연 화면이면 ?token= 값을 저장해 두고 모든 요청에 X-Worker-Token 으로 보냅니다. */
+const REMOTE_TOKEN = (function(){
+  try{
+    const q = new URLSearchParams(location.search).get('token');
+    if(q){
+      try{ localStorage.setItem('pcw_remote_token', q); }catch(e){}
+      try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
+      return q;
+    }
+  }catch(e){}
+  try{ return localStorage.getItem('pcw_remote_token') || ''; }catch(e){ return ''; }
+})();
+function withToken(h){
+  const out = Object.assign({}, h || {});
+  if(REMOTE_TOKEN) out['X-Worker-Token'] = REMOTE_TOKEN;
+  return out;
+}
+
 /* ---------- 기본 도구 ---------- */
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -1554,7 +1597,9 @@ function badge(status, label){
 }
 async function api(path, opts){
   if(PREVIEW){ toast('미리보기 화면입니다 — 실제 실행은 노트북에서 합니다.'); return null; }
-  const r = await fetch(path, opts);
+  const o = Object.assign({}, opts || {});
+  o.headers = withToken(o.headers);
+  const r = await fetch(path, o);
   if(!r.ok){
     let msg = '요청 실패 ('+r.status+')';
     try{ const j = await r.json(); msg = j.detail || msg; }catch(e){}
@@ -1576,7 +1621,7 @@ function showTab(name){
 async function load(initial){
   if(PREVIEW){ S = JSON.parse(JSON.stringify(DEMO)); render(); return; }
   try{
-    const r = await fetch('/api/state'); S = await r.json();
+    const r = await fetch('/api/state', {headers: withToken()}); S = await r.json();
     render();
   }catch(e){ if(initial) $('logBox').textContent = '서버에 연결하지 못했습니다. 시작하기.bat이 켜져 있는지 확인해 주세요.'; }
 }
@@ -1608,6 +1653,7 @@ function render(){
   renderResearch();
   renderPlugins();
   renderSystem();
+  renderRemote();
   renderRecentLinks(S.link_recent || []);
   if(!LINK && S.link_result){ LINK = S.link_result; renderLink(S.link_result); }
   if(PREVIEW && S.deal_list && !DEALS.length){ DEALS = S.deal_list; renderDeals(); }
@@ -2505,6 +2551,95 @@ async function featureRequest(kind){
     $('featResult').innerHTML = `<div class="hint">피클에게 보낼 요청 문구를 만들었습니다. [문구 복사]를 누르세요.</div>
       <pre class="logs" style="height:auto;max-height:240px;margin-top:8px">${esc(r.pickle_prompt||'')}</pre>`;
   }
+}
+
+/* ---------- 원격 연결(터널) ---------- */
+let remoteSig = '';
+let remoteBusy = false;
+window.REMOTE_INFO = '';
+
+function renderRemote(){
+  const r = (S && S.remote) || {};
+  const token = r.token || REMOTE_TOKEN || '';
+  const info = r.running && r.url ? ('URL: ' + r.url + '\nTOKEN: ' + token) : '';
+  window.REMOTE_INFO = info;
+
+  const badge = $('remoteBadge');
+  if(badge){
+    badge.className = 'badge ' + (r.running ? 'auto' : 'pending');
+    badge.textContent = r.running ? '연결됨' : '꺼짐';
+  }
+  const on = $('remoteOn'), off = $('remoteOff');
+  if(on) on.disabled = remoteBusy || !!r.running;
+  if(off) off.disabled = remoteBusy || !r.running;
+
+  const box = $('remoteBox');
+  if(!box) return;
+  const sig = [r.running, r.url, token, r.error, remoteBusy].join('|');
+  if(sig === remoteSig && box.dataset.ready) return;
+  remoteSig = sig;
+  box.dataset.ready = '1';
+
+  if(r.running && r.url){
+    box.innerHTML = `<div class="hint" style="margin-bottom:10px"><b>연결됨</b> · 이 주소는 지금 이 노트북으로 들어옵니다.</div>
+      <div class="field"><label>피클에게 복사해서 보내줄 연결 정보</label>
+        <textarea id="remoteInfo" class="logs" style="height:72px" readonly>${esc(info)}</textarea></div>
+      <div class="btns">
+        <button class="btn primary" onclick="copyRemoteInfo()">연결 정보 복사</button>
+      </div>
+      <div class="muted small" style="margin-top:8px">피클이 API를 부를 때 <b>X-Worker-Token: (위 토큰)</b> 헤더를 넣습니다.
+        토큰이 없거나 다르면 401로 막히고, 이 노트북에서 직접 연 화면은 토큰 없이 그대로 됩니다.</div>`;
+  } else if(r.error){
+    box.innerHTML = `<div class="warn"><b>켜지지 않았습니다.</b> ${esc(r.error)}</div>
+      <div class="muted small" style="margin-top:6px">인터넷 연결을 확인하고 다시 [원격 연결 켜기]를 눌러 주세요.
+        처음 켜는 판이면 cloudflared(약 50MB)를 내려받느라 1~2분 걸립니다.</div>`;
+  } else {
+    box.innerHTML = `<div class="muted">꺼짐 — [원격 연결 켜기]를 누르면 바깥에서 부를 수 있는 주소가 만들어집니다.
+      주소는 켤 때마다 바뀝니다.</div>`;
+  }
+}
+
+async function startTunnel(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 연결은 노트북 [설정]에서 켭니다.'); return; }
+  if(remoteBusy) return;
+  remoteBusy = true; remoteSig = '';
+  $('remoteNote').textContent = 'cloudflared 준비·공개 주소를 여는 중… (처음 한 번은 내려받아 1~2분)';
+  renderRemote();
+  try{
+    const r = await post('/api/tunnel/start', {});
+    if(!r){ return; }
+    const j = await waitJob(r.job_id, jj => {
+      if(jj.status === 'queued') $('remoteNote').textContent = '다른 작업이 끝나기를 기다리는 중…';
+      else if(jj.status === 'running') $('remoteNote').textContent = '공개 주소를 여는 중… (최대 20초)';
+    });
+    const res = (j && j.result) || {};
+    if(j && j.status === 'error'){
+      $('remoteNote').textContent = '실패: ' + (j.error || '');
+    } else if(res.running){
+      $('remoteNote').textContent = '';
+      toast('원격 연결이 켜졌습니다. [연결 정보 복사]로 피클에게 보내 주세요.');
+    } else {
+      $('remoteNote').textContent = '';
+    }
+  }catch(e){ $('remoteNote').textContent = '원격 연결을 켜지 못했습니다.'; }
+  finally{ remoteBusy = false; remoteSig = ''; await load(false); }
+}
+
+async function stopTunnel(){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  if(remoteBusy) return;
+  remoteBusy = true; remoteSig = '';
+  $('remoteNote').textContent = '원격 연결을 끄는 중…';
+  try{
+    const r = await api('/api/tunnel/stop', {method:'POST'});
+    if(r) toast('원격 연결을 껐습니다. 주소도 함께 사라졌습니다.');
+  }catch(e){}
+  finally{ remoteBusy = false; remoteSig = ''; $('remoteNote').textContent = ''; await load(false); }
+}
+
+function copyRemoteInfo(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 연결 정보는 노트북 [설정]에서 복사하세요.'); return; }
+  copyText(window.REMOTE_INFO || '');
 }
 
 /* ---------- 설정 ---------- */
