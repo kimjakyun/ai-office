@@ -181,6 +181,36 @@ def wait_for(predicate, timeout_s: int = 60, interval: float = 1.0, what: str = 
     return False
 
 
+def dump_controls(page, scope=None, limit: int = 30) -> list[str]:
+    """화면에서 누를 수 있는 요소의 글자를 로그로 남깁니다(셀렉터를 맞출 때 근거).
+
+    실패했을 때 '무엇이 있는 화면인지'를 남겨 두면 다음 판에서 한 번에 맞출 수 있습니다.
+    """
+    out: list[str] = []
+    try:
+        els = (scope or page).locator("button, a, input, textarea, [role='button'], [contenteditable='true']")
+        n = min(els.count(), 80)
+        for i in range(n):
+            el = els.nth(i)
+            try:
+                if not el.is_visible():
+                    continue
+                tag = el.evaluate("e => e.tagName.toLowerCase()")
+                txt = (el.inner_text() or "").strip().replace("\n", " ")[:40]
+                aria = (el.get_attribute("aria-label") or "")[:30]
+                ph = (el.get_attribute("placeholder") or "")[:30]
+                typ = (el.get_attribute("type") or "")[:12]
+                cls = (el.get_attribute("class") or "")[:40]
+                out.append(f"{tag} text='{txt}' aria='{aria}' ph='{ph}' type='{typ}' class='{cls}'")
+            except Exception:
+                continue
+    except Exception as e:
+        out.append(f"(요소 읽기 실패: {e})")
+    for line in out[:limit]:
+        logs.log("🔎 화면 요소: " + line, level="warn")
+    return out
+
+
 def count_selector(scope, candidates) -> int:
     for cand in candidates:
         try:

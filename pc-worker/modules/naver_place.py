@@ -12,15 +12,17 @@ from datetime import datetime
 
 from . import browser, config, logs
 
-ADMIN_BASE = "https://new.smartplace.naver.com"
+ADMIN_BASE = "https://smartplace.naver.com"
 
 SELECTORS = {
     "news_menu": ["a:has-text('소식')", "button:has-text('소식')", "a:has-text('새소식')"],
     "write_button": ["button:has-text('새소식 쓰기')", "a:has-text('새소식 쓰기')", "button:has-text('글쓰기')"],
-    "title": ["input[placeholder*='제목']", "textarea[placeholder*='제목']"],
-    "body": ["textarea[placeholder*='내용']", "div[contenteditable='true']", ".se-text-paragraph"],
+    "title": ["input[placeholder*='제목']", "input[name='title']", "textarea[placeholder*='제목']"],
+    "body": ["textarea[placeholder*='내용']", "div[contenteditable='true']", ".se-text-paragraph",
+             "textarea[name='content']"],
     "file_input": ["input[type='file'][accept*='image']", "input[type='file']"],
-    "publish_button": ["button:has-text('등록')", "button:has-text('게시')", "button:has-text('올리기')"],
+    "publish_button": ["button:has-text('등록')", "button:has-text('게시')", "button:has-text('올리기')",
+                       "button:has-text('저장')"],
     "confirm_button": ["button:has-text('확인')", "button:has-text('등록')"],
 }
 
@@ -28,15 +30,17 @@ SELECTORS = {
 def _goto_admin(page) -> str:
     cfg = config.load_config()
     manager_id = cfg.get("naver", {}).get("place_manager_id", "11782012")
+    # 새소식 작성 화면은 smartplace.naver.com/bizes/place/{번호}/feeds/new 입니다.
+    # (new.smartplace.naver.com 은 업체 허브만 열려 소식 메뉴가 없습니다)
     tried = [
-        f"{ADMIN_BASE}/place/{manager_id}/notice",
-        f"{ADMIN_BASE}/place/{manager_id}",
-        ADMIN_BASE,
+        f"{ADMIN_BASE}/bizes/place/{manager_id}/feeds/new",
+        f"{ADMIN_BASE}/bizes/place/{manager_id}",
+        f"{ADMIN_BASE}/bizes",
     ]
     for url in tried:
         try:
             browser.goto(page, url)
-            time.sleep(2)
+            time.sleep(2.5)
             if "nidlogin" in page.url:
                 raise browser.NotLoggedIn(
                     "네이버 로그인이 필요합니다. [네이버 로그인]을 먼저 눌러 주세요."
@@ -83,7 +87,13 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
     with browser.session("스마트플레이스 새소식", headless=headless) as ctx:
         page = browser.first_page(ctx)
         entered = _goto_admin(page)
-        _open_news_writer(page)
+        # feeds/new 로 바로 들어가면 이미 작성 화면입니다. 제목칸이 없을 때만 메뉴를 찾습니다.
+        if browser.count_selector(page, SELECTORS["title"]) == 0:
+            try:
+                _open_news_writer(page)
+            except Exception as e:
+                logs.log(f"새소식 작성 화면으로 이동하지 못했습니다: {e}", level="warn")
+                browser.dump_controls(page)
 
         title_loc = browser.try_locator(
             page, SELECTORS["title"], "새소식 제목", page=page,
@@ -132,11 +142,20 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
             result.update({"ok": done, "status": "manual_wait" if done else "waiting", "url": page.url})
             return result
 
-        btn = browser.try_locator(
-            page, SELECTORS["publish_button"], "새소식 등록 버튼", page=page,
-            note="TODO(미검증) 새소식 등록 버튼",
-        )
-        btn.click()
+        try:
+            btn = browser.try_locator(
+                page, SELECTORS["publish_button"], "새소식 등록 버튼", page=page,
+                note="TODO(미검증) 새소식 등록 버튼",
+            )
+            clicked = ((btn.inner_text() or "").strip()[:20])
+            btn.click()
+            logs.log(f"👉 누른 버튼: '{clicked}'")
+        except Exception as e:
+            logs.log(f"새소식 등록 버튼을 찾지 못했습니다: {e}", level="warn")
+            browser.dump_controls(page)
+            result.update({"ok": False, "status": "publish_button_missing", "url": page.url,
+                           "message": "등록 버튼을 찾지 못했습니다."})
+            return result
         time.sleep(1.5)
         try:
             confirm = page.locator("button:has-text('확인')").first
@@ -144,8 +163,28 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
                 confirm.click()
         except Exception:
             pass
-        time.sleep(3)
-        logs.bump("place")
-        logs.log("📣 스마트플레이스 새소식을 올렸습니다(등록 완료 화면 확인 필요).")
-        result.update({"ok": True, "status": "posted", "url": page.url})
+
+        # 등록 완료 확인: 완료 문구 또는 작성 화면 이탈
+        done = False
+        for _ in range(10):
+            time.sleep(1.5)
+            try:
+                txt = page.inner_text("body")[:3000]
+            except Exception:
+                txt = ""
+            if any(k in txt for k in ("등록되었습니다", "등록 완료", "게시되었습니다", "저장되었습니다")):
+                done = True
+                break
+            if browser.count_selector(page, SELECTORS["title"]) == 0:
+                done = True
+                break
+        if done:
+            logs.bump("place")
+            logs.log("📣 스마트플레이스 새소식 등록을 마쳤습니다.")
+        else:
+            logs.log("⚠️ 등록 버튼은 눌렀지만 완료를 확인하지 못했습니다.", level="warn")
+            browser.shot(page, "새소식_등록_확인")
+            browser.dump_controls(page)
+        result.update({"ok": done, "status": "posted" if done else "publish_unverified", "url": page.url,
+                       "message": "" if done else "등록 완료를 확인하지 못했습니다."})
         return result

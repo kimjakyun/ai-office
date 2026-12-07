@@ -15,10 +15,19 @@ WRITE_URL = "https://blog.naver.com/GoBlogWrite.naver"
 SELECTORS = {
     "title": ["div.se-title-text", "div[data-placeholder*='제목']", ".se-title-text [contenteditable='true']"],
     "body": [".se-component-content .se-text-paragraph", "div.se-text-paragraph", ".se-content [contenteditable='true']"],
-    "photo_button": ["button.se-image-button", "button[data-name='image']", "button:has-text('사진')"],
+    "photo_button": ["button:has-text('사진')", "button.se-image-button", "button[data-name='image']"],
+    # 사진 버튼을 누르면 뜨는 '내 PC' 메뉴 (파일 선택 창을 엽니다)
+    "photo_local": ["button:has-text('내 PC')", "button:has-text('내 컴퓨터')",
+                    "div[role='menuitem']:has-text('내 PC')", "li:has-text('내 PC')",
+                    "a:has-text('내 PC')", "span:has-text('내 PC')",
+                    "button:has-text('파일 선택')", "button:has-text('컴퓨터에서')"],
     "file_input": ["input[type='file'][accept*='image']", "input[type='file']"],
     "tag_input": ["input[placeholder*='태그']", "input.se-tag-input"],
-    "draft_button": ["button:has-text('임시저장')", "a:has-text('임시저장')"],
+    # 네이버는 '임시저장' 글자 버튼이 아니라 발행 왼쪽의 '저장' 버튼으로 임시저장합니다.
+    "draft_button": ["button:has-text(/^\\s*저장/)", "button[aria-label='저장']",
+                     "a:has-text(/^\\s*저장/)", "button:has-text('임시저장')", "a:has-text('임시저장')"],
+    "saved_toast": ["text=임시저장이 완료되었습니다", "text=임시 저장이 완료되었습니다",
+                    "text=저장이 완료되었습니다", "text=저장되었습니다"],
     "publish_button": ["button:has-text('발행')", "a:has-text('발행')"],
     "confirm_publish": ["button:has-text('발행'):visible", ".se-popup button:has-text('발행')"],
     "popup_cancel": ["button:has-text('취소')", ".se-popup-close"],
@@ -78,6 +87,12 @@ def _attach_images(frame, page, image_paths):
     files = [p for p in (image_paths or []) if p and os.path.exists(p)]
     if not files:
         return 0
+    # 도움말 패널 등이 덮고 있으면 먼저 닫습니다.
+    try:
+        page.keyboard.press("Escape")
+        time.sleep(0.5)
+    except Exception:
+        pass
     try:
         btn = browser.try_locator(
             frame,
@@ -87,24 +102,112 @@ def _attach_images(frame, page, image_paths):
             note="TODO(미검증) 블로그 사진 버튼 셀렉터",
         )
         btn.click()
-        time.sleep(1.2)
+        time.sleep(1.5)
     except Exception as e:
         logs.log(f"사진 버튼을 찾지 못했습니다: {e}", level="warn")
-    try:
-        inp = browser.try_locator(
-            frame,
-            SELECTORS["file_input"],
-            "블로그 사진 파일 선택",
-            page=page,
-            note="TODO(미검증) 블로그 사진 파일 입력 셀렉터",
-        )
-        inp.set_input_files(files)
-        time.sleep(2.5)
-        logs.log(f"🖼️ 사진 {len(files)}장 업로드 시도 완료")
-        return len(files)
-    except Exception as e:
-        logs.log(f"사진 업로드 실패: {e}", level="warn")
+        browser.dump_controls(page, frame)
         return 0
+
+    attached = 0
+    # 사진 버튼 → '내 PC' → 파일 선택 창(Playwright filechooser)
+    for cand in SELECTORS["photo_local"]:
+        for scope in _scopes(page, frame):
+            try:
+                loc = scope.locator(cand).first
+                if loc.count() == 0 or not loc.is_visible(timeout=800):
+                    continue
+                with page.expect_file_chooser(timeout=8000) as fci:
+                    loc.click()
+                fci.value.set_files(files)
+                attached = len(files)
+                break
+            except Exception as e:
+                logs.log(f"사진 '{cand}' 시도 실패: {str(e)[:120]}", level="warn")
+        if attached:
+            break
+
+    if not attached:  # 파일 입력칸이 바로 생기는 화면
+        for scope in _scopes(page, frame):
+            for cand in SELECTORS["file_input"]:
+                try:
+                    inp = scope.locator(cand).first
+                    if inp.count() > 0:
+                        inp.set_input_files(files)
+                        attached = len(files)
+                        break
+                except Exception as e:
+                    logs.log(f"사진 파일 입력 실패({cand}): {str(e)[:120]}", level="warn")
+            if attached:
+                break
+
+    if not attached:
+        browser.dump_controls(page, frame)
+        logs.log("🖼️ 사진을 한 장도 넣지 못했습니다.", level="warn")
+        return 0
+
+    logs.log(f"🖼️ 사진 {attached}장 업로드 시작 — 끝날 때까지 기다립니다.")
+    last, stable = -1, 0
+    for _ in range(40):
+        time.sleep(2)
+        try:
+            n = frame.locator("img[src*='pstatic'], img[src*='postfiles']").count()
+        except Exception:
+            n = 0
+        if n == last and n > 0:
+            stable += 1
+            if stable >= 3:
+                break
+        else:
+            stable = 0
+        last = n
+    logs.log(f"🖼️ 사진 {attached}장 넣기 완료(화면 사진 {max(last, 0)}개 확인)")
+    return attached
+
+
+def _scopes(page, frame):
+    """누를 곳을 찾을 범위: 편집기 프레임 → 페이지 → 나머지 프레임."""
+    out = [frame, page]
+    try:
+        for f in page.frames:
+            if f not in out:
+                out.append(f)
+    except Exception:
+        pass
+    return out
+
+
+def _click_topmost(scopes, candidates, what: str, page=None):
+    """보이는 후보 중 가장 위(상단 바)에 있는 것을 누릅니다.
+
+    '저장'은 편집 영역에도 글자로 있을 수 있어서, 발행 옆 상단 '저장'을 고르기 위한 것입니다.
+    """
+    if not isinstance(scopes, (list, tuple)):
+        scopes = [scopes]
+    best = None
+    best_y = None
+    for scope in scopes:
+        for cand in candidates:
+            try:
+                loc = scope.locator(cand)
+                cnt = min(loc.count(), 8)
+            except Exception:
+                continue
+            for i in range(cnt):
+                el = loc.nth(i)
+                try:
+                    if not el.is_visible(timeout=800):
+                        continue
+                    box = el.bounding_box() or {}
+                    y = float(box.get("y", 0))
+                    if best is None or y < best_y:
+                        best, best_y = el, y
+                except Exception:
+                    continue
+    if best is None:
+        if page is not None:
+            browser.shot(page, what.replace(" ", "_"))
+        raise browser.SelectorMissing(f"'{what}' 버튼을 찾지 못했습니다.")
+    return best
 
 
 def _add_tags(frame, page, tags):
@@ -171,25 +274,48 @@ def write_post(title: str, body: str, tags=None, image_paths=None, mode: str = "
         frame = _editor(page)
         _fill_title(frame, page, title)
         _fill_body(frame, page, body)
-        _attach_images(frame, page, image_paths)
+        attached = _attach_images(frame, page, image_paths)
 
         result = {
             "ok": False,
             "mode": mode,
             "title": title,
+            "images": attached,
             "at": datetime.now().isoformat(timespec="seconds"),
         }
 
         if mode == "draft":
-            btn = browser.try_locator(
-                frame, SELECTORS["draft_button"], "블로그 임시저장 버튼", page=page,
-                note="TODO(미검증) 블로그 임시저장 셀렉터",
-            )
-            btn.click()
-            time.sleep(2.5)
-            logs.log("💾 네이버 블로그에 임시저장했습니다. 폰/PC에서 이어 쓰거나 그대로 발행하세요.")
+            try:
+                btn = _click_topmost(_scopes(page, frame), SELECTORS["draft_button"],
+                                     "블로그 임시저장(저장)", page=page)
+                btn.click()
+            except Exception as e:
+                logs.log(f"임시저장(저장) 버튼을 누르지 못했습니다: {e}", level="warn")
+                browser.dump_controls(page, frame)
+                result.update({"ok": False, "status": "save_failed", "url": page.url,
+                               "message": "저장 버튼을 찾지 못했습니다."})
+                return result
+            saved = False
+            for sel in SELECTORS["saved_toast"]:
+                for scope in _scopes(page, frame):
+                    try:
+                        scope.locator(sel).first.wait_for(state="visible", timeout=6000)
+                        saved = True
+                        break
+                    except Exception:
+                        continue
+                if saved:
+                    break
+            if saved:
+                logs.log("💾 네이버 블로그에 임시저장했습니다. 폰/PC에서 이어 쓰거나 그대로 발행하세요.")
+            else:
+                logs.log("⚠️ '저장'을 눌렀지만 완료 문구를 확인하지 못했습니다.", level="warn")
+                browser.shot(page, "블로그_임시저장_확인")
+                browser.dump_controls(page, frame)
             logs.bump("blog")
-            result.update({"ok": True, "status": "draft_saved", "url": page.url})
+            result.update({"ok": saved, "status": "draft_saved" if saved else "save_unverified",
+                           "url": page.url,
+                           "message": "" if saved else "저장 완료 문구를 확인하지 못했습니다."})
             return result
 
         _add_tags(frame, page, tags)
