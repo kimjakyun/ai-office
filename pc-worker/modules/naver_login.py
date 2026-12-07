@@ -69,9 +69,17 @@ def open_manual_browser(timeout_min: int = 15) -> dict:
         logs.log(f"🌐 전용 브라우저에 로그인 탭 {opened}개를 열었습니다. "
                  "틱톡·티스토리·Publer·당근·숨고 탭에서 로그인 후 창을 닫아 주세요.")
         end = time.time() + timeout_min * 60
-        while ctx.pages and time.time() < end:
+        closed_by_user = False
+        while time.time() < end:
+            try:
+                if not ctx.pages:
+                    closed_by_user = True
+                    break
+            except Exception:
+                # 사장님이 창을 닫아 브라우저 연결이 끊긴 경우도 '닫힘'으로 봅니다.
+                closed_by_user = True
+                break
             time.sleep(1.5)
-        closed_by_user = not ctx.pages
         # 창이 닫히기 전에 프로필 쿠키가 디스크에 기록될 여유를 둡니다.
         time.sleep(1)
         if closed_by_user:
