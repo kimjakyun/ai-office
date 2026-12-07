@@ -117,7 +117,7 @@ exit /b 1
 rem ---- where python 결과를 하나씩 확인 ----
 :find_python
 if defined PY_CMD goto :eof
-echo %~1 | findstr /i "WindowsApps" >nul
+echo %~1 | findstr /i /c:"\WindowsApps\python.exe" >nul
 if not errorlevel 1 goto :eof
 "%~1" -c "import sys; sys.exit(0 if sys.version_info[0] >= 3 and sys.version_info[1] >= 10 else 1)" >nul 2>&1
 if not errorlevel 1 set PY_CMD="%~1"
