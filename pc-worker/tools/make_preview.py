@@ -15,8 +15,8 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.5",
-    "now": "2026-12-07 (월) 22:40",
+    "version": "2.5.8",
+    "now": "2026-12-08 (화) 17:05",
     "preview": True,
     "login": {
         "logged_in": False,
@@ -197,6 +197,60 @@ DEMO = {
          "url": "https://example.com/blog/seo-tips", "title": "동네 업체 블로그 상위노출 5가지",
          "mode": "meeting", "one_line": "사진 15장·지역명 반복은 이미 하고 있음, 나머지 2개만 적용"},
     ],
+    "video_recent": [
+        {"id": "20261208-165705_조회수-멈추는-이유", "at": "2026-12-08T16:57:05",
+         "url": "https://youtu.be/HZOs4Khi4A8", "title": "조회수 나오다가 갑자기 멈추는 진짜 이유, 유튜브 업로드 후 절대 금지 행동 7가지",
+         "channel": "온라인 사장, 온라인에서 월세받기", "views": 154000, "mode": "ai",
+         "one_line": "조회수 정체라는 초보 크리에이터의 고민을 제목·썸네일로 직격한 정보형 롱폼"},
+    ],
+    "video_result": {
+        "ok": True, "mode": "ai", "error": "",
+        "url": "https://youtu.be/HZOs4Khi4A8", "memo": "", "channel": "",
+        "at": "2026-12-08T16:57:05",
+        "video": {
+            "video_id": "HZOs4Khi4A8", "kind": "watch", "format": "롱폼",
+            "url": "https://youtu.be/HZOs4Khi4A8",
+            "title": "조회수 나오다가 갑자기 멈추는 진짜 이유, 유튜브 업로드 후 절대 금지 행동 7가지",
+            "channel": "온라인 사장, 온라인에서 월세받기", "length": "12:31",
+            "views": 154000, "likes": 4200, "comments": 310, "published": "2026-11-28",
+            "transcript": "조회수 나오다가 갑자기 멈춘 적 있으시죠? " * 60,
+            "transcript_source": "ko (자동)",
+            "tags": ["유튜브", "조회수", "유튜브 알고리즘", "크리에이터", "유튜브 수익"],
+            "thumbnail": "https://i.ytimg.com/vi/HZOs4Khi4A8/hqdefault.jpg",
+            "note": ""},
+        "analysis": {
+            "one_line": "조회수 정체라는 초보 크리에이터의 고민을 제목·썸네일로 직격한 정보형 롱폼",
+            "format": "롱폼", "target_viewer": "유튜브를 막 시작해 조회수 정체를 겪는 크리에이터",
+            "hook": {"first_5s": "조회수 나오다가 갑자기 멈춘 적 있으시죠?",
+                      "type": "질문형", "why": "겪은 일을 그대로 짚어 내 이야기처럼 느끼게 함", "strength": "강"},
+            "structure": [
+                {"time": "0:00~0:08", "beat": "훅", "what": "조회수가 멈춘 상황을 질문으로 던짐", "role": "이탈 방지"},
+                {"time": "0:08~1:10", "beat": "문제", "what": "왜 멈추는지 3가지 이유", "role": "기대 만들기"},
+                {"time": "1:10~9:40", "beat": "본론", "what": "업로드 후 금지 행동 7가지", "role": "저장 유도"},
+                {"time": "9:40~끝", "beat": "마무리", "what": "다음 영상 예고와 구독 요청", "role": "재방문"}],
+            "captions": {"style": "짧은 구어체 한 줄 자막, 숫자·금지 표시 강조",
+                          "examples": ["첫 번째, 올리고 바로 수정하기", "일곱 번째, 같은 영상 다시 올리기"],
+                          "pacing": "2~3초마다 자막 교체, 말은 빠르게", "note": "자동 자막 기준"},
+            "thumbnail": {"seen": True, "text": "영상 업로드 후 절대 하지말아야 할 7가지",
+                           "layout": "위쪽에 유튜브 스튜디오 경고 화면, 아래쪽에 하락 그래프",
+                           "colors": "검은 배경 + 흰색·빨간색 글자 + 초록 그래프",
+                           "why_click": "내 채널에 생긴 일 같은 공포와 궁금증을 동시에 자극"},
+            "success_factors": [
+                {"factor": "문제 제기형 제목", "evidence": "제목이 조회수 정체를 그대로 언급", "copyable": "응용"},
+                {"factor": "숫자 7가지 약속", "evidence": "끝까지 볼 이유를 미리 제시", "copyable": "그대로"}],
+            "apply": [
+                {"channel": "마음뭉클", "what": "첫 문장을 시청자 상황 질문으로",
+                 "how": "대본 1문장을 '~한 적 있으시죠?' 형태로 바꾼다", "effort": "10분", "priority": "1순위"},
+                {"channel": "오늘의 30초 이슈", "what": "30초 안에 3가지로 줄여 쓰기",
+                 "how": "7가지를 3가지로 줄이고 마지막에 한 문장 정리", "effort": "15분", "priority": "2순위"}],
+            "risks": ["공포 자극이 과하면 채널 톤과 어긋남 — 우리 채널은 정보 중심으로"],
+            "next_action": "마음뭉클 다음 화 대본 첫 문장을 질문형으로 바꾸기",
+            "data_note": "자막(자동) + 제목·썸네일 이미지로 판단"},
+        "saved": {"folder": "20261208-165705_조회수-멈추는-이유",
+                  "path": "data/video_analysis/20261208-165705_조회수-멈추는-이유"},
+        "markdown": "# 영상 분석 — 조회수 나오다가 갑자기 멈추는 진짜 이유\n\n(미리보기 예시)",
+        "copy_prompt": "유튜브 영상 하나 분석해서 우리 채널에 적용할 점을 정리해 줘.",
+    },
     "deal_list": [
         {"id": "뽐뿌게시판:754461", "source": "뽐뿌게시판", "mall": "11번가",
          "name": "빈타이포타 저염 베트남 쌀국수 30개입", "title": "[11번가] 빈타이포타 저염 베트남 쌀국수 30개입 (22,710원/무료)",

@@ -1,8 +1,8 @@
-# 반짝반짝홈케어 PC 작업실 v2.5
+# 반짝반짝홈케어 PC 작업실 v2.5.8
 
 대전·세종 에어컨·냉난방기 분해세척 **반짝반짝홈케어**의 하루 운영을 집 노트북에서 돌리는 프로그램입니다.
 네이버(블로그·스마트플레이스·클립·애드포스트) + 티스토리 + 유튜브 10채널 + 인스타·틱톡 + 점검·리서치·썸네일·영상 조립까지 **하루 루틴 15개**를 한 화면에서 처리하고,
-**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**, **v2.3 에서 틱톡·기타 로그인 버튼**, **v2.5 에서 숨고(soomgo.com) 고수 프로필 점검·수정**이 더해졌습니다.
+**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**, **v2.3 에서 틱톡·기타 로그인 버튼**, **v2.5 에서 숨고(soomgo.com) 고수 프로필 점검·수정**, **v2.5.8 에서 🎬 유튜브 영상 분석**이 더해졌습니다.
 
 - 화면 미리보기: <https://대전에어컨청소.kr/ai-office/pc-worker/preview.html>
 - 프로그램 내려받기: <https://대전에어컨청소.kr/ai-office/pc-worker.zip>
@@ -37,6 +37,27 @@
 
 - `숨고 화면 작업(고급)`·`숨고 화면 작업(실행)` 카드는 **내부 작업용**입니다(JSON 으로 누르기·입력·저장 실행). 그냥 두면 되고, 지워도 다른 기능은 그대로입니다.
 - 화면이 바뀌어 요소를 못 찾으면 그 자리에서 멈추고 캡처를 남깁니다(되는 것처럼 넘어가지 않음).
+
+## 1-0-1. v2.5.8 에 더해진 것 — 🎬 유튜브 영상 분석 (탭)
+
+영상 주소 하나(롱폼·쇼츠·라이브, `youtu.be/…`·`youtube.com/watch?v=…`·`youtube.com/shorts/…`)를 넣고 **[영상 분석]** 을 누르면
+남의 영상 하나를 뜯어봅니다.
+
+- **기본 정보**: 제목·채널·길이·조회수·좋아요·댓글·올린 날·설명·태그·썸네일
+- **자막/스크립트**: yt-dlp(설치돼 있으면 가장 정확) → 유튜브 페이지 자막 트랙 → 없으면 제목·설명만
+  - 유튜브가 **'로그인하여 봇이 아님을 확인하세요'** 로 막으면, 재생 클라이언트를 바꿔 보고
+    그래도 막히면 **이 PC 크롬·엣지·파이어폭스에 로그인된 유튜브 쿠키**로 한 번 더 시도합니다(화면에서 끌 수 있음).
+  - 그래도 안 되면 **oembed** 로 제목·채널·썸네일만 받아 분석합니다(분석.md 에 '자막 없음'이라고 적힘).
+- **AI 분석**(저장된 AI 키로 1회 호출):
+  초반 훅(자막 인용) · 전개 구조(시간대별 5~8단계) · 자막·연출 특징 · **썸네일 특징(이미지를 AI에게 직접 보여 줌)** ·
+  성공 요인 · **우리 10채널·반짝반짝홈케어 적용 포인트(무엇을·어떻게·몇 분)** · 위험·주의 · 지금 할 한 가지
+- **볼 채널**을 고르면 그 채널 기준으로 적용 포인트를 더 집중해서 냅니다(비우면 전체).
+- 결과는 `data/video_analysis/<시각_제목>/` 에 **result.json · 분석.md · 썸네일.jpg** 로 남고,
+  화면에서 **[분석 결과 복사]**·**[복사용 요청문 복사]** 로 그대로 가져다 쓸 수 있습니다.
+  AI 키가 없거나 호출이 실패해도 영상 정보·자막은 남고, **복사용_요청.txt** 가 함께 저장됩니다.
+- API: `POST /api/analyze/video` · `GET /api/analyze/video/recent` · `GET /api/analyze/video/item?id=…`
+  (본문 예: `{"url": "https://youtu.be/…", "memo": "", "channel": "마음뭉클", "thumbnail": true, "cookies": true}`)
+- 모듈: `modules/video_analyzer.py` · 테스트: `python tools/test_video_units.py` · `python tools/test_video_api.py`
 
 ## 1. 설치 3단계 (처음 한 번)
 
@@ -160,6 +181,8 @@ TOKEN: (이 PC에서 자동 만든 열쇠)
 - **AI 글 생성**: OpenAI 호환 API. 제목 25자 안팎·공백 제외 1,500자 안팎·`[사진 1~3]` 위치·태그 10개
 - **유튜브 API 업로드**: `publishAt` 예약(비공개 예약), 제목·설명·태그·재생목록·`madeForKids`·`containsSyntheticMedia`(AI 고지) — API 문서로 파라미터 확인함
 - **댓글 등록**: `commentThreads.insert` (고정은 불가)
+- **유튜브 영상 분석**: 주소 해석(롱폼·쇼츠·라이브)·yt-dlp 정보·페이지 파싱·oembed 세 경로, 한국어 자막 우선 선택,
+  썸네일 이미지를 AI에 직접 전달, 결과 `data/video_analysis/` 저장 — 가짜 AI 응답·가짜 페이지로 파이프라인 검증 완료(2026-12-08)
 - **스케줄러**: 항목별 시각·자동 스위치, 실패 사유 로그
 - **안전장치**: 하루 상한(블로그 1·새소식 1), 미리보기 후 확인, 키 마스킹, 실행 로그 파일
 
@@ -179,6 +202,12 @@ TOKEN: (이 PC에서 자동 만든 열쇠)
 9. 체험단(tqueens 등) — 신청 필드명·동의 체크
 
 화면에는 이 항목들이 **'검증 전'**으로 표시됩니다.
+
+**영상 분석에서 남은 확인 하나** — 2026-12-08 개발은 클라우드 PC에서 했고, 그 IP에서는 유튜브가
+`로그인하여 봇이 아님을 확인하세요`로 페이지·자막을 막았습니다(실제 영상 `https://youtu.be/HZOs4Khi4A8`로 확인).
+그래서 **oembed 경로·AI 분석·썸네일 보기·저장까지는 실측**했지만, **집 노트북에서 자막까지 받아지는지는 첫 실행에서 확인해야 합니다.**
+자막이 안 나오면 ① 크롬에 유튜브 로그인 후 다시 ② `설치하기.bat` 한 번 실행(yt-dlp 최신화) 순서로 해 보시고,
+그래도 안 되면 로그의 `yt-dlp 1차 실패(...)` 줄을 보내 주세요.
 
 ## 4. 안전 기본값
 
@@ -209,14 +238,14 @@ pc-worker/
    ├─ naver_login.py  naver_blog.py  naver_place.py  naver_clip.py  naver_adpost.py
    ├─ daangn.py  tistory.py  threads_publer.py  tiktok_draft.py  benefit_apply.py
    ├─ youtube_api.py  thumbnail.py  monitor.py  research.py  ai_writer.py  shorts_factory.py
-   ├─ link_analyzer.py (링크 분석·회의)  hotdeal_finder.py (핫딜·제휴 수익)
+   ├─ link_analyzer.py (링크 분석·회의)  video_analyzer.py (유튜브 영상 분석)  hotdeal_finder.py (핫딜·제휴 수익)
    ├─ plugin_loader.py (플러그인)  updater.py (원클릭 업데이트)  version.py
    ├─ tunnel.py (원격 연결·cloudflared)  browser.py (공통 브라우저·셀렉터·캡처)  config.py  logs.py  paths.py  routine.py
 ```
 
 설정·프로필·토큰: `%LOCALAPPDATA%\BanjjakPcWorker\`
 로그·결과물: 프로그램 폴더 안 `logs\`, `output\`
-핫딜·링크 분석 결과: `data\` (업데이트해도 보존, 깃허브에 안 올라감)
+핫딜·링크·영상 분석 결과: `data\` (업데이트해도 보존, 깃허브에 안 올라감)
 
 ## 6. 문제가 생기면
 

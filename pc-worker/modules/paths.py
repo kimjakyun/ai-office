@@ -52,13 +52,14 @@ OUTPUT_DIR = _work_dir("output")
 UPLOAD_DIR = _work_dir("uploads")
 DATA_DIR = _work_dir("data")                       # 링크 분석 결과·플러그인 저장값 (업데이트 때 보존)
 APPLIED_DIR = os.path.join(DATA_DIR, "applied_ideas")
+VIDEO_DIR = os.path.join(DATA_DIR, "video_analysis")   # 영상 분석 결과(기본 정보·자막·AI 분석)
 PLUGIN_DIR = os.path.join(APP_DIR, "plugins")      # 플러그인 .py 를 넣는 폴더
 DAILY_COUNT_PATH = os.path.join(BASE_DIR, "daily_counts.json")
 
 
 def ensure_dirs():
     for d in (BASE_DIR, PROFILE_DIR, TOKEN_DIR, LOG_DIR, SCREENSHOT_DIR, OUTPUT_DIR, UPLOAD_DIR,
-              DATA_DIR, APPLIED_DIR):
+              DATA_DIR, APPLIED_DIR, VIDEO_DIR):
         os.makedirs(d, exist_ok=True)
 
 

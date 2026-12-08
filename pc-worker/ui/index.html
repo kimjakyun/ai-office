@@ -174,6 +174,7 @@
     <button class="tab" data-tab="shorts">썸네일·쇼츠</button>
     <button class="tab" data-tab="deal">🔥 핫딜</button>
     <button class="tab" data-tab="link">링크 회의</button>
+    <button class="tab" data-tab="video">🎬 영상 분석</button>
     <button class="tab" data-tab="monitor">모니터링</button>
     <button class="tab" data-tab="ext">확장·업데이트</button>
     <button class="tab" data-tab="settings">설정</button>
@@ -485,6 +486,77 @@
     </div>
   </section>
 
+  <!-- ================= 유튜브 영상 분석 ================= -->
+  <section class="pane" id="pane-video">
+    <div class="card">
+      <h2>🎬 유튜브 영상 분석</h2>
+      <p class="muted">영상 주소 하나를 넣으면 <b>기본 정보(제목·채널·길이·조회수·태그)와 자막</b>을 읽고,
+        <b>초반 훅 · 전개 구조 · 자막·썸네일 특징 · 성공 요인 · 우리 채널 적용 포인트</b>를 AI로 정리합니다.
+        쇼츠·롱폼·라이브 모두 되고, 결과는 <b>data/video_analysis/</b> 에 파일로 남습니다. (AI 호출 1회)</p>
+      <div class="field"><label>영상 주소</label>
+        <input type="text" id="videoUrl" placeholder="https://youtu.be/…  ·  https://www.youtube.com/shorts/…  ·  https://www.youtube.com/watch?v=…"></div>
+      <div class="row" style="gap:10px;align-items:flex-end">
+        <div class="field" style="flex:1;min-width:210px;margin-bottom:0"><label>볼 채널 (적용 포인트)</label>
+          <select id="videoChannel">
+            <option value="">전체 — 알아서 고르기</option>
+            <option>마음뭉클</option><option>1분컷시네마</option><option>원피스극장</option>
+            <option>웹툰극장</option><option>유자몽만물</option><option>인생 한 페이지</option>
+            <option>오늘의 30초 이슈</option><option>Warm Note Café</option><option>Velvet Lyric Café</option>
+            <option>명품실속상회</option><option>반짝반짝홈케어</option>
+          </select></div>
+        <div class="field" style="flex:2;min-width:260px;margin-bottom:0"><label>메모 (선택)</label>
+          <input type="text" id="videoMemo" placeholder="예: 이 후킹 방식을 마음뭉클 12화에 쓸까?"></div>
+      </div>
+      <div class="row" style="gap:18px;margin-top:12px">
+        <label class="small"><input type="checkbox" id="videoThumb" checked> 썸네일 이미지도 AI에게 보여 주기</label>
+        <label class="small"><input type="checkbox" id="videoCookies" checked> 유튜브가 막으면 크롬 로그인 쿠키 사용</label>
+      </div>
+      <div class="btns">
+        <button class="btn primary" onclick="analyzeVideo()">영상 분석</button>
+        <button class="btn" onclick="copyVideoPrompt()">복사용 요청문 복사</button>
+        <button class="btn" onclick="copyVideoResult()">분석 결과 복사</button>
+        <button class="btn" onclick="loadRecentVideos()">최근 분석 열기</button>
+      </div>
+      <div class="muted small" id="videoNote" style="margin-top:8px"></div>
+      <div id="videoRecent" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">영상 기본 정보</h3>
+        <span class="muted small" id="videoMeta"></span>
+      </div>
+      <div id="videoBasic"><div class="muted">아직 분석하지 않았습니다. 주소를 넣고 [영상 분석]을 눌러 주세요.</div></div>
+    </div>
+    <div class="card">
+      <h3>한 줄 요약 · 초반 훅</h3>
+      <div id="videoHook"><div class="muted">분석하면 여기에 나옵니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>전개 구조</h3>
+      <div id="videoStructure"><div class="muted">시간대별로 나눠 보여 줍니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>자막 · 연출 특징</h3>
+      <div id="videoCaptions"><div class="muted">화면 글자·말 속도를 정리합니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>썸네일</h3>
+      <div id="videoThumbBox"><div class="muted">썸네일 글자·구도·색을 봅니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>성공 요인</h3>
+      <div id="videoFactors"><div class="muted">이 영상에서 확인되는 요인만 적습니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>우리 채널 적용 포인트</h3>
+      <div id="videoApply"><div class="muted">어느 채널에 어떻게 적용할지 나옵니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>위험 · 다음 할 일</h3>
+      <div id="videoNext"><div class="muted">주의할 점과 지금 할 한 가지를 적습니다.</div></div>
+    </div>
+  </section>
+
   <!-- ================= 모니터링 ================= -->
   <section class="pane" id="pane-monitor">
     <div class="card">
@@ -648,8 +720,8 @@
 <script>
 const PREVIEW = false;
 const DEMO = {
- "version": "2.5",
- "now": "2026-12-07 (월) 22:40",
+ "version": "2.5.8",
+ "now": "2026-12-08 (화) 17:05",
  "preview": true,
  "login": {
   "logged_in": false,
@@ -1425,6 +1497,143 @@ const DEMO = {
    "one_line": "사진 15장·지역명 반복은 이미 하고 있음, 나머지 2개만 적용"
   }
  ],
+ "video_recent": [
+  {
+   "id": "20261208-165705_조회수-멈추는-이유",
+   "at": "2026-12-08T16:57:05",
+   "url": "https://youtu.be/HZOs4Khi4A8",
+   "title": "조회수 나오다가 갑자기 멈추는 진짜 이유, 유튜브 업로드 후 절대 금지 행동 7가지",
+   "channel": "온라인 사장, 온라인에서 월세받기",
+   "views": 154000,
+   "mode": "ai",
+   "one_line": "조회수 정체라는 초보 크리에이터의 고민을 제목·썸네일로 직격한 정보형 롱폼"
+  }
+ ],
+ "video_result": {
+  "ok": true,
+  "mode": "ai",
+  "error": "",
+  "url": "https://youtu.be/HZOs4Khi4A8",
+  "memo": "",
+  "channel": "",
+  "at": "2026-12-08T16:57:05",
+  "video": {
+   "video_id": "HZOs4Khi4A8",
+   "kind": "watch",
+   "format": "롱폼",
+   "url": "https://youtu.be/HZOs4Khi4A8",
+   "title": "조회수 나오다가 갑자기 멈추는 진짜 이유, 유튜브 업로드 후 절대 금지 행동 7가지",
+   "channel": "온라인 사장, 온라인에서 월세받기",
+   "length": "12:31",
+   "views": 154000,
+   "likes": 4200,
+   "comments": 310,
+   "published": "2026-11-28",
+   "transcript": "조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? 조회수 나오다가 갑자기 멈춘 적 있으시죠? ",
+   "transcript_source": "ko (자동)",
+   "tags": [
+    "유튜브",
+    "조회수",
+    "유튜브 알고리즘",
+    "크리에이터",
+    "유튜브 수익"
+   ],
+   "thumbnail": "https://i.ytimg.com/vi/HZOs4Khi4A8/hqdefault.jpg",
+   "note": ""
+  },
+  "analysis": {
+   "one_line": "조회수 정체라는 초보 크리에이터의 고민을 제목·썸네일로 직격한 정보형 롱폼",
+   "format": "롱폼",
+   "target_viewer": "유튜브를 막 시작해 조회수 정체를 겪는 크리에이터",
+   "hook": {
+    "first_5s": "조회수 나오다가 갑자기 멈춘 적 있으시죠?",
+    "type": "질문형",
+    "why": "겪은 일을 그대로 짚어 내 이야기처럼 느끼게 함",
+    "strength": "강"
+   },
+   "structure": [
+    {
+     "time": "0:00~0:08",
+     "beat": "훅",
+     "what": "조회수가 멈춘 상황을 질문으로 던짐",
+     "role": "이탈 방지"
+    },
+    {
+     "time": "0:08~1:10",
+     "beat": "문제",
+     "what": "왜 멈추는지 3가지 이유",
+     "role": "기대 만들기"
+    },
+    {
+     "time": "1:10~9:40",
+     "beat": "본론",
+     "what": "업로드 후 금지 행동 7가지",
+     "role": "저장 유도"
+    },
+    {
+     "time": "9:40~끝",
+     "beat": "마무리",
+     "what": "다음 영상 예고와 구독 요청",
+     "role": "재방문"
+    }
+   ],
+   "captions": {
+    "style": "짧은 구어체 한 줄 자막, 숫자·금지 표시 강조",
+    "examples": [
+     "첫 번째, 올리고 바로 수정하기",
+     "일곱 번째, 같은 영상 다시 올리기"
+    ],
+    "pacing": "2~3초마다 자막 교체, 말은 빠르게",
+    "note": "자동 자막 기준"
+   },
+   "thumbnail": {
+    "seen": true,
+    "text": "영상 업로드 후 절대 하지말아야 할 7가지",
+    "layout": "위쪽에 유튜브 스튜디오 경고 화면, 아래쪽에 하락 그래프",
+    "colors": "검은 배경 + 흰색·빨간색 글자 + 초록 그래프",
+    "why_click": "내 채널에 생긴 일 같은 공포와 궁금증을 동시에 자극"
+   },
+   "success_factors": [
+    {
+     "factor": "문제 제기형 제목",
+     "evidence": "제목이 조회수 정체를 그대로 언급",
+     "copyable": "응용"
+    },
+    {
+     "factor": "숫자 7가지 약속",
+     "evidence": "끝까지 볼 이유를 미리 제시",
+     "copyable": "그대로"
+    }
+   ],
+   "apply": [
+    {
+     "channel": "마음뭉클",
+     "what": "첫 문장을 시청자 상황 질문으로",
+     "how": "대본 1문장을 '~한 적 있으시죠?' 형태로 바꾼다",
+     "effort": "10분",
+     "priority": "1순위"
+    },
+    {
+     "channel": "오늘의 30초 이슈",
+     "what": "30초 안에 3가지로 줄여 쓰기",
+     "how": "7가지를 3가지로 줄이고 마지막에 한 문장 정리",
+     "effort": "15분",
+     "priority": "2순위"
+    }
+   ],
+   "risks": [
+    "공포 자극이 과하면 채널 톤과 어긋남 — 우리 채널은 정보 중심으로"
+   ],
+   "next_action": "마음뭉클 다음 화 대본 첫 문장을 질문형으로 바꾸기",
+   "data_note": "자막(자동) + 제목·썸네일 이미지로 판단"
+  },
+  "saved": {
+   "folder": "20261208-165705_조회수-멈추는-이유",
+   "path": "data/video_analysis/20261208-165705_조회수-멈추는-이유"
+  },
+  "markdown": "# 영상 분석 — 조회수 나오다가 갑자기 멈추는 진짜 이유\n\n(미리보기 예시)",
+  "copy_prompt": "유튜브 영상 하나 분석해서 우리 채널에 적용할 점을 정리해 줘."
+ },
  "deal_list": [
   {
    "id": "뽐뿌게시판:754461",
@@ -1688,6 +1897,8 @@ function render(){
   renderSystem();
   renderRemote();
   renderRecentLinks(S.link_recent || []);
+  renderRecentVideos(S.video_recent || []);
+  if(PREVIEW && S.video_result && !VIDEO){ VIDEO = S.video_result; renderVideo(S.video_result); }
   if(!LINK && S.link_result){ LINK = S.link_result; renderLink(S.link_result); }
   if(PREVIEW && S.deal_list && !DEALS.length){ DEALS = S.deal_list; renderDeals(); }
   renderSettings();
@@ -2398,6 +2609,145 @@ async function openLinkItem(id){
     const r = await api('/api/link/item?id=' + encodeURIComponent(id));
     if(!r) return;
     LINK = r; renderLink(r); window.scrollTo({top:0, behavior:'smooth'});
+  }catch(e){}
+}
+
+/* ---------- 유튜브 영상 분석 ---------- */
+let VIDEO = null;
+
+async function analyzeVideo(){
+  const url = $('videoUrl').value.trim();
+  if(!url) return toast('영상 주소를 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기입니다 — 실제 분석은 노트북에서 합니다.'); return; }
+  $('videoNote').textContent = '영상을 읽고 분석하는 중… 보통 30~90초 걸립니다. (자막 추출 + AI 호출 1회)';
+  let r = null;
+  try{
+    r = await post('/api/analyze/video', {
+      url:url, memo:$('videoMemo').value, channel:$('videoChannel').value,
+      thumbnail: !!$('videoThumb').checked, cookies: !!$('videoCookies').checked
+    });
+  }catch(e){ $('videoNote').textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id, jj=>{ $('videoNote').textContent = '진행 중… (' + (jj.status==='queued'?'대기':'실행 중') + ')'; });
+  if(!j){ $('videoNote').textContent = '작업 상태를 확인하지 못했습니다. 로그를 확인해 주세요.'; return; }
+  if(j.status === 'error'){ $('videoNote').textContent = '실패: ' + (j.error||''); return; }
+  VIDEO = j.result || null;
+  $('videoNote').textContent = '';
+  renderVideo(VIDEO);
+  load(false);
+}
+
+function renderVideo(res){
+  if(!res) return;
+  const v = res.video || {};
+  const a = res.analysis || {};
+  if(res.url) $('videoUrl').value = res.url;
+  if(res.memo && !$('videoMemo').value) $('videoMemo').value = res.memo;
+  if(res.channel) $('videoChannel').value = res.channel;
+
+  const num = n => (n||0) ? Number(n).toLocaleString('ko-KR') : '확인 못 함';
+  const bits = [v.channel, v.length || v.format, (v.views? '조회수 '+num(v.views) : '')].filter(Boolean);
+  $('videoMeta').textContent = bits.join(' · ');
+
+  let basic = `<table>
+    <tr><th style="width:110px">제목</th><td><b>${esc(v.title||'')}</b></td></tr>
+    <tr><th>주소</th><td><a href="${esc(v.url||'')}" target="_blank" rel="noreferrer">${esc(v.url||'')}</a></td></tr>
+    <tr><th>채널</th><td>${esc(v.channel||'')}</td></tr>
+    <tr><th>형식 · 길이</th><td>${esc(v.format||'')} · ${esc(v.length||'확인 못 함')}</td></tr>
+    <tr><th>조회수</th><td>${num(v.views)} <span class="muted small">· 좋아요 ${num(v.likes)} · 댓글 ${num(v.comments)}</span></td></tr>
+    <tr><th>올린 날</th><td>${esc(v.published||'확인 못 함')}</td></tr>
+    <tr><th>자막</th><td>${(v.transcript||'').length.toLocaleString()}자 ${v.transcript_source? '('+esc(v.transcript_source)+')' : '<span class="muted">— 못 가져옴</span>'}</td></tr>
+    <tr><th>태그</th><td class="muted">${esc((v.tags||[]).join(', ')||'(없음)')}</td></tr>
+  </table>`;
+  if(v.note) basic += `<div class="notice" style="margin-top:10px">${esc(v.note)}</div>`;
+  if(res.mode !== 'ai'){
+    basic += `<div class="notice" style="margin-top:10px"><b>영상 정보·자막만 뽑았습니다(AI 분석은 건너뜀).</b> ${esc(res.error||'')}<br>
+      [복사용 요청문 복사]로 피클에게 보내면 같은 항목으로 분석해 줍니다.</div>`;
+  }
+  $('videoBasic').innerHTML = basic;
+
+  const hook = a.hook || {};
+  $('videoHook').innerHTML = a.one_line || hook.first_5s
+    ? `<div style="font-size:18px;font-weight:700;margin-bottom:6px">${esc(a.one_line||'')}</div>`
+      + (a.target_viewer? `<div class="muted small">대상 시청자: ${esc(a.target_viewer)}</div>`:'')
+      + `<div class="hint" style="margin-top:10px"><b>첫 5초:</b> ${esc(hook.first_5s||'')}</div>`
+      + `<div class="muted small" style="margin-top:6px">유형 ${esc(hook.type||'')} · 강도 ${esc(hook.strength||'')}</div>`
+      + (hook.why? `<div style="margin-top:6px">${esc(hook.why)}</div>`:'')
+    : '<div class="muted">AI 분석 결과가 없습니다. [복사용 요청문 복사]로 피클에게 보내 주세요.</div>';
+
+  const rows = a.structure || [];
+  $('videoStructure').innerHTML = rows.length
+    ? `<table><tr><th style="width:110px">구간</th><th style="width:110px">단계</th><th>무슨 일</th><th style="width:170px">역할</th></tr>` +
+      rows.map(r=>`<tr><td><b>${esc(r.time||'')}</b></td><td>${esc(r.beat||'')}</td><td>${esc(r.what||'')}</td><td class="muted">${esc(r.role||'')}</td></tr>`).join('') + `</table>`
+    : '<div class="muted">구조 분석이 없습니다.</div>';
+
+  const cap = a.captions || {};
+  $('videoCaptions').innerHTML = cap.style || (cap.examples||[]).length
+    ? `<div><b>${esc(cap.style||'')}</b></div>`
+      + ((cap.examples||[]).length? '<ul style="margin:8px 0 0 18px;padding:0">' + cap.examples.map(x=>`<li>“${esc(x)}”</li>`).join('') + '</ul>' : '')
+      + `<div class="muted small" style="margin-top:6px">${esc(cap.pacing||'')}${cap.note? ' · '+esc(cap.note):''}</div>`
+    : '<div class="muted">자막 특징 분석이 없습니다.</div>';
+
+  const th = a.thumbnail || {};
+  const thumbUrl = v.thumbnail || (v.video_id? 'https://i.ytimg.com/vi/'+v.video_id+'/hqdefault.jpg' : '');
+  $('videoThumbBox').innerHTML =
+    (thumbUrl? `<img src="${esc(thumbUrl)}" alt="썸네일" style="max-width:100%;border-radius:12px;border:1px solid var(--line);margin-bottom:10px">` : '')
+    + `<div class="muted small" style="margin-bottom:6px">이미지: ${th.seen? 'AI가 직접 봄' : 'AI가 못 봄(텍스트만으로 추정)'}</div>`
+    + (th.text? `<div><b>글자:</b> ${esc(th.text)}</div>`:'')
+    + (th.layout? `<div><b>구도:</b> ${esc(th.layout)}</div>`:'')
+    + (th.colors? `<div><b>색·대비:</b> ${esc(th.colors)}</div>`:'')
+    + (th.why_click? `<div class="hint" style="margin-top:8px"><b>눌리는 이유:</b> ${esc(th.why_click)}</div>`:'');
+
+  const fs = a.success_factors || [];
+  $('videoFactors').innerHTML = fs.length
+    ? `<table><tr><th>요인</th><th>근거</th><th style="width:110px">베낄 수 있나</th></tr>` +
+      fs.map(f=>`<tr><td><b>${esc(f.factor||'')}</b></td><td class="muted">${esc(f.evidence||'')}</td><td>${esc(f.copyable||'')}</td></tr>`).join('') + `</table>`
+    : '<div class="muted">성공 요인 분석이 없습니다.</div>';
+
+  const ap = a.apply || [];
+  $('videoApply').innerHTML = ap.length
+    ? `<table><tr><th style="width:110px">채널</th><th>바꿀 것</th><th>어떻게</th><th style="width:80px">시간</th><th style="width:70px">순위</th></tr>` +
+      ap.map(x=>`<tr><td><b>${esc(x.channel||'')}</b></td><td>${esc(x.what||'')}</td><td class="muted">${esc(x.how||'')}</td><td>${esc(x.effort||'')}</td><td>${esc(x.priority||'')}</td></tr>`).join('') + `</table>`
+    : '<div class="muted">적용 포인트가 없습니다.</div>';
+
+  let next = '';
+  if((a.risks||[]).length) next += `<div class="notice"><b>위험·주의</b><br>${a.risks.map(r=>'· '+esc(r)).join('<br>')}</div>`;
+  if(a.next_action) next += `<div class="hint" style="margin-top:10px"><b>지금 할 한 가지:</b> ${esc(a.next_action)}</div>`;
+  if(a.data_note) next += `<div class="muted small" style="margin-top:8px">근거: ${esc(a.data_note)}</div>`;
+  if(res.saved && res.saved.path) next += `<div class="muted small" style="margin-top:8px">저장 위치: ${esc(res.saved.path)}</div>`;
+  $('videoNext').innerHTML = next || '<div class="muted">적을 내용이 없습니다.</div>';
+}
+
+function copyVideoPrompt(){
+  if(!VIDEO){ toast('먼저 영상을 분석해 주세요.'); return; }
+  copyText(VIDEO.copy_prompt || '');
+}
+function copyVideoResult(){
+  if(!VIDEO){ toast('먼저 영상을 분석해 주세요.'); return; }
+  copyText(VIDEO.markdown || '');
+}
+
+async function loadRecentVideos(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 목록은 노트북에서 보입니다.'); return; }
+  const r = await api('/api/analyze/video/recent');
+  renderRecentVideos((r && r.items) || []);
+}
+function renderRecentVideos(items){
+  const box = $('videoRecent');
+  if(!box) return;
+  if(!items || !items.length){ box.innerHTML = '<div class="muted small">최근 영상 분석이 없습니다.</div>'; return; }
+  box.innerHTML = '<div class="muted small" style="margin-bottom:6px">최근 분석 (누르면 다시 엽니다)</div>' +
+    items.map(it=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">
+      <div><b>${esc((it.title||it.url||'').slice(0,60))}</b>
+      <div class="muted small">${esc(it.at||'')} · ${esc(it.channel||'')} ${it.one_line?'· '+esc(it.one_line):''}</div></div>
+      <button class="btn small" onclick="openVideoItem('${esc(it.id)}')">열기</button></div>`).join('');
+}
+async function openVideoItem(id){
+  if(PREVIEW){ toast('미리보기에서는 열 수 없습니다.'); return; }
+  try{
+    const r = await api('/api/analyze/video/item?id=' + encodeURIComponent(id));
+    if(!r) return;
+    VIDEO = r; renderVideo(r); window.scrollTo({top:0, behavior:'smooth'});
   }catch(e){}
 }
 

@@ -47,6 +47,7 @@ from modules import (
     tistory,
     tunnel,
     updater,
+    video_analyzer,
     youtube_api,
 )
 from modules.version import VERSION as APP_VERSION
@@ -246,6 +247,8 @@ def state(request: Request):
         "plugins": plugin_loader.public_list(),
         "plugin_errors": plugin_loader.errors(),
         "link_recent": link_analyzer.recent(6),
+        "video_recent": video_analyzer.recent(6),
+        "video_last": LAST.get("video"),
         "hotdeal": {"manual": hotdeal_finder.manual_deals()[:10],
                     "affiliate_ready": bool((cfg.get("affiliate") or {}).get("coupang_access_key") and
                                             (cfg.get("affiliate") or {}).get("coupang_secret_key")),
@@ -910,6 +913,41 @@ def link_recent():
 def link_item(id: str):
     try:
         return link_analyzer.load_item(id)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------------------------------------------------------- 영상 분석 (유튜브 하나 뜯어보기)
+class VideoReq(BaseModel):
+    url: str
+    memo: str = ""
+    channel: str = ""
+    thumbnail: bool = True       # 썸네일 이미지를 AI에게 직접 보여 줄지
+    cookies: bool = True         # 유튜브가 막으면 브라우저 로그인 쿠키로 한 번 더 시도할지
+
+
+@app.post("/api/analyze/video")
+def analyze_video(req: VideoReq):
+    def run():
+        res = video_analyzer.analyze(req.url, req.memo, req.channel,
+                                     want_thumbnail=req.thumbnail, use_cookies=req.cookies)
+        LAST["video"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                         "result": {"ok": res.get("ok"), "mode": res.get("mode"),
+                                    "title": (res.get("video") or {}).get("title", ""),
+                                    "one_line": (res.get("analysis") or {}).get("one_line", "")}}
+        return res
+    return {"job_id": start_job("video", "유튜브 영상 분석", run)}
+
+
+@app.get("/api/analyze/video/recent")
+def video_recent():
+    return {"items": video_analyzer.recent(10)}
+
+
+@app.get("/api/analyze/video/item")
+def video_item(id: str):
+    try:
+        return video_analyzer.load_item(id)
     except Exception as e:
         raise HTTPException(400, str(e))
 
