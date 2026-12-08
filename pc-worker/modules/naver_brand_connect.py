@@ -40,7 +40,7 @@ PRODUCTS_PATH = "/affiliate/products"
 LINKS_PATH = "/affiliate/products-link"
 
 NAME_KEYS = ("productName", "productTitle", "goodsName", "itemName", "name", "title")
-PRICE_KEYS = ("salePrice", "discountedPrice", "finalPrice", "sellingPrice", "price")
+PRICE_KEYS = ("discountedSalePrice", "discountedPrice", "finalPrice", "salePrice", "sellingPrice", "price")
 RATE_KEYS = ("commissionRate", "commission_rate", "feeRate", "commissionPercent", "rate")
 PROFIT_KEYS = ("expectedProfit", "expectedProfitAmount", "expectedSettlementAmount",
                "settlementAmount", "commissionAmount", "expectedCommission")
@@ -164,17 +164,27 @@ def pick_products(payloads) -> tuple[list[dict], str]:
                 name = _text_of(_first(x, NAME_KEYS)).strip()
                 if not name:
                     continue
-                price = _num(_first(x, PRICE_KEYS))
-                list_price = _num(_first(x, ("originalPrice", "listPrice", "normalPrice", "consumerPrice")))
+                price = _num(_first(x, PRICE_KEYS))            # 실제 결제가(할인가 우선)
+                list_price = _num(_first(x, ("salePrice", "originalPrice", "listPrice",
+                                             "normalPrice", "consumerPrice")))   # 판매가
                 rate = _num(_first(x, RATE_KEYS))
+                extra = _num(_first(x, ("promotionCommissionRate", "additionalCommissionRate")))
                 profit = _num(_first(x, PROFIT_KEYS))
+                if profit is None and price and rate:
+                    # 예상 수익 = 할인가 × (수수료율 + 추가 수수료율) / 100 (원 단위 버림)
+                    profit = int(price * (rate + (extra or 0)) / 100)
                 rows.append({
                     "id": str(_first(x, ID_KEYS) or ""),
                     "name": name,
                     "price": int(price) if price else None,
                     "list_price": int(list_price) if list_price else None,
                     "commission_rate": rate,
+                    "extra_rate": extra,
+                    "discount_rate": _num(_first(x, ("discountedRate", "discountRate", "discountPercent"))),
                     "expected_profit": int(profit) if profit else None,
+                    "link": str(_first(x, ("shortenUrl", "shortUrl", "affiliateUrl")) or ""),
+                    "issued_at": str(_first(x, ("urlCreatedAt", "issuedAt", "createdAt")) or ""),
+                    "product_url": str(_first(x, ("productUrl", "landingUrl")) or ""),
                     "brand": _text_of(_first(x, ("brandName", "brand", "makerName"))),
                     "mall": _text_of(_first(x, ("mallName", "storeName", "sellerName"))),
                     "image": _text_of(_first(x, IMAGE_KEYS)),
