@@ -34,6 +34,15 @@ DEFAULTS = {
         "place_id": "2047663721",
         "clip_url": "https://clipcreators.naver.com/web",
         "adpost_url": "https://adpost.naver.com/",
+        # 브랜드 커넥트(쇼핑 커넥트) — 링크 발급은 노트북의 네이버 로그인 세션으로만 됩니다.
+        "brandconnect_space": "1020977189976384",
+        "brandconnect_url": "",
+    },
+    # 인포크링크(link.inpock.co.kr). 비밀번호는 이 PC의 config.json 에만 저장됩니다.
+    "inpock": {
+        "handle": "free816623",
+        "username": "",
+        "password": "",
     },
     "daangn": {"business_id": "3054118"},
     "tistory": {"blog": "gajeonbaekgwa", "publish": False},
@@ -123,6 +132,10 @@ def save_config(cfg: dict) -> dict:
             value = aff_in.get(key)
             if value is not None and (not str(value).strip() or "•" in str(value)):
                 new["affiliate"][key] = current.get("affiliate", {}).get(key, "")
+        inp_in = (cfg or {}).get("inpock") or {}
+        pw = inp_in.get("password", None)
+        if pw is not None and (not str(pw).strip() or "•" in str(pw)):
+            new["inpock"]["password"] = current.get("inpock", {}).get("password", "")
         incoming_token = (cfg or {}).get("remote_token", None)
         if incoming_token is not None and (not str(incoming_token).strip() or "•" in str(incoming_token)):
             new["remote_token"] = current.get("remote_token", "")
@@ -169,6 +182,10 @@ def public_view(cfg: dict) -> dict:
     aff["coupang_secret_key"] = mask(cs)
     aff["has_coupang"] = bool(ck and cs)
     view["affiliate"] = aff
+    ip = view.get("inpock") or {}
+    ip["password"] = mask(ip.get("password", ""))
+    ip["has_password"] = bool((cfg.get("inpock") or {}).get("password"))
+    view["inpock"] = ip
     # 화면으로는 가린 값만 보냅니다. 진짜 토큰은 로컬 요청의 /api/state remote 항목에서만 나갑니다.
     view["remote_token"] = mask(view.get("remote_token", ""))
     return view

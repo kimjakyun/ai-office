@@ -15,7 +15,7 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.5.9",
+    "version": "2.6.0",
     "now": "2026-12-08 (화) 17:05",
     "preview": True,
     "login": {
@@ -282,6 +282,25 @@ DEMO = {
          "url": "https://www.coupang.com/vp/products/예시상품", "desc": "", "posted": "12-06 21:10", "manual": True},
     ],
     "hotdeal": {"manual": [], "affiliate_ready": False, "kakao_openchat": ""},
+    "affiliate_links": {
+        "naver": {"at": "12-08 18:20", "result": {"ok": True, "logged_in": True,
+                                             "message": "브랜드 커넥트에 로그인되어 있습니다."}},
+        "inpock": {"at": "12-08 18:20", "result": {"ok": True, "count": 3}},
+    },
+    "inpock_blocks": {
+        "ok": True, "handle": "free816623", "page": "https://link.inpock.co.kr/free816623", "count": 3,
+        "blocks": [
+            {"id": "8724734", "number": "108", "type": "link", "is_open": True,
+             "title": "108 쿠팡 휴대용 점프스타터 (GOOLOO 12V·8000mAh)",
+             "url": "https://link.coupang.com/a/jjmLzHpW32", "image": "", "style": "thumbnail"},
+            {"id": "8724723", "number": "107", "type": "link", "is_open": True,
+             "title": "107 쿠팡 김서림방지 코팅제 (더클래스 안티포그 120ml)",
+             "url": "https://link.coupang.com/a/jjm0Ihvw2m", "image": "", "style": "thumbnail"},
+            {"id": "8724681", "number": "104", "type": "link", "is_open": True,
+             "title": "104 쿠팡 루메나 벽걸이 욕실 온풍기 (WARMER FRAME·리모컨)",
+             "url": "https://link.coupang.com/a/jjmYRxAA9s", "image": "", "style": "thumbnail"},
+        ],
+    },
     "link_result": {
         "ok": True, "mode": "meeting",
         "url": "https://www.youtube.com/watch?v=예시영상",

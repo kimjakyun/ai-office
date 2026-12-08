@@ -1,8 +1,8 @@
-# 반짝반짝홈케어 PC 작업실 v2.5.9
+# 반짝반짝홈케어 PC 작업실 v2.6.0
 
 대전·세종 에어컨·냉난방기 분해세척 **반짝반짝홈케어**의 하루 운영을 집 노트북에서 돌리는 프로그램입니다.
 네이버(블로그·스마트플레이스·클립·애드포스트) + 티스토리 + 유튜브 10채널 + 인스타·틱톡 + 점검·리서치·썸네일·영상 조립까지 **하루 루틴 16개**를 한 화면에서 처리하고,
-**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**, **v2.3 에서 틱톡·기타 로그인 버튼**, **v2.5 에서 숨고(soomgo.com) 고수 프로필 점검·수정**, **v2.5.8 에서 🎬 유튜브 영상 분석**, **v2.5.9 에서 🤝 블로그 이웃 소통(대댓글·이웃 댓글·키워드 이웃하기)**이 더해졌습니다.
+**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**, **v2.3 에서 틱톡·기타 로그인 버튼**, **v2.5 에서 숨고(soomgo.com) 고수 프로필 점검·수정**, **v2.5.8 에서 🎬 유튜브 영상 분석**, **v2.5.9 에서 🤝 블로그 이웃 소통(대댓글·이웃 댓글·키워드 이웃하기)**, **v2.6.0 에서 🔗 제휴 링크(네이버 브랜드 커넥트 상품 검색·링크 발급 + 인포크링크 블록 관리)**가 더해졌습니다.
 
 - 화면 미리보기: <https://대전에어컨청소.kr/ai-office/pc-worker/preview.html>
 - 프로그램 내려받기: <https://대전에어컨청소.kr/ai-office/pc-worker.zip>
@@ -10,6 +10,50 @@
 - 실행 주소(내 PC): <http://127.0.0.1:8787>
 
 > 미리보기는 디자인과 배지 색을 확인하는 화면입니다. 실제 작업은 이 노트북에서만 돕니다.
+
+## 1-0-0. v2.6.0 에 더해진 것 — 🔗 제휴 링크 (브랜드 커넥트 · 인포크)
+
+새 탭 **「🔗 제휴 링크」**. 링크 만들기와 인포크 등록을 한 화면에서 합니다.
+
+### ① 네이버 브랜드 커넥트(쇼핑 커넥트) — `modules/naver_brand_connect.py`
+- **왜 노트북에서만 되나**: 네이버는 원격·클라우드 브라우저의 로그인을 막습니다("이 환경에서는 로그인할 수 없어요").
+  그래서 이 기능은 **이 PC에 로그인해 둔 네이버 세션**(`modules/browser.py` 의 브라우저 프로필)으로만 돕니다.
+- 하는 일: 스페이스 `https://brandconnect.naver.com/1020977189976384` → `쇼핑 커넥트` → `상품 찾기`에서
+  키워드로 상품을 찾아 **이름·가격·수수료율·예상 수익**을 표로 보여 주고, 고른 상품의 **[링크 발급]** 을 눌러
+  **`naver.me` 제휴 링크**를 받아 옵니다.
+- **화면 글자보다 응답 JSON을 먼저 믿습니다.** 쇼핑 커넥트는 검색 결과를 JSON으로 받아 그리므로,
+  응답에서 `productName·salePrice·commissionRate` 같은 키를 가진 목록을 찾아 씁니다.
+  못 찾으면 화면 글자에서 `수수료 7% / 14,900원` 꼴을 한 번 더 훑습니다.
+- **미리보기 기본**: 상품 줄의 [미리보기]는 "누를 수 있다"까지만 확인하고, [링크 발급]을 눌러야 실제로 발급합니다.
+- 로그인이 풀렸거나 네이버가 봇 확인(가상 영수증 퀴즈)을 띄우면 **그 자리에서 멈추고** `logs/screenshots/` 에 캡처를 남깁니다.
+- API: `GET /api/affiliate/naver/status` · `POST /api/affiliate/naver/search` · `POST /api/affiliate/naver/link` · `GET /api/affiliate/naver/links`
+- 점검용: 내부 카드 「제휴 링크 작업(실행)」 에 `{"module":"naver","op":"inspect"}` 를 넣으면
+  화면 구조·통신 목록·응답 JSON을 `output/affiliate/` 에 그대로 남깁니다(아무것도 바꾸지 않음).
+
+### ② 인포크링크 — `modules/inpock.py`
+- 공개 주소 `https://link.inpock.co.kr/{handle}` (`free816623` · 유자몽만물).
+- **목록 읽기는 로그인 없이** 됩니다: `https://link-rest.inpock.co.kr/v2/users/{handle}/public` JSON을 읽어
+  번호(제목 앞 `108`)·제목·링크·이미지를 표로 보여 줍니다.
+- **추가·수정은 관리 화면을 브라우저로 조작**합니다(실측한 화면 구조):
+
+| 항목 | 주소 / 선택자 |
+|---|---|
+| 로그인 | `https://link.inpock.co.kr/user/login` — `input[autocomplete='username']`, `input[type=password]`, `button:has-text('로그인')` |
+| 블록 목록 | `https://link.inpock.co.kr/admin` — `div[data-block-id]` 한 줄이 블록 하나 |
+| 링크 추가 | `https://link.inpock.co.kr/admin/block/link/post` — `input[name='url']`, `textarea[name='title']`, `input[type=file]`, `button:has-text('추가 완료')` |
+| 링크 수정 | `https://link.inpock.co.kr/admin/block/link/edit?link_id={id}` — `button:has-text('수정 완료')` |
+| 이미지 | 파일을 올리면 자르기 창이 뜸 → `button:has-text('선택')` → 저장 |
+
+- **저장 뒤 검증**: 저장 버튼을 누른 뒤 공개 JSON에서 그 블록의 주소·제목이 실제로 바뀌었는지 확인합니다.
+  확인되지 않으면 "저장했지만 공개 페이지에서 확인되지 않았습니다"로 끝냅니다(되는 것처럼 넘어가지 않음).
+- **미리보기 기본**: [미리보기]는 입력칸만 채우고 저장하지 않습니다. [등록]/[저장]을 눌러야 실제로 바뀝니다.
+- 비밀번호는 코드에 없습니다. 설정(config.json)의 `inpock.username·password` 또는 **브라우저 로그인 세션**을 씁니다.
+  설정에 넣은 비밀번호는 화면에 `••••` 로만 보입니다.
+- API: `GET /api/inpock/blocks` · `GET /api/inpock/status` · `POST /api/inpock/login` · `POST /api/inpock/add` · `POST /api/inpock/update`
+- 예: 104·107번처럼 쿠팡 링크를 네이버 `naver.me` 로 바꾸려면 [기존 블록 주소 바꾸기]에 번호 `104`, 새 주소를 넣고
+  [미리보기] → [저장]. (여러 개 한 번에: 내부 카드에 `{"module":"inpock","op":"replace","pairs":[...],"dry_run":false}`)
+
+- 테스트: `python tools/test_affiliate.py` · `python tools/test_affiliate_api.py`
 
 ## 1-0. v2.5 에 더해진 것 — 🧰 숨고 고수 프로필 점검·수정
 

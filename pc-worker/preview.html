@@ -174,6 +174,7 @@
     <button class="tab" data-tab="adpost">애드포스트</button>
     <button class="tab" data-tab="shorts">썸네일·쇼츠</button>
     <button class="tab" data-tab="deal">🔥 핫딜</button>
+    <button class="tab" data-tab="affiliate">🔗 제휴 링크</button>
     <button class="tab" data-tab="link">링크 회의</button>
     <button class="tab" data-tab="video">🎬 영상 분석</button>
     <button class="tab" data-tab="monitor">모니터링</button>
@@ -634,6 +635,87 @@
     </div>
   </section>
 
+  <!-- ================= 제휴 링크 (브랜드 커넥트 · 인포크) ================= -->
+  <section class="pane" id="pane-affiliate">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🟢 네이버 브랜드 커넥트 (쇼핑 커넥트)</h2>
+        <div class="row">
+          <span class="badge pending" id="bcBadge">확인 전</span>
+          <button class="btn small" onclick="bcStatus()">로그인 확인</button>
+        </div>
+      </div>
+      <p class="muted small">노트북에 로그인해 둔 네이버 세션으로 상품을 찾고 <b>제휴 링크(naver.me)</b>를 발급합니다.
+        원격·클라우드 브라우저는 네이버가 로그인을 막기 때문에 이 작업은 <b>이 PC에서만</b> 됩니다.
+        [미리보기]는 누를지만 확인하고, [링크 발급]을 누를 때만 실제로 발급합니다.</p>
+      <div class="row" style="gap:10px;align-items:flex-end">
+        <div class="field" style="flex:2;min-width:220px;margin-bottom:0"><label>상품명·키워드</label>
+          <input type="text" id="bcKeyword" placeholder="예: 루메나 벽걸이 욕실 온풍기 · 김서림방지 코팅제"></div>
+        <div class="field" style="width:110px;margin-bottom:0"><label>몇 개</label>
+          <input type="number" id="bcLimit" value="10" min="1" max="40"></div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" onclick="bcSearch()">상품 검색</button>
+        <button class="btn" onclick="bcLinks()">발급 링크 보기</button>
+      </div>
+      <div class="muted small" id="bcNote" style="margin-top:8px"></div>
+      <div id="bcTable" style="margin-top:10px"><div class="muted">검색하면 여기에 상품이 나옵니다.</div></div>
+      <div id="bcIssued"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🟣 인포크링크 (공개 링크 허브)</h2>
+        <div class="row">
+          <span class="badge pending" id="ipBadge">확인 전</span>
+          <button class="btn small" onclick="ipStatus()">로그인 확인</button>
+          <button class="btn small" onclick="ipLogin()">로그인 창 열기</button>
+        </div>
+      </div>
+      <p class="muted small">공개 주소 <b>link.inpock.co.kr/<span id="ipHandle">free816623</span></b> 의 블록 목록을 읽고,
+        새 링크 블록을 추가하거나 기존 블록의 주소를 바꿉니다. 목록 읽기는 로그인 없이 되고,
+        <b>추가·수정은 기본이 미리보기</b>입니다(저장은 [등록]/[저장]을 누를 때만, 저장 뒤 공개 페이지에서 확인).</p>
+      <div class="btns"><button class="btn primary" onclick="ipBlocks()">블록 목록 불러오기</button></div>
+      <div class="muted small" id="ipNote" style="margin-top:8px"></div>
+      <div id="ipTable" style="margin-top:10px"><div class="muted">[블록 목록 불러오기]를 눌러 주세요.</div></div>
+    </div>
+
+    <div class="card">
+      <h3>새 링크 블록 추가</h3>
+      <div class="field"><label>연결할 주소</label>
+        <input type="text" id="ipAddUrl" placeholder="https://naver.me/... · https://link.coupang.com/a/..."></div>
+      <div class="field"><label>제목 (번호부터: 예 <code>109 쿠팡 겨울 방한 장갑</code>)</label>
+        <input type="text" id="ipAddTitle" placeholder="109 쿠팡 겨울 방한 장갑 (터치 가능)"></div>
+      <div class="grid2">
+        <div class="field"><label>이미지 파일 (이 PC에서)</label>
+          <input type="file" id="ipAddFile" accept="image/*"></div>
+        <div class="field"><label>또는 이미지 주소</label>
+          <input type="text" id="ipAddImgUrl" placeholder="https://..."></div>
+      </div>
+      <div class="btns">
+        <button class="btn" onclick="ipAdd(true)">미리보기 (저장 안 함)</button>
+        <button class="btn go" onclick="ipAdd(false)">등록</button>
+      </div>
+      <div class="muted small" id="ipAddNote" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h3>기존 블록 주소 바꾸기 (예: 104·107번 쿠팡 → 네이버)</h3>
+      <div class="grid3">
+        <div class="field"><label>번호</label><input type="text" id="ipUpNumber" placeholder="104"></div>
+        <div class="field" style="grid-column:span 2"><label>새 주소</label>
+          <input type="text" id="ipUpUrl" placeholder="https://naver.me/..."></div>
+      </div>
+      <div class="field"><label>제목도 바꿀 때만 (선택)</label>
+        <input type="text" id="ipUpTitle" placeholder="비우면 제목은 그대로"></div>
+      <div class="btns">
+        <button class="btn" onclick="ipUpdate(true)">미리보기 (저장 안 함)</button>
+        <button class="btn go" onclick="ipUpdate(false)">저장</button>
+      </div>
+      <div class="muted small" id="ipUpNote" style="margin-top:8px"></div>
+    </div>
+  </section>
+
   <!-- ================= 모니터링 ================= -->
   <section class="pane" id="pane-monitor">
     <div class="card">
@@ -797,7 +879,7 @@
 <script>
 const PREVIEW = true;
 const DEMO = {
- "version": "2.5.9",
+ "version": "2.6.0",
  "now": "2026-12-08 (화) 17:05",
  "preview": true,
  "login": {
@@ -1835,6 +1917,61 @@ const DEMO = {
   "affiliate_ready": false,
   "kakao_openchat": ""
  },
+ "affiliate_links": {
+  "naver": {
+   "at": "12-08 18:20",
+   "result": {
+    "ok": true,
+    "logged_in": true,
+    "message": "브랜드 커넥트에 로그인되어 있습니다."
+   }
+  },
+  "inpock": {
+   "at": "12-08 18:20",
+   "result": {
+    "ok": true,
+    "count": 3
+   }
+  }
+ },
+ "inpock_blocks": {
+  "ok": true,
+  "handle": "free816623",
+  "page": "https://link.inpock.co.kr/free816623",
+  "count": 3,
+  "blocks": [
+   {
+    "id": "8724734",
+    "number": "108",
+    "type": "link",
+    "is_open": true,
+    "title": "108 쿠팡 휴대용 점프스타터 (GOOLOO 12V·8000mAh)",
+    "url": "https://link.coupang.com/a/jjmLzHpW32",
+    "image": "",
+    "style": "thumbnail"
+   },
+   {
+    "id": "8724723",
+    "number": "107",
+    "type": "link",
+    "is_open": true,
+    "title": "107 쿠팡 김서림방지 코팅제 (더클래스 안티포그 120ml)",
+    "url": "https://link.coupang.com/a/jjm0Ihvw2m",
+    "image": "",
+    "style": "thumbnail"
+   },
+   {
+    "id": "8724681",
+    "number": "104",
+    "type": "link",
+    "is_open": true,
+    "title": "104 쿠팡 루메나 벽걸이 욕실 온풍기 (WARMER FRAME·리모컨)",
+    "url": "https://link.coupang.com/a/jjmYRxAA9s",
+    "image": "",
+    "style": "thumbnail"
+   }
+  ]
+ },
  "link_result": {
   "ok": true,
   "mode": "meeting",
@@ -2042,6 +2179,11 @@ function render(){
   renderRemote();
   renderRecentLinks(S.link_recent || []);
   renderRecentVideos(S.video_recent || []);
+  if(PREVIEW && S.affiliate_links){
+    bcBadge(((S.affiliate_links.naver || {}).result) || {});
+    ipBadge(((S.affiliate_links.inpock || {}).result) || {});
+  }
+  if(PREVIEW && S.inpock_blocks) renderIpTable(S.inpock_blocks);
   if(PREVIEW && S.video_result && !VIDEO){ VIDEO = S.video_result; renderVideo(S.video_result); }
   if(!LINK && S.link_result){ LINK = S.link_result; renderLink(S.link_result); }
   if(PREVIEW && S.deal_list && !DEALS.length){ DEALS = S.deal_list; renderDeals(); }
@@ -2895,6 +3037,236 @@ async function openLinkItem(id){
     if(!r) return;
     LINK = r; renderLink(r); window.scrollTo({top:0, behavior:'smooth'});
   }catch(e){}
+}
+
+/* ---------- 제휴 링크 (브랜드 커넥트 · 인포크) ---------- */
+let BC_ITEMS = [];
+let BC_KEYWORD = '';
+
+function bcBadge(res){
+  const b = $('bcBadge'); if(!b) return;
+  const ok = !!(res && res.logged_in===true);
+  const bad = !!(res && res.logged_in===false);
+  b.className = 'badge ' + (ok?'auto':bad?'blocked':'pending');
+  b.textContent = ok?'로그인됨':bad?'로그인 필요':'확인 전';
+}
+function ipBadge(res){
+  const b = $('ipBadge'); if(!b) return;
+  const ok = !!(res && res.logged_in===true);
+  const bad = !!(res && res.logged_in===false);
+  b.className = 'badge ' + (ok?'auto':bad?'blocked':'pending');
+  b.textContent = ok?'로그인됨':bad?'로그인 필요':'확인 전';
+  if(res && res.block_count!==undefined) $('ipNote').textContent = '공개 블록 ' + res.block_count + '개';
+  if(res && res.handle) $('ipHandle').textContent = res.handle;
+}
+
+async function bcStatus(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 확인은 노트북에서 합니다.'); return; }
+  const note = $('bcNote'); note.textContent = '로그인을 확인하는 중… (브라우저를 여는 데 몇 초 걸립니다)';
+  let r = null; try{ r = await api('/api/affiliate/naver/status'); }catch(e){ note.textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j){ note.textContent = '작업 상태를 확인하지 못했습니다.'; return; }
+  if(j.status==='error'){ note.textContent = '확인 실패: ' + (j.error||''); bcBadge({logged_in:false}); return; }
+  const res = j.result || {};
+  bcBadge(res);
+  note.textContent = res.message || (res.logged_in ? '브랜드 커넥트 로그인됨' : '로그인이 필요합니다.');
+  if(res.screenshot) note.textContent += ' · 캐처: ' + res.screenshot;
+  load(false);
+}
+
+async function bcSearch(){
+  const kw = $('bcKeyword').value.trim();
+  if(!kw) return toast('상품명·키워드를 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기입니다 — 실제 검색은 노트북에서 합니다.'); BC_ITEMS = []; return; }
+  const note = $('bcNote');
+  note.textContent = '상품을 찾는 중… 보통 20~60초 걸립니다.';
+  let r = null;
+  try{ r = await post('/api/affiliate/naver/search', {keyword:kw, limit:Number($('bcLimit').value)||10}); }
+  catch(e){ note.textContent = '검색을 시작하지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id, jj=>{ note.textContent = '찾는 중… (' + (jj.status==='queued'?'대기':'실행 중') + ')'; });
+  if(!j){ note.textContent = '작업 상태를 확인하지 못했습니다.'; return; }
+  if(j.status==='error'){ note.textContent = '검색 실패: ' + (j.error||''); return; }
+  const res = j.result || {};
+  BC_KEYWORD = res.keyword || kw;
+  BC_ITEMS = res.items || [];
+  bcBadge({logged_in: res.ok ? true : false});
+  note.textContent = res.ok
+    ? (BC_KEYWORD + ' · ' + BC_ITEMS.length + '개 (읽은 곳: ' + (res.source||'화면') + ')')
+    : (res.message || '결과를 읽지 못했습니다.');
+  if(res.screenshot) note.textContent += ' · 캐처: ' + res.screenshot;
+  renderBcTable(res);
+}
+
+function renderBcTable(res){
+  const box = $('bcTable'); if(!box) return;
+  if(!BC_ITEMS.length){
+    box.innerHTML = '<div class="muted">' + esc((res && res.message) || '상품이 없습니다.') + '</div>';
+    return;
+  }
+  box.innerHTML = '<table><tr><th style="width:42px">#</th><th>상품</th><th style="width:120px">가격</th>' +
+    '<th style="width:90px">수수료</th><th style="width:110px">예상 수익</th><th style="width:150px">링크</th></tr>' +
+    BC_ITEMS.map((p,i)=>{
+      const price = p.price ? Number(p.price).toLocaleString('ko-KR')+'원' : '–';
+      const rate = (p.commission_rate!=null) ? (p.commission_rate + '%') : '–';
+      const profit = p.expected_profit ? Number(p.expected_profit).toLocaleString('ko-KR')+'원' : '–';
+      return `<tr><td class="muted">${i+1}</td>
+        <td><b>${esc(p.name||'')}</b><div class="muted small">${esc(p.brand||'')} ${esc(p.mall||'')}</div></td>
+        <td>${price}</td><td>${esc(rate)}</td><td>${esc(profit)}</td>
+        <td><button class="btn small" onclick="bcIssue(${i}, true)">미리보기</button>
+            <button class="btn small go" onclick="bcIssue(${i}, false)">링크 발급</button></td></tr>`;
+    }).join('') + '</table>';
+}
+
+async function bcIssue(index, dry){
+  const p = BC_ITEMS[index];
+  if(!p) return toast('상품을 먼저 검색해 주세요.');
+  if(PREVIEW){ toast('미리보기입니다 — 실제 발급은 노트북에서 합니다.'); return; }
+  const note = $('bcNote');
+  note.textContent = dry ? '발급 버튼을 찾아보는 중… (누르지 않습니다)' : '링크를 발급하는 중…';
+  let r = null;
+  try{ r = await post('/api/affiliate/naver/link', {keyword:BC_KEYWORD, product_id:p.id||'', index:index, dry_run:!!dry}); }
+  catch(e){ note.textContent = '발급을 시작하지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j){ note.textContent = '작업 상태를 확인하지 못했습니다.'; return; }
+  if(j.status==='error'){ note.textContent = '발급 실패: ' + (j.error||''); return; }
+  const res = j.result || {};
+  const box = $('bcIssued');
+  if(res.dry_run){
+    note.textContent = '미리보기: 「' + (p.name||'') + '」의 [링크 발급]을 누를 수 있습니다(아직 누르지 않았습니다).';
+    return;
+  }
+  if(res.link){
+    note.textContent = '링크를 발급했습니다.';
+    box.innerHTML = `<div class="sep"></div><h3>발급된 링크</h3>
+      <div class="field"><label>${esc((res.product||{}).name || p.name || '')}</label>
+      <input type="text" value="${esc(res.link)}" readonly onclick="this.select()"></div>
+      <div class="btns"><button class="btn go" onclick="copyText('${esc(res.link)}')">링크 복사</button>
+      <button class="btn" onclick="bcLinks()">발급 목록에서 확인</button></div>`;
+  } else {
+    note.textContent = res.message || '발급은 눌렀지만 링크를 찾지 못했습니다.';
+    if(res.screenshot) box.innerHTML = '<div class="muted small" style="margin-top:8px">캐처: ' + esc(res.screenshot) + '</div>';
+  }
+  load(false);
+}
+
+async function bcLinks(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 조회는 노트북에서 합니다.'); return; }
+  const note = $('bcNote'); note.textContent = '발급 목록을 읽는 중…';
+  let r = null; try{ r = await api('/api/affiliate/naver/links?limit=20'); }catch(e){ note.textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j || j.status==='error'){ note.textContent = '목록을 읽지 못했습니다: ' + ((j&&j.error)||''); return; }
+  const res = j.result || {};
+  const rows = res.items || [];
+  note.textContent = '발급 링크 ' + rows.length + '개' + (res.url ? ' · ' + res.url : '');
+  $('bcTable').innerHTML = rows.length
+    ? '<table><tr><th>상품·설명</th><th style="width:200px">링크</th><th style="width:110px">발급일</th><th style="width:80px"></th></tr>' +
+      rows.map(x=>`<tr><td class="small">${esc(x.name||'')}</td>
+        <td class="small"><a href="${esc(x.link)}" target="_blank" rel="noreferrer">${esc(x.link)}</a></td>
+        <td class="muted small">${esc(x.at||'')}</td>
+        <td><button class="btn small" onclick="copyText('${esc(x.link)}')">복사</button></td></tr>`).join('') + '</table>'
+    : '<div class="muted">발급된 링크를 읽지 못했습니다. 발급 링크 관리 화면 캐처를 확인해 주세요.</div>';
+}
+
+async function ipStatus(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 확인은 노트북에서 합니다.'); return; }
+  const note = $('ipNote'); note.textContent = '로그인을 확인하는 중…';
+  let r = null; try{ r = await api('/api/inpock/status'); }catch(e){ note.textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j){ note.textContent = '작업 상태를 확인하지 못했습니다.'; return; }
+  if(j.status==='error'){ note.textContent = '확인 실패: ' + (j.error||''); return; }
+  const res = j.result || {};
+  ipBadge(res);
+  note.textContent = res.logged_in ? ('인포크 관리자 로그인됨 · 공개 블록 ' + (res.block_count||0) + '개')
+                                    : (res.message || '로그인이 필요합니다.');
+}
+
+async function ipLogin(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 로그인은 노트북에서 합니다.'); return; }
+  const note = $('ipNote');
+  note.textContent = '노트북 화면에 인포크 로그인 창을 엽니다. 그 창에서 직접 로그인해 주세요(최대 10분 기다립니다).';
+  let r = null; try{ r = await post('/api/inpock/login', {wait_min:10}); }catch(e){ note.textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id, jj=>{ note.textContent = '로그인을 기다리는 중… (' + (jj.status==='queued'?'대기':'창이 열렸습니다') + ')'; });
+  const res = (j && j.result) || {};
+  ipBadge(res);
+  note.textContent = res.ok ? '인포크 로그인 확인됨' : (res.message || '로그인이 확인되지 않았습니다.');
+}
+
+async function ipBlocks(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 목록은 노트북에서 읽습니다.'); return; }
+  const note = $('ipNote'); note.textContent = '블록 목록을 읽는 중…';
+  let res = null;
+  try{ res = await api('/api/inpock/blocks'); }catch(e){ note.textContent = '목록을 읽지 못했습니다.'; return; }
+  if(!res) return;
+  note.textContent = res.ok ? ('공개 블록 ' + res.count + '개 · ' + (res.page||'')) : (res.message||'읽지 못했습니다.');
+  renderIpTable(res);
+}
+
+function renderIpTable(res){
+  const box = $('ipTable'); if(!box) return;
+  const rows = (res && res.blocks) || [];
+  if(!rows.length){ box.innerHTML = '<div class="muted">' + esc((res && res.message) || '블록이 없습니다.') + '</div>'; return; }
+  box.innerHTML = '<table><tr><th style="width:52px">번호</th><th>제목</th><th style="width:230px">링크</th><th style="width:90px"></th></tr>' +
+    rows.map(b=>`<tr><td class="muted">${esc(b.number||'–')}</td>
+      <td class="small">${esc(b.title||'')}</td>
+      <td class="small"><a href="${esc(b.url)}" target="_blank" rel="noreferrer">${esc((b.url||'').slice(0,60))}</a></td>
+      <td><button class="btn small" onclick="ipUse(${esc(JSON.stringify(b.number||''))})">번호 넣기</button></td></tr>`).join('') + '</table>';
+}
+
+function ipUse(number){
+  if(number) $('ipUpNumber').value = number;
+  const box = $('ipUpUrl'); if(box) box.focus();
+  toast('수정할 번호를 넣었습니다. 새 주소를 입력해 주세요.');
+}
+
+async function ipAdd(dry){
+  const title = $('ipAddTitle').value.trim();
+  const url = $('ipAddUrl').value.trim();
+  if(!title || !url) return toast('제목과 주소를 모두 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기입니다 — 실제 등록은 노트북에서 합니다.'); return; }
+  const note = $('ipAddNote');
+  let imagePath = $('ipAddImgUrl').value.trim();
+  if($('ipAddFile').files.length){
+    const up = await singleUpload($('ipAddFile'), 'inpockImg');
+    if(up) imagePath = up;
+  }
+  note.textContent = dry ? '미리보기로 입력해 보는 중…' : '추가하는 중…';
+  let r = null;
+  try{ r = await post('/api/inpock/add', {title:title, url:url, image_path:imagePath, dry_run:!!dry}); }
+  catch(e){ note.textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j || j.status==='error'){ note.textContent = '실패: ' + ((j&&j.error)||''); return; }
+  const res = j.result || {};
+  if(res.dry_run){ note.textContent = '미리보기: 입력칸을 채우고 화면을 확인했습니다. 저장하지 않았습니다.' + (res.screenshot? ' · 캐처: '+res.screenshot : ''); return; }
+  if(res.ok && res.verified){ note.textContent = '등록했습니다. 공개 페이지에서도 확인했습니다.'; ipBlocks(); }
+  else note.textContent = res.message || '저장했지만 공개 페이지에서 확인되지 않았습니다.';
+}
+
+async function ipUpdate(dry){
+  const number = $('ipUpNumber').value.trim();
+  const url = $('ipUpUrl').value.trim();
+  const title = $('ipUpTitle').value.trim();
+  if(!number) return toast('바꿀 블록 번호를 넣어 주세요.');
+  if(!url && !title) return toast('새 주소나 새 제목을 하나는 넣어 주세요.');
+  if(PREVIEW){ toast('미리보기입니다 — 실제 저장은 노트북에서 합니다.'); return; }
+  const note = $('ipUpNote');
+  note.textContent = dry ? '미리보기로 입력해 보는 중…' : '저장하는 중…';
+  let r = null;
+  try{ r = await post('/api/inpock/update', {number:number, url:url, title:title, dry_run:!!dry}); }
+  catch(e){ note.textContent = '요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id);
+  if(!j || j.status==='error'){ note.textContent = '실패: ' + ((j&&j.error)||''); return; }
+  const res = j.result || {};
+  if(res.dry_run){ note.textContent = '미리보기: ' + ((res.block||{}).title || number) + ' → ' + (url||title) + ' 로 바꿀 수 있습니다(아직 저장 안 함).'; return; }
+  if(res.ok && res.verified){ note.textContent = '저장했습니다. 공개 페이지에서도 확인했습니다.'; ipBlocks(); }
+  else note.textContent = res.message || '저장했지만 공개 페이지에서 확인되지 않았습니다.';
 }
 
 /* ---------- 유튜브 영상 분석 ---------- */

@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import secrets
 import socket
 import threading
@@ -30,11 +31,13 @@ from modules import (
     benefit_apply,
     daangn,
     hotdeal_finder,
+    inpock,
     link_analyzer,
     monitor,
     naver_adpost,
     naver_blog,
     naver_blog_social,
+    naver_brand_connect,
     naver_clip,
     naver_login,
     naver_place,
@@ -265,6 +268,7 @@ def state(request: Request):
                                             (cfg.get("affiliate") or {}).get("coupang_secret_key")),
                     "kakao_openchat": (cfg.get("affiliate") or {}).get("kakao_openchat", "")},
         "remote": remote,
+        "affiliate_links": {"naver": LAST.get("bc"), "inpock": LAST.get("inpock")},
         "system": {"version": APP_VERSION, "update_url": updater.VERSION_URL,
                    "zip_url": updater.ZIP_URL, "last_update": LAST.get("update")},
         "paths": {"log": paths.LOG_DIR, "output": paths.OUTPUT_DIR, "screenshot": paths.SCREENSHOT_DIR},
@@ -316,6 +320,7 @@ class ConfigBody(BaseModel):
     benefit: dict | None = None
     daangn: dict | None = None
     affiliate: dict | None = None
+    inpock: dict | None = None
 
 
 @app.post("/api/config")
@@ -1193,6 +1198,153 @@ def soomgo_update(req: SoomgoUpdate):
         LAST["soomgo"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
         return res
     return {"job_id": start_job("soomgo", "숨고 프로필 수정", run)}
+
+
+# ---------------------------------------------------------------- 제휴 링크 (네이버 브랜드 커넥트 · 인포크링크)
+class BrandSearchReq(BaseModel):
+    keyword: str
+    limit: int = 10
+
+
+class BrandLinkReq(BaseModel):
+    keyword: str = ""
+    product_id: str = ""
+    index: int = 0
+    dry_run: bool = True      # 기본은 누르지 않고 미리보기
+
+
+@app.get("/api/affiliate/naver/status")
+def bc_status():
+    def run():
+        res = naver_brand_connect.status()
+        LAST["bc"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                      "result": {"ok": res.get("ok"), "logged_in": res.get("logged_in"),
+                                 "message": res.get("message", "")}}
+        return res
+    return {"job_id": start_job("bc", "브랜드 커넥트 로그인 확인", run)}
+
+
+@app.post("/api/affiliate/naver/search")
+def bc_search(req: BrandSearchReq):
+    if not (req.keyword or "").strip():
+        raise HTTPException(400, "검색할 상품명·키워드를 넣어 주세요.")
+
+    def run():
+        res = naver_brand_connect.search(req.keyword, limit=max(1, min(40, req.limit)))
+        LAST["bc"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                      "result": {"ok": res.get("ok"), "keyword": req.keyword,
+                                 "count": res.get("count"), "source": res.get("source", "")}}
+        return res
+    return {"job_id": start_job("bc", "브랜드 커넥트 상품 검색", run)}
+
+
+@app.post("/api/affiliate/naver/link")
+def bc_link(req: BrandLinkReq):
+    def run():
+        res = naver_brand_connect.issue_link(keyword=req.keyword, product_id=req.product_id,
+                                             index=max(0, req.index), dry_run=req.dry_run)
+        LAST["bc"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                      "result": {"ok": res.get("ok"), "link": res.get("link", ""),
+                                 "dry_run": req.dry_run,
+                                 "name": (res.get("product") or {}).get("name", "")}}
+        return res
+    return {"job_id": start_job("bc", "브랜드 커넥트 링크 발급", run)}
+
+
+@app.get("/api/affiliate/naver/links")
+def bc_links(limit: int = 20):
+    def run():
+        return naver_brand_connect.links(limit=max(1, min(50, limit)))
+    return {"job_id": start_job("bc", "브랜드 커넥트 발급 목록", run)}
+
+
+@app.get("/api/inpock/blocks")
+def inpock_blocks():
+    res = inpock.blocks()
+    LAST["inpock"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                      "result": {"ok": res.get("ok"), "count": res.get("count")}}
+    return res
+
+
+@app.get("/api/inpock/status")
+def inpock_status():
+    def run():
+        return inpock.status()
+    return {"job_id": start_job("inpock", "인포크 로그인 확인", run)}
+
+
+class InpockLoginReq(BaseModel):
+    wait_min: int = 0          # 0 이면 설정의 아이디·비밀번호로 시도, >0 이면 직접 로그인 기다림
+    username: str = ""
+    password: str = ""
+
+
+@app.post("/api/inpock/login")
+def inpock_login(req: InpockLoginReq):
+    if req.username or req.password:
+        # 화면에서 받은 아이디·비밀번호는 이 PC 설정에만 저장합니다(화면에는 가려서 표시).
+        config.save_config({"inpock": {"username": req.username, "password": req.password}})
+
+    def run():
+        if req.wait_min and req.wait_min > 0:
+            return inpock.login(wait_min=max(1, min(30, req.wait_min)))
+        return inpock.login(wait_min=0)
+    return {"job_id": start_job("inpock", "인포크 로그인", run)}
+
+
+class InpockAddReq(BaseModel):
+    title: str
+    url: str
+    image_path: str = ""      # 이 PC의 파일 경로 또는 이미지 주소
+    style: str = ""
+    dry_run: bool = True
+    wait_min: int = 0
+
+
+@app.post("/api/inpock/add")
+def inpock_add(req: InpockAddReq):
+    if not (req.title or "").strip():
+        raise HTTPException(400, "블록 제목을 넣어 주세요.")
+    if not re.match(r"^https?://", (req.url or "").strip()):
+        raise HTTPException(400, "연결할 주소는 http:// 또는 https:// 로 시작해야 합니다.")
+
+    def run():
+        res = inpock.add(req.title, req.url, image_path=req.image_path, style=req.style,
+                         dry_run=req.dry_run, wait_min=req.wait_min)
+        LAST["inpock"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                          "result": {"ok": res.get("ok"), "saved": res.get("saved", False),
+                                     "title": req.title}}
+        return res
+    return {"job_id": start_job("inpock", "인포크 블록 추가", run)}
+
+
+class InpockUpdateReq(BaseModel):
+    number: str = ""
+    link_id: str = ""
+    url: str = ""
+    title: str = ""
+    image_path: str = ""
+    dry_run: bool = True
+    wait_min: int = 0
+
+
+@app.post("/api/inpock/update")
+def inpock_update(req: InpockUpdateReq):
+    if not (req.number or "").strip() and not (req.link_id or "").strip():
+        raise HTTPException(400, "바꿀 블록 번호(또는 블록 id)를 넣어 주세요.")
+    if not (req.url or "").strip() and not (req.title or "").strip() and not (req.image_path or "").strip():
+        raise HTTPException(400, "바꿀 값(주소·제목·이미지)을 하나 이상 넣어 주세요.")
+    if (req.url or "").strip() and not re.match(r"^https?://", req.url.strip()):
+        raise HTTPException(400, "연결할 주소는 http:// 또는 https:// 로 시작해야 합니다.")
+
+    def run():
+        res = inpock.update(number=req.number, link_id=req.link_id, url=req.url, title=req.title,
+                            image_path=req.image_path, dry_run=req.dry_run, wait_min=req.wait_min)
+        LAST["inpock"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                          "result": {"ok": res.get("ok"), "saved": res.get("saved", False),
+                                     "number": req.number or req.link_id}}
+        return res
+    return {"job_id": start_job("inpock", "인포크 블록 수정", run)}
 
 
 # ---------------------------------------------------------------- 프로그램 업데이트
