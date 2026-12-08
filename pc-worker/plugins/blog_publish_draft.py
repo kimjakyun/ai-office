@@ -7,6 +7,8 @@
 
 단계(step)
 - probe      : 글쓰기 화면을 열어 제목·팝업·버튼만 읽고 캡처합니다(아무것도 누르지 않음).
+- list       : 상단 '임시저장된 글 보기(N개)'를 눌러 목록만 읽습니다(아무 글도 열지 않음).
+- open_draft : 목록에서 제목이 같은 글을 찾아 엽니다.
 - load       : '임시저장 글 불러오기' 팝업/버튼이 있으면 눌러 내용을 불러옵니다.
 - publish_dry: [발행]을 눌러 팝업을 연 뒤, 팝업 안의 입력칸·버튼만 읽고 [취소]로 닫습니다.
 - publish    : 태그를 넣고 최종 [발행]까지 누른 뒤 공개 주소를 확인합니다.
@@ -260,6 +262,103 @@ def _probe(page, frame, out):
     return out
 
 
+def _open_list(page, frame, out):
+    """상단 '임시저장된 글 보기(N개)' 버튼을 눌러 목록을 엽니다."""
+    btn = None
+    for scope in _scopes(page, frame):
+        for sel in ("button[aria-label*='임시저장된 글']", "button[class*='save_count']",
+                    "button[aria-label*='임시저장']"):
+            try:
+                loc = scope.locator(sel).first
+                if loc.count() > 0 and loc.is_visible():
+                    btn, out["list_button"] = loc, sel
+                    break
+            except Exception:
+                continue
+        if btn is not None:
+            break
+    if btn is None:
+        out["list_error"] = "'임시저장된 글 보기' 버튼을 찾지 못했습니다."
+        return False
+    try:
+        out["list_button_text"] = (btn.inner_text() or "").strip()[:40]
+        out["list_button_aria"] = btn.get_attribute("aria-label") or ""
+    except Exception:
+        pass
+    btn.click()
+    logs.log("🖱️ '임시저장된 글 보기'를 눌렀습니다.")
+    time.sleep(2.5)
+
+    # 목록 패널 안쪽 글자 모으기
+    items = []
+    seen = set()
+    for scope in _scopes(page, frame):
+        for sel in ("[class*='save_list'] *", "[class*='saveList'] *", "[class*='draft'] *",
+                    "[role='dialog'] *", "[role='listbox'] *", "li *"):
+            try:
+                loc = scope.locator(sel)
+                n = min(loc.count(), 60)
+            except Exception:
+                continue
+            for i in range(n):
+                try:
+                    el = loc.nth(i)
+                    if not el.is_visible():
+                        continue
+                    txt = " ".join((el.inner_text() or "").split())[:80]
+                    cls = (el.get_attribute("class") or "")[:40]
+                    key = (txt, cls)
+                    if txt and "임시저장" not in txt and key not in seen:
+                        seen.add(key)
+                        items.append(f"{txt!r} class={cls}")
+                except Exception:
+                    continue
+            if len(items) > 40:
+                break
+    out["list_dump"] = items[:40]
+    out["dialogs_after_list"] = _dialog_texts(page, frame)
+    out["screenshot_list"] = _snap(page, "블로그_임시저장_목록")
+    return True
+
+
+def _pick_draft(page, frame, title, out):
+    """목록에서 제목이 같은 글을 눌러 엽니다."""
+    if not title:
+        out["pick_error"] = "제목이 비어 있어 고르지 않았습니다."
+        return False
+    clicked = ""
+    for scope in _scopes(page, frame):
+        for sel in (f"text=\"{title}\"", f"*:has-text('{title}')"):
+            try:
+                loc = scope.locator(sel)
+                n = min(loc.count(), 6)
+            except Exception:
+                continue
+            for i in range(n):
+                try:
+                    el = loc.nth(i)
+                    if not el.is_visible():
+                        continue
+                    el.click()
+                    clicked = sel
+                    logs.log(f"🖱️ 임시저장 목록에서 '{title}' 누름")
+                    break
+                except Exception:
+                    continue
+            if clicked:
+                break
+        if clicked:
+            break
+    out["pick_clicked"] = clicked
+    time.sleep(4)
+    frame = _editor(page)
+    out["title"] = _title_text(frame)
+    out["body_len"] = _body_len(frame)
+    out["photos"] = _photo_count(frame)
+    out["screenshot_picked"] = _snap(page, "블로그_임시저장_불러옴")
+    return bool(clicked)
+
+
 def _load_draft(page, frame, out):
     """'임시저장 글 불러오기' 팝업/버튼을 눌러 내용을 불러옵니다."""
     picked = _click_text_in_dialogs(page, frame, ("불러오기", "이어서 쓰기", "이어서", "예", "확인"), "(임시저장 불러오기)")
@@ -378,6 +477,14 @@ def run(fields):
         if want_title and out.get("title") != want_title:
             logs.log(f"⚠️ 편집기 제목이 기대와 다릅니다: {out.get('title')!r}", level="warn")
 
+        if step in ("list", "open_draft", "publish_dry", "publish"):
+            _open_list(page, frame, out)
+            if step == "list":
+                out["ok"] = bool(out.get("list_dump"))
+                return out
+            _pick_draft(page, frame, want_title, out)
+            frame = _editor(page)
+
         if step in ("load", "publish_dry", "publish"):
             if out.get("title") != want_title or not out.get("body_len"):
                 out.update(_load_draft(page, frame, {}))
@@ -405,8 +512,8 @@ def run(fields):
             out["at"] = datetime.now().isoformat(timespec="seconds")
             return out
 
-        if step == "load":
-            out["ok"] = True
+        if step in ("load", "open_draft"):
+            out["ok"] = (out.get("title") == want_title) if want_title else True
             return out
 
         out["ok"] = True  # probe
