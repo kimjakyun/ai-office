@@ -1,8 +1,8 @@
-# 반짝반짝홈케어 PC 작업실 v2.3
+# 반짝반짝홈케어 PC 작업실 v2.5
 
 대전·세종 에어컨·냉난방기 분해세척 **반짝반짝홈케어**의 하루 운영을 집 노트북에서 돌리는 프로그램입니다.
 네이버(블로그·스마트플레이스·클립·애드포스트) + 티스토리 + 유튜브 10채널 + 인스타·틱톡 + 점검·리서치·썸네일·영상 조립까지 **하루 루틴 15개**를 한 화면에서 처리하고,
-**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**, **v2.3 에서 틱톡·기타 로그인 버튼**이 더해졌습니다.
+**v2.1 에서 링크 분석·적용 회의 · 핫딜 발굴·제휴 수익 · 플러그인 · 원클릭 업데이트**, **v2.2 에서 원격 연결(Cloudflare Tunnel + 토큰)**, **v2.3 에서 틱톡·기타 로그인 버튼**, **v2.5 에서 숨고(soomgo.com) 고수 프로필 점검·수정**이 더해졌습니다.
 
 - 화면 미리보기: <https://대전에어컨청소.kr/ai-office/pc-worker/preview.html>
 - 프로그램 내려받기: <https://대전에어컨청소.kr/ai-office/pc-worker.zip>
@@ -10,6 +10,33 @@
 - 실행 주소(내 PC): <http://127.0.0.1:8787>
 
 > 미리보기는 디자인과 배지 색을 확인하는 화면입니다. 실제 작업은 이 노트북에서만 돕니다.
+
+## 1-0. v2.5 에 더해진 것 — 🧰 숨고 고수 프로필 점검·수정
+
+노트북 전용 브라우저에 로그인해 둔 숨고 세션으로 **고수 프로필을 읽고 고칩니다**(비밀번호 저장 없음).
+
+- 관리 화면: `https://soomgo.com/profile` · 공개 화면: `https://soomgo.com/profile/users/19067175`
+- 확장(플러그인) 카드 **`숨고 프로필 점검·수정`** — 모드에 `점검` 또는 `수정`을 적고 실행
+- API: `POST /api/soomgo/inspect` · `POST /api/soomgo/update` · `GET /api/soomgo/status`
+- 점검은 **아무것도 바꾸지 않습니다.** 캡처(`logs/screenshots/`)·화면 요소 목록·HTML(`output/soomgo/`)만 남깁니다.
+- 수정은 적어 준 동작만 하고, 저장 뒤 **공개 프로필에서 실제 글자로 확인**합니다.
+
+**2026-12-08 실측한 화면 구조(다음에 셀렉터를 다시 맞출 때 참고)**
+
+| 항목 | 셀렉터 / 주소 |
+|---|---|
+| 한 줄 소개 편집 | `button.action-btn:has-text('내 소개 편집')` → `textarea[name=introduce]`(80자) |
+| 숨고 활동명 | `input[name=nickName]` |
+| 네이버 블로그 링크 | `input[placeholder="blog.naver.com"]` |
+| 서비스 상세설명 | `div[data-key="serviceDescription"] .my-profile-info` → `.input-section textarea` → `저장하기`(200자 이상 권장) |
+| 리뷰 이벤트 | `.profile-review-event .edit-button` → `textarea[name=reviewEvent]` → `수정하기` |
+| 질문답변 | `div[data-key="qna"] .my-profile-info` → `textarea[name=qna_1]`~`qna_5` → `등록하기` |
+| 제공 서비스 | `div[data-key="services"] .my-profile-info` → `/profile/services` (연필=세부항목, 휴지통=삭제) |
+| 프로필 이미지 | `div[data-key="profileImgUrl"] .edit-image-btn` → `input[type=file]` |
+| 경력/학력·사진·포트폴리오 | `div[data-key="career" / "education" / "mediaUrls" / "portfolio"]` |
+
+- `숨고 화면 작업(고급)`·`숨고 화면 작업(실행)` 카드는 **내부 작업용**입니다(JSON 으로 누르기·입력·저장 실행). 그냥 두면 되고, 지워도 다른 기능은 그대로입니다.
+- 화면이 바뀌어 요소를 못 찾으면 그 자리에서 멈추고 캡처를 남깁니다(되는 것처럼 넘어가지 않음).
 
 ## 1. 설치 3단계 (처음 한 번)
 

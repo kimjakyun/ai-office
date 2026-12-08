@@ -1,8 +1,8 @@
 {
-  "version": "2.5.6",
+  "version": "2.5.7",
   "released": "2026-12-08",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
-    "숨고 서비스 세부 항목을 순서로 선택(check_index)하는 동작 추가"
+    "README: 숨고 프로필 점검·수정 모듈 사용법과 실측 화면 구조(셀렉터) 정리"
   ]
 }
