@@ -2,9 +2,12 @@
 
 관리자 번호 11782012 / 공개 플레이스 2047663721 (반짝반짝홈케어)
 
-⚠️ TODO(미검증): 스마트플레이스 관리자 화면은 로그인해야 열립니다.
-   아래 메뉴 이름·셀렉터는 공개 페이지에서 확인한 주소만 근거로 한 '후보'입니다.
-   첫 실행 때 화면을 보며 맞춰야 하고, 실패하면 logs/screenshots 에 캡처가 남습니다.
+v2.6.10 실측 반영(2026-12-08 화면 캡처 기준)
+- 작성 화면: smartplace.naver.com/bizes/place/{번호}/feeds/new (제목 입력칸은 input[placeholder*='제목'])
+- 본문은 '고객에게 알리고 싶은 공지, 소식, 근황을 자유롭게 적어주세요. (10자 이상)' 안내가 있는
+  리치 에디터(contenteditable) — placeholder 글자로 찾습니다.
+- 사진은 위쪽 '+ 사진추가' 버튼으로 넣습니다.
+- 등록 버튼은 화면 맨 아래에 있어 스크롤한 뒤 찾습니다.
 """
 import os
 import time
@@ -18,13 +21,51 @@ SELECTORS = {
     "news_menu": ["a:has-text('소식')", "button:has-text('소식')", "a:has-text('새소식')"],
     "write_button": ["button:has-text('새소식 쓰기')", "a:has-text('새소식 쓰기')", "button:has-text('글쓰기')"],
     "title": ["input[placeholder*='제목']", "input[name='title']", "textarea[placeholder*='제목']"],
-    "body": ["textarea[placeholder*='내용']", "div[contenteditable='true']", ".se-text-paragraph",
+    # 본문: placeholder 글자('고객에게 알리고 싶은 공지…')가 있는 리치 에디터를 먼저 찾습니다.
+    "body": ["div[contenteditable='true'][data-placeholder*='고객']",
+             "[data-placeholder*='고객에게']",
+             "div[contenteditable='true'][aria-label*='내용']",
+             "div[role='textbox'][data-placeholder*='고객']",
+             "div[contenteditable='true']",
+             "div[role='textbox']",
+             "textarea[placeholder*='공지']",
+             "textarea[placeholder*='내용']",
+             ".se-text-paragraph",
              "textarea[name='content']"],
+    "photo_add": ["button:has-text('사진추가')", "button:has-text('사진 추가')",
+                  "button:has-text('+사진')", "button:has-text('+ 사진')",
+                  "label:has-text('사진추가')"],
     "file_input": ["input[type='file'][accept*='image']", "input[type='file']"],
     "publish_button": ["button:has-text('등록')", "button:has-text('게시')", "button:has-text('올리기')",
                        "button:has-text('저장')"],
     "confirm_button": ["button:has-text('확인')", "button:has-text('등록')"],
 }
+
+PUBLISH_TEXTS = {"등록", "등록하기", "게시", "게시하기", "올리기", "저장", "소식 등록", "새소식 등록"}
+
+
+def _scopes(page):
+    out = [page]
+    try:
+        for f in page.frames:
+            if f not in out:
+                out.append(f)
+    except Exception:
+        pass
+    return out
+
+
+def _snap(page, name: str) -> str:
+    try:
+        os.makedirs(browser.SCREENSHOT_DIR, exist_ok=True)
+        fname = f"{datetime.now():%Y%m%d_%H%M%S}_{name}.png"
+        path = os.path.join(browser.SCREENSHOT_DIR, fname)
+        page.screenshot(path=path, full_page=False)
+        logs.log(f"📸 확인용 화면 저장: {fname}")
+        return path
+    except Exception as e:
+        logs.log(f"화면 저장 실패: {e}", level="warn")
+        return ""
 
 
 def _goto_admin(page) -> str:
@@ -73,6 +114,96 @@ def _open_news_writer(page):
     time.sleep(2)
 
 
+def _find_visible(page, candidates):
+    """여러 후보를 페이지·프레임 순서로 찾아 처음 보이는 것을 돌려줍니다."""
+    last = None
+    for cand in candidates:
+        for scope in _scopes(page):
+            try:
+                loc = scope.locator(cand).first
+                if loc.count() > 0 and loc.is_visible(timeout=1000):
+                    return loc, cand
+            except Exception as e:
+                last = e
+                continue
+    if last is not None:
+        logs.log(f"본문 찾기 마지막 오류: {last}", level="warn")
+    return None, ""
+
+
+def _attach_photo(page, files, shot_name="새소식_사진") -> int:
+    """'+ 사진추가' → 파일 선택, 안 되면 input[type=file] 에 직접 넣습니다."""
+    if not files:
+        return 0
+    for cand in SELECTORS["photo_add"]:
+        for scope in _scopes(page):
+            try:
+                loc = scope.locator(cand).first
+                if loc.count() == 0 or not loc.is_visible(timeout=800):
+                    continue
+                try:
+                    with page.expect_file_chooser(timeout=6000) as fci:
+                        loc.click()
+                    fci.value.set_files(files)
+                    logs.log(f"🖼️ 새소식 사진 {len(files)}장 넣음 ('{cand}')")
+                    time.sleep(1.5)
+                    return len(files)
+                except Exception:
+                    loc.click()  # 파일 선택 창이 바로 안 뜨는 화면 — 아래 input 으로 이어서 시도
+                    time.sleep(1.2)
+            except Exception:
+                continue
+    for scope in _scopes(page):
+        for cand in SELECTORS["file_input"]:
+            try:
+                inp = scope.locator(cand).first
+                if inp.count() > 0:
+                    inp.set_input_files(files)
+                    logs.log(f"🖼️ 새소식 사진 {len(files)}장 넣음 (파일 입력칸 직접)")
+                    time.sleep(1.5)
+                    return len(files)
+            except Exception as e:
+                logs.log(f"새소식 사진 입력 실패({cand}): {str(e)[:100]}", level="warn")
+    _snap(page, shot_name + "_실패")
+    logs.log("🖼️ 새소식 사진을 넣지 못했습니다.", level="warn")
+    return 0
+
+
+def _click_publish(page) -> str:
+    """맨 아래 '등록' 버튼을 찾아 누릅니다. 누른 버튼 글자를 돌려줍니다."""
+    try:
+        page.keyboard.press("End")
+        page.mouse.wheel(0, 3000)
+        time.sleep(1)
+    except Exception:
+        pass
+    for scope in _scopes(page):
+        try:
+            btns = scope.locator("button")
+            n = min(btns.count(), 60)
+        except Exception:
+            continue
+        for i in range(n):
+            try:
+                el = btns.nth(i)
+                if not el.is_visible(timeout=500):
+                    continue
+                txt = " ".join((el.inner_text() or "").split())
+                if txt in PUBLISH_TEXTS:
+                    el.scroll_into_view_if_needed(timeout=2000)
+                    el.click()
+                    return txt
+            except Exception:
+                continue
+    btn = browser.try_locator(
+        page, SELECTORS["publish_button"], "새소식 등록 버튼", page=page,
+        note="TODO(미검증) 스마트플레이스 새소식 등록 버튼",
+    )
+    clicked = ((btn.inner_text() or "").strip()[:20])
+    btn.click()
+    return clicked
+
+
 def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> dict:
     if not title.strip() or not body.strip():
         raise ValueError("새소식 제목과 내용을 모두 입력해 주세요.")
@@ -103,35 +234,30 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
         page.keyboard.insert_text(title)
         time.sleep(0.4)
 
-        body_loc = browser.try_locator(
-            page, SELECTORS["body"], "새소식 내용", page=page,
-            note="TODO(미검증) 새소식 본문 입력칸",
-        )
+        body_loc, body_sel = _find_visible(page, SELECTORS["body"])
+        if body_loc is None:
+            browser.dump_controls(page)
+            _snap(page, "새소식_본문_못찾음")
+            raise browser.SelectorMissing(
+                "'새소식 내용' 입력칸을 찾지 못했습니다. 화면 캡처·요소 덤프를 logs 에 남겼습니다."
+            )
+        logs.log(f"✍️ 새소식 본문 입력칸: {body_sel}")
         body_loc.click()
-        for i, line in enumerate(body.replace("\r\n", "\n").split("\n")):
+        for line in body.replace("\r\n", "\n").split("\n"):
             if line.strip():
                 page.keyboard.insert_text(line)
             page.keyboard.press("Enter")
             time.sleep(0.03)
 
         files = [p for p in (image_paths or []) if p and os.path.exists(p)][:2]
-        attached = 0
-        if files:
-            try:
-                inp = browser.try_locator(
-                    page, SELECTORS["file_input"], "새소식 사진 선택", page=page,
-                    note="TODO(미검증) 새소식 사진 입력",
-                )
-                inp.set_input_files(files)
-                attached = len(files)
-                time.sleep(2.5)
-            except Exception as e:
-                logs.log(f"새소식 사진 첨부 실패: {e}", level="warn")
+        attached = _attach_photo(page, files) if files else 0
+        _snap(page, "새소식_작성_직전")
 
         result = {
             "ok": False,
             "title": title,
             "images": attached,
+            "body_selector": body_sel,
             "entered_at": entered,
             "at": datetime.now().isoformat(timespec="seconds"),
         }
@@ -143,16 +269,12 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
             return result
 
         try:
-            btn = browser.try_locator(
-                page, SELECTORS["publish_button"], "새소식 등록 버튼", page=page,
-                note="TODO(미검증) 새소식 등록 버튼",
-            )
-            clicked = ((btn.inner_text() or "").strip()[:20])
-            btn.click()
+            clicked = _click_publish(page)
             logs.log(f"👉 누른 버튼: '{clicked}'")
         except Exception as e:
             logs.log(f"새소식 등록 버튼을 찾지 못했습니다: {e}", level="warn")
             browser.dump_controls(page)
+            _snap(page, "새소식_등록버튼_못찾음")
             result.update({"ok": False, "status": "publish_button_missing", "url": page.url,
                            "message": "등록 버튼을 찾지 못했습니다."})
             return result
@@ -178,13 +300,14 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
             if browser.count_selector(page, SELECTORS["title"]) == 0:
                 done = True
                 break
+        shot = _snap(page, "새소식_등록_확인")
         if done:
             logs.bump("place")
             logs.log("📣 스마트플레이스 새소식 등록을 마쳤습니다.")
         else:
             logs.log("⚠️ 등록 버튼은 눌렀지만 완료를 확인하지 못했습니다.", level="warn")
-            browser.shot(page, "새소식_등록_확인")
             browser.dump_controls(page)
         result.update({"ok": done, "status": "posted" if done else "publish_unverified", "url": page.url,
+                       "screenshot": shot,
                        "message": "" if done else "등록 완료를 확인하지 못했습니다."})
         return result
