@@ -32,6 +32,7 @@ export function initPcTab({ standalone = false } = {}) {
   if (view.mounted) return;
   view.standalone = standalone;
   mount();
+  fillCfgInputs();
   bind();
   view.mounted = true;
   if (hasCfg() && isActive()) refresh({ quiet: false });
