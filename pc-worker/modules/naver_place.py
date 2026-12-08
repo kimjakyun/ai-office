@@ -256,6 +256,42 @@ def _click_by_text(page, texts, limit: int = 40) -> str:
     return ""
 
 
+def _form_empty(page) -> bool:
+    """작성 화면의 제목칸이 비었는지(등록 뒤 폼이 초기화됐는지) 봅니다."""
+    try:
+        loc = page.locator("textarea[placeholder*='제목']").first
+        if loc.count() == 0:
+            return True
+        return not (loc.input_value() or "").strip()
+    except Exception:
+        return False
+
+
+def _wait_posted(page, url_before: str, timeout_s: float = 12) -> bool:
+    """등록이 끝났는지 봅니다(완료 문구 · 작성 화면 이탈 · 제목칸 사라짐)."""
+    end = time.time() + timeout_s
+    while time.time() < end:
+        time.sleep(1.5)
+        try:
+            txt = page.inner_text("body")[:3000]
+        except Exception:
+            txt = ""
+        if any(k in txt for k in ("등록되었습니다", "등록 완료", "게시되었습니다", "소식이 등록",
+                                  "저장되었습니다", "소식 등록이 완료")):
+            return True
+        try:
+            if browser.count_selector(page, SELECTORS["title"]) == 0:
+                return True
+        except Exception:
+            pass
+        try:
+            if page.url != url_before and "feeds/new" not in page.url:
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> dict:
     if not title.strip() or not body.strip():
         raise ValueError("새소식 제목과 내용을 모두 입력해 주세요.")
@@ -320,65 +356,51 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
             result.update({"ok": done, "status": "manual_wait" if done else "waiting", "url": page.url})
             return result
 
-        try:
-            clicked = _click_publish(page)
-            logs.log(f"👉 누른 버튼: '{clicked}'")
-        except Exception as e:
-            logs.log(f"새소식 등록 버튼을 찾지 못했습니다: {e}", level="warn")
-            browser.dump_controls(page)
-            _snap(page, "새소식_등록버튼_못찾음")
-            result.update({"ok": False, "status": "publish_button_missing", "url": page.url,
-                           "message": "등록 버튼을 찾지 못했습니다."})
-            return result
-        time.sleep(1.5)
-        confirmed = _click_confirm(page)
-        if confirmed:
-            logs.log(f"👉 확인 창: '{confirmed}' 눌렀습니다.")
-        else:
-            logs.log("⚠️ 등록 확인 창의 버튼을 찾지 못했습니다.", level="warn")
-            _snap(page, "새소식_확인창")
+        posted = False
+        clicked_btn = ""
+        url_before = page.url
+        for attempt in range(3):
+            try:
+                clicked_btn = _click_publish(page)
+                logs.log(f"👉 누른 버튼: '{clicked_btn}'" + ("" if attempt == 0 else f" (재시도 {attempt})"))
+            except Exception as e:
+                logs.log(f"새소식 등록 버튼을 찾지 못했습니다: {e}", level="warn")
+                browser.dump_controls(page)
+                _snap(page, "새소식_등록버튼_못찾음")
+                result.update({"ok": False, "status": "publish_button_missing", "url": page.url,
+                               "message": "등록 버튼을 찾지 못했습니다."})
+                return result
+            time.sleep(1.5)
 
-        # 공지 자리가 가득 찼다는 창이 뜨면 기존 공지를 건드리지 않고 넘깁니다.
-        skipped_notice = ""
-        for _ in range(3):
+            confirmed = _click_confirm(page)
+            if confirmed:
+                logs.log(f"👉 확인 창: '{confirmed}' 눌렀습니다.")
+            time.sleep(1.0)
+
+            # 공지 자리가 가득 찼다는 창이 뜨면 기존 공지를 건드리지 않고 넘깁니다.
+            # ('나중에 할게요'를 고르면 공지 토글이 꺼진 채 작성 화면으로 돌아오므로 다시 등록을 누릅니다.)
             skipped_notice = _click_by_text(page, NOTICE_FULL_TEXTS)
             if skipped_notice:
                 logs.log(f"👉 공지 자리(최대 5개)가 가득 차 '{skipped_notice}' 를 눌렀습니다 — "
-                         f"이번 소식은 공지로 올리지 않고 그대로 등록합니다.")
+                         f"이번 소식은 공지 없이 올립니다.")
                 time.sleep(1.5)
-                break
-            time.sleep(1)
 
-        # 등록 완료 확인: 완료 문구 · 작성 화면 이탈 · 제목칸이 비워짐
-        done = False
-        url_before = page.url
-        for _ in range(10):
-            time.sleep(1.5)
-            try:
-                txt = page.inner_text("body")[:3000]
-            except Exception:
-                txt = ""
-            if any(k in txt for k in ("등록되었습니다", "등록 완료", "게시되었습니다", "소식이 등록",
-                                      "저장되었습니다")):
-                done = True
+            posted = _wait_posted(page, url_before, 12)
+            if posted:
                 break
-            if browser.count_selector(page, SELECTORS["title"]) == 0:
-                done = True
+            if _form_empty(page):  # 폼이 비었으면 등록된 것으로 봅니다(중복 등록 방지)
+                logs.log("👉 작성 화면이 비워져 등록이 끝난 것으로 봅니다.")
+                posted = True
                 break
-            try:
-                if page.url != url_before and "feeds/new" not in page.url:
-                    done = True
-                    break
-            except Exception:
-                pass
+
         shot = _snap(page, "새소식_등록_확인")
-        if done:
+        if posted:
             logs.bump("place")
             logs.log("📣 스마트플레이스 새소식 등록을 마쳤습니다.")
         else:
             logs.log("⚠️ 등록 버튼은 눌렀지만 완료를 확인하지 못했습니다.", level="warn")
             browser.dump_controls(page)
-        result.update({"ok": done, "status": "posted" if done else "publish_unverified", "url": page.url,
-                       "screenshot": shot, "notice_skipped": skipped_notice,
-                       "message": "" if done else "등록 완료를 확인하지 못했습니다."})
+        result.update({"ok": posted, "status": "posted" if posted else "publish_unverified", "url": page.url,
+                       "screenshot": shot, "clicked": clicked_btn,
+                       "message": "" if posted else "등록 완료를 확인하지 못했습니다."})
         return result
