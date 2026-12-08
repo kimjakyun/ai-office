@@ -18,6 +18,7 @@ from . import browser, logs
 
 URLS = ["https://www.tiktok.com/tiktokstudio/upload?from=upload",
         "https://www.tiktok.com/upload?lang=ko-KR"]
+CONTENT_URL = "https://www.tiktok.com/tiktokstudio/content"
 
 
 def _snap(page, name: str) -> str:
@@ -78,6 +79,28 @@ def _login_state(page, body: str) -> str:
     return "unknown"
 
 
+def _close_restore_dialog(page, out=None) -> bool:
+    """'편집 중인 동영상이 저장되지 않았습니다. 계속 편집할까요?' 창은 [취소](버리기)로 닫습니다."""
+    try:
+        if "편집 중인 동영상" not in _text(page, 1500):
+            return False
+    except Exception:
+        return False
+    for label in ("취소",):
+        try:
+            loc = page.locator(f"button:has-text('{label}')").first
+            if loc.count() > 0 and loc.is_visible():
+                loc.click()
+                logs.log(f"🖱️ 이전 편집본 안내창 [{label}]로 닫음")
+                time.sleep(1.5)
+                if out is not None:
+                    out["restore_dialog"] = label
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def _open(page, out):
     for url in URLS:
         try:
@@ -87,6 +110,7 @@ def _open(page, out):
             continue
         time.sleep(6)
         out["opened"] = page.url
+        _close_restore_dialog(page, out)
         try:
             has_file = page.locator("input[type='file']").count() > 0
         except Exception:
@@ -180,6 +204,14 @@ def run_action(action: str = "probe", video_path: str = "", caption: str = "",
     out = {"ok": False, "action": action, "started": datetime.now().isoformat(timespec="seconds")}
     with browser.session("틱톡 웹", headless=bool(headless)) as ctx:
         page = browser.first_page(ctx)
+        if action in ("content_dump", "set_public"):
+            if action == "content_dump":
+                _content_page(page, out)
+                out["ok"] = True
+                return out
+            out["ok"] = _set_public(page, out, index=int(kw.get("index") or 0),
+                                     want=str(kw.get("want") or "모두"))
+            return out
         _open(page, out)
         body = _text(page)
         out["login_state"] = _login_state(page, body)
@@ -221,6 +253,74 @@ def run_action(action: str = "probe", video_path: str = "", caption: str = "",
         out["screenshot_after"] = _snap(page, "틱톡_게시후")
         out["ok"] = bool(clicked)
         return out
+
+
+def _content_page(page, out):
+    browser.goto(page, CONTENT_URL)
+    time.sleep(7)
+    _close_restore_dialog(page, out)
+    out["content_url"] = page.url
+    out["content_head"] = _text(page, 1200)
+    out["content_buttons"] = _buttons(page)
+    out["screenshot_content"] = _snap(page, "틱톡_콘텐츠관리")
+    return True
+
+
+def _set_public(page, out, index: int = 0, want: str = "모두") -> bool:
+    """콘텐츠 관리 목록에서 게시물 공개 범위를 '모두'로 바꿉니다."""
+    _content_page(page, out)
+    row_sel = ("button:has-text('나만')", "button:has-text('모두')",
+               "[role='button']:has-text('나만')", "[role='button']:has-text('모두')")
+    target = None
+    for sel in row_sel:
+        try:
+            loc = page.locator(sel)
+            n = loc.count()
+        except Exception:
+            continue
+        if n > index:
+            target = loc.nth(index)
+            out["visibility_button"] = sel
+            break
+    if target is None:
+        out["error"] = "공개 범위 버튼을 찾지 못했습니다."
+        return False
+    try:
+        out["visibility_before"] = (target.inner_text() or "").strip()
+    except Exception:
+        pass
+    target.click()
+    time.sleep(1.5)
+    out["screenshot_menu"] = _snap(page, "틱톡_공개범위_메뉴")
+    out["menu_buttons"] = _buttons(page)
+    picked = ""
+    for sel in (f"li:has-text('{want}')", f"[role='menuitem']:has-text('{want}')",
+                f"button:has-text('{want}')", f"[role='option']:has-text('{want}')",
+                f"label:has-text('{want}')"):
+        try:
+            loc = page.locator(sel).first
+            if loc.count() > 0 and loc.is_visible():
+                loc.click()
+                picked = sel
+                break
+        except Exception:
+            continue
+    out["visibility_picked"] = picked
+    time.sleep(2)
+    if picked:
+        for sel in ("button:has-text('확인')", "button:has-text('저장')"):
+            try:
+                loc = page.locator(sel).first
+                if loc.count() > 0 and loc.is_visible():
+                    loc.click()
+                    out["visibility_confirm"] = sel
+                    break
+            except Exception:
+                continue
+    time.sleep(3)
+    out["screenshot_after_visibility"] = _snap(page, "틱톡_공개범위_후")
+    out["content_head_after"] = _text(page, 500)
+    return bool(picked)
 
 
 def _click_button(page, texts, out=None, note: str = ""):
