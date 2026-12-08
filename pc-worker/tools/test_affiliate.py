@@ -77,14 +77,28 @@ check("NaPm 링크", bc.extract_links(
 check("중복 제거", bc.extract_links([{"a": "https://naver.me/AAA"}, {"b": "https://naver.me/AAA"}])
       == ["https://naver.me/AAA"])
 
-# ---------------------------------------------------------------- 화면 글자 대체 파싱
-text = ("무선 가습기 1.5L\n수수료 7%\n14,900원\n판매 실적 좋음\n"
-        "미니 전기 히터\n수수료 4.5%\n25,900원")
-rows3 = bc._products_from_text(text)
-check("글자 파싱 2개", len(rows3) == 2, rows3)
-check("글자 파싱 이름", rows3[0]["name"] == "무선 가습기 1.5L", rows3[0]["name"])
-check("글자 파싱 가격", rows3[0]["price"] == 14900)
-check("글자 파싱 수수료", rows3[0]["commission_rate"] == 7.0)
+# ---------------------------------------------------------------- 상품 카드 글자 파싱
+card = ("수수료 7% 판매가 3,499,000원 할인율 2% 할인가 3,419,000 원 "
+        "삼성 비스포크 AI콤보 WD80H25THY 오토오픈도어 세탁25kg 건조18kg 5 리뷰 8")
+row = bc.parse_card_text(card)
+check("카드 수수료", row["commission_rate"] == 7.0)
+check("카드 판매가", row["list_price"] == 3499000)
+check("카드 할인가", row["price"] == 3419000)
+check("카드 이름", row["name"] == "삼성 비스포크 AI콤보 WD80H25THY 오토오픈도어 세탁25kg 건조18kg", row["name"])
+
+card2 = "수수료+ 수수료 5% 추가 3% 판매가 119,800원 할인율 54% 할인가 54,400 원 겨울 방한 장갑"
+row2 = bc.parse_card_text(card2)
+check("카드2 수수료", row2["commission_rate"] == 5.0)
+check("카드2 이름", row2["name"] == "겨울 방한 장갑", row2["name"])
+
+card3 = "수수료 8% 45,600 원 동국제약 센텔리안24 더 마데카크림 주름개선 보습 크림"
+row3 = bc.parse_card_text(card3)
+check("판매가 없이 금액만", row3["price"] == 45600 and row3["name"].startswith("동국제약"), row3)
+
+check("상품 id 뽑기", bc.PRODUCT_ID_RE.search("/1020977189976384/affiliate/products/971168917702592").group(1)
+      == "971168917702592")
+check("스토어 주소는 상품 아님",
+      bool(bc.PRODUCT_ID_RE.search("/1020977189976384/affiliate/products/store/805829534204896")) is False)
 
 # ---------------------------------------------------------------- 인포크: 공개 JSON 정리
 raw = {"id": 8724734, "block_type": "link", "title": "108 쿠팡 휴대용 점프스타터 (GOOLOO)",
