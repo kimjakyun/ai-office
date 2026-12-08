@@ -1,12 +1,8 @@
 {
-  "version": "2.5",
+  "version": "2.5.1",
   "released": "2026-12-08",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
-    "🧰 숨고 고수 프로필 점검·수정 추가 — 노트북 전용 브라우저에 로그인해 둔 숨고 세션으로 프로필 관리 화면과 공개 프로필을 읽고, 한줄소개·서비스 상세설명을 고쳐 저장합니다",
-    "🔎 점검은 아무것도 바꾸지 않고 화면 캡처·화면 요소 목록·HTML만 output/soomgo/ 와 logs/screenshots 에 남깁니다",
-    "💾 저장 뒤에는 고객에게 보이는 공개 프로필에서 새 문구가 실제로 보이는지 다시 확인합니다",
-    "🧩 확장(플러그인) 카드 '숨고 프로필 점검·수정' — 모드에 '점검' 또는 '수정'을 적고 실행하면 됩니다",
-    "🔌 새 API: POST /api/soomgo/inspect · POST /api/soomgo/update · GET /api/soomgo/status"
+    "숨고 모듈 확장 — 여러 화면 연속 점검(clicks), 셀렉터 직접 지정(css:), 입력·업로드·저장 동작 실행, 공개 프로필 확인"
   ]
 }
