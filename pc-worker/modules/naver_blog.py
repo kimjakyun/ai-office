@@ -30,7 +30,11 @@ SELECTORS = {
                          "a:has-text('개별사진')", "li:has-text('개별사진')",
                          "div[role='button']:has-text('개별사진')"],
     "file_input": ["input[type='file'][accept*='image']", "input[type='file']"],
-    "tag_input": ["input[placeholder*='태그']", "input.se-tag-input"],
+    # 2026-12-08 실측: 스마트에디터 ONE 편집기 안에는 태그 입력칸이 없고, 발행(발행 설정) 화면에 있습니다.
+    # 그래도 다른 판에서 생길 수 있으니 여러 형태를 후보로 둡니다.
+    "tag_input": ["input[placeholder*='태그']", "input[aria-label*='태그']",
+                  "textarea[placeholder*='태그']", "[contenteditable='true'][data-placeholder*='태그']",
+                  "input.se-tag-input", "input[class*='tag']", "input[name*='tag']"],
     # 네이버는 '임시저장' 글자 버튼이 아니라 발행 왼쪽의 '저장' 버튼으로 임시저장합니다.
     # (실측: <button class="save_btn__FuUyN">저장</button>, aria-label 은 비어 있음)
     "draft_button": ["button.save_btn__FuUyN", "button[class*='save_btn']",
@@ -399,19 +403,30 @@ def _click_topmost(scopes, candidates, what: str, page=None):
     return best
 
 
+def _find_page_control(page, frame, candidates, timeout: int = 1200):
+    """편집기 프레임·페이지·다른 프레임 순서로 보이는 입력칸을 찾습니다."""
+    for cand in candidates:
+        for scope in _scopes(page, frame):
+            try:
+                loc = scope.locator(cand).first
+                if loc.count() > 0 and loc.is_visible(timeout=timeout):
+                    return loc, cand
+            except Exception:
+                continue
+    return None, ""
+
+
 def _add_tags(frame, page, tags):
     tags = [t.lstrip("#").strip() for t in (tags or []) if t and t.strip()][:10]
     if not tags:
         return []
+    inp, sel = _find_page_control(page, frame, SELECTORS["tag_input"])
+    if inp is None:
+        logs.log("🏷️ 이 편집기에는 태그 입력칸이 없습니다(네이버가 발행 화면으로 옮김) — 발행할 때 "
+                 + ", ".join("#" + t for t in tags) + " 를 넣어 주세요.", level="warn")
+        return []
     try:
-        inp = browser.try_locator(
-            frame,
-            SELECTORS["tag_input"],
-            "블로그 태그 입력칸",
-            page=page,
-            timeout=3000,
-            note="TODO(미검증) 블로그 태그 셀렉터",
-        )
+        logs.log(f"🏷️ 태그 입력칸: {sel}")
         for t in tags:
             inp.click()
             page.keyboard.insert_text(t)

@@ -38,8 +38,12 @@ SELECTORS = {
     "file_input": ["input[type='file'][accept*='image']", "input[type='file']"],
     "publish_button": ["button:has-text('등록')", "button:has-text('게시')", "button:has-text('올리기')",
                        "button:has-text('저장')"],
-    "confirm_button": ["button:has-text('확인')", "button:has-text('등록')"],
+    "confirm_button": ["button:has-text('소식 등록')", "button:has-text('등록하기')",
+                       "button:has-text('확인')", "button:has-text('등록')"],
 }
+
+# 등록 직전 확인 창의 '확인' 버튼 글자 (2026-12-08 실측: [취소하기] [소식 등록])
+CONFIRM_TEXTS = ["소식 등록", "등록하기", "확인", "등록", "게시"]
 
 PUBLISH_TEXTS = {"등록", "등록하기", "게시", "게시하기", "올리기", "저장", "소식 등록", "새소식 등록"}
 
@@ -204,6 +208,30 @@ def _click_publish(page) -> str:
     return clicked
 
 
+def _click_confirm(page) -> str:
+    """'이 소식을 플레이스에 등록하시겠어요?' 창의 [소식 등록]을 누릅니다."""
+    for _ in range(3):
+        for scope in _scopes(page):
+            try:
+                btns = scope.locator("button")
+                n = min(btns.count(), 40)
+            except Exception:
+                continue
+            for i in range(n):
+                try:
+                    el = btns.nth(i)
+                    if not el.is_visible(timeout=400):
+                        continue
+                    txt = " ".join((el.inner_text() or "").split())
+                    if txt in CONFIRM_TEXTS:
+                        el.click()
+                        return txt
+                except Exception:
+                    continue
+        time.sleep(1)
+    return ""
+
+
 def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> dict:
     if not title.strip() or not body.strip():
         raise ValueError("새소식 제목과 내용을 모두 입력해 주세요.")
@@ -279,27 +307,35 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
                            "message": "등록 버튼을 찾지 못했습니다."})
             return result
         time.sleep(1.5)
-        try:
-            confirm = page.locator("button:has-text('확인')").first
-            if confirm.count() > 0 and confirm.is_visible(timeout=2000):
-                confirm.click()
-        except Exception:
-            pass
+        confirmed = _click_confirm(page)
+        if confirmed:
+            logs.log(f"👉 확인 창: '{confirmed}' 눌렀습니다.")
+        else:
+            logs.log("⚠️ 등록 확인 창의 버튼을 찾지 못했습니다.", level="warn")
+            _snap(page, "새소식_확인창")
 
-        # 등록 완료 확인: 완료 문구 또는 작성 화면 이탈
+        # 등록 완료 확인: 완료 문구 · 작성 화면 이탈 · 제목칸이 비워짐
         done = False
+        url_before = page.url
         for _ in range(10):
             time.sleep(1.5)
             try:
                 txt = page.inner_text("body")[:3000]
             except Exception:
                 txt = ""
-            if any(k in txt for k in ("등록되었습니다", "등록 완료", "게시되었습니다", "저장되었습니다")):
+            if any(k in txt for k in ("등록되었습니다", "등록 완료", "게시되었습니다", "소식이 등록",
+                                      "저장되었습니다")):
                 done = True
                 break
             if browser.count_selector(page, SELECTORS["title"]) == 0:
                 done = True
                 break
+            try:
+                if page.url != url_before and "feeds/new" not in page.url:
+                    done = True
+                    break
+            except Exception:
+                pass
         shot = _snap(page, "새소식_등록_확인")
         if done:
             logs.bump("place")
