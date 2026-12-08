@@ -22,6 +22,7 @@ import uvicorn
 from modules import (
     browser,
     config,
+    cors_allow,
     logs,
     paths,
     routine,
@@ -135,6 +136,11 @@ async def remote_token_guard(request: Request, call_next):
         content={"detail": "원격 접속에는 토큰이 필요합니다. X-Worker-Token 헤더에 설정의 remote_token 값을 넣어 주세요."},
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+# 공개 웹앱(AI 비서실 · PC작업실)에서 부를 수 있게 CORS 를 엽니다.
+# 토큰 검사보다 바깥에 두어, 브라우저의 사전 확인(OPTIONS)에 바로 답하게 합니다.
+cors_allow.install(app)
 
 
 # ---------------------------------------------------------------- 보조

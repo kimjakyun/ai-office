@@ -2,7 +2,7 @@
    AI 비서실(#pc)과 폰 홈 화면용 PC작업실 앱(pc/index.html)이 이 화면을 같이 씁니다. */
 import { $, $$, esc, toast, copyText, relDate, fmtNum } from './ui.js';
 import {
-  loadCfg, saveCfg, clearCfg, hasCfg, captureFromLocation, autoLink,
+  loadCfg, saveCfg, clearCfg, hasCfg, captureFromLocation, autoLink, call,
   fetchState, fetchLogs, startJob, waitJob, jobOutcome, WorkerError
 } from './worker.js';
 
@@ -212,7 +212,7 @@ function bind() {
     const act = e.target.closest('[data-act]');
     if (act) {
       e.preventDefault();
-      await onAction(act.getAttribute('action') || act.dataset.act, act);
+      await onAction(act.dataset.act, act);
       return;
     }
     if (e.target.closest('#pcRefresh')) { refresh({ quiet: false }); return; }
@@ -434,11 +434,11 @@ function renderQuickLast() {
   const place = last.place;
   const soomgo = last.soomgo;
   const bc = last.bc;
-  const fmt = (row) => row ? `${relDate(row.at)} · ${row.result?.ok === false ? '실패' : '완료'}` : '';
+  const fmt = (row) => row ? `${esc(String(row.at || ''))} · ${row.result?.ok === false ? '실패' : '완료'}` : '';
   const p = $('#pcPlaceLast'); if (p) p.textContent = place ? `${fmt(place)} ${place.result?.title ? `· ${place.result.title}` : ''}` : '최근 새소식 기록 없음';
   const s = $('#pcSoomgoLast'); if (s) s.textContent = soomgo ? `${fmt(soomgo)} · ${soomgo.result?.completion ?? ''}` : '점검 기록 없음';
   const b = $('#pcBcLast'); if (b) b.textContent = bc ? `${fmt(bc)} · ${bc.result?.logged_in ? '로그인됨' : bc.result?.message || ''}` : '로그인 확인 전';
-  const m = $('#pcMonitorAt'); if (m) m.textContent = last.monitor ? `최근 점검 ${relDate(last.monitor.at)}` : '';
+  const m = $('#pcMonitorAt'); if (m) m.textContent = last.monitor ? `최근 점검 ${esc(String(last.monitor.at || ''))}` : '';
 }
 
 function renderJobs() {
@@ -592,7 +592,7 @@ async function runSocial(dry, btn) {
 async function showSocialStatus(btn) {
   setBusy(true, btn, '현황');
   try {
-    const s = await (await import('./worker.js')).call('/api/blog/social/status', { timeout: 9000 });
+    const s = await call('/api/blog/social/status', { timeout: 9000 });
     view.state = { ...(view.state || {}), blog_social: s };
     renderSocial();
     const recent = (s.recent || []).slice(0, 5);
@@ -608,7 +608,6 @@ async function showSocialStatus(btn) {
 async function showSoomgo(btn) {
   setBusy(true, btn, '숨고');
   try {
-    const { call } = await import('./worker.js');
     const s = await call('/api/soomgo/status', { timeout: 12000 });
     out('#pcQuickOut', `<div class="notice mt10"><span>🏷️</span><span><b>숨고 ${esc(s.kind || '상태')}</b><br>
       ${esc(s.message || s.note || '기록을 읽었습니다.')}${s.at ? ` <span class="tiny muted">· ${esc(s.at)}</span>` : ''}

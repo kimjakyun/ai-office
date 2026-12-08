@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>반짝반짝 PC작업실</title>
+<meta name="description" content="폰에서 집 노트북의 PC 작업실을 보고 시키는 원격 앱 — 영상 분석·블로그 소통·빠른 조회·최근 작업 로그.">
+<meta name="theme-color" content="#080b18">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PC작업실">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* 홈 화면 앱 껍데기 — 아래 탭바가 없어서 여백만 조정합니다 */
+  main.wrap { padding: 0 16px calc(34px + env(safe-area-inset-bottom, 0px)); }
+  .pcapp-top { position: sticky; top: 0; z-index: 40; }
+  .pcapp-top .brand img { width: 36px; height: 36px; }
+  .pcapp-back { font-size: 11.5px; color: var(--muted); text-decoration: none; }
+  #toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .pcapp-foot { text-align: center; font-size: 10.5px; color: var(--muted); padding: 6px 0 2px; }
+</style>
+<script>
+  /* 테마: 지난 번에 고른 값을 그대로 (처음이면 폰 설정을 따름) */
+  (function () {
+    var saved = '';
+    try { saved = localStorage.getItem('ai-office.pc.theme') || ''; } catch (e) {}
+    var dark = saved ? saved !== 'light' : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
+</head>
+<body>
+<header class="topbar pcapp-top">
+  <div class="topbar-inner">
+    <a class="brand" href="./" aria-label="PC작업실 처음으로">
+      <img src="icons/icon-192.png" alt="" width="36" height="36">
+      <div>
+        <h1>반짝반짝 PC작업실</h1>
+        <div class="sub">집 노트북 원격 조종 · 폰에서 바로</div>
+      </div>
+    </a>
+    <div class="top-actions">
+      <a class="pcapp-back" href="../">AI 비서실</a>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="화면 테마 전환" title="화면 테마">🌙</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="pcRoot"></div>
+  <p class="pcapp-foot">연결 주소·열쇠는 이 기기 브라우저에만 저장됩니다 · 반짝반짝홈케어</p>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+  import { capturePcLink, initPcTab } from '../js/tab-pc.js';
+
+  const themeBtn = document.getElementById('themeBtn');
+  function applyTheme() {
+    const dark = document.documentElement.dataset.theme !== 'light';
+    if (themeBtn) { themeBtn.textContent = dark ? '🌙' : '☀️'; }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#080b18' : '#f6f7fb');
+  }
+  themeBtn?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('ai-office.pc.theme', next); } catch (e) {}
+    applyTheme();
+  });
+  applyTheme();
+
+  // #worker_url=…&worker_token=… 로 열렸으면 저장하고 주소창을 정리합니다
+  capturePcLink();
+  initPcTab({ standalone: true });
+
+  // 홈 화면 앱이 아닐 때만 '앱으로 깔기' 안내를 보여 줍니다
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (!standalone) document.documentElement.dataset.nonstandalone = '1';
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('서비스워커 등록 실패', e));
+    });
+  }
+</script>
+</body>
+</html>

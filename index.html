@@ -45,6 +45,7 @@
 
 <nav class="tabbar" role="tablist" aria-label="6대 카테고리">
   <button class="tabbtn" role="tab" data-route="home" aria-selected="true"><span class="ic">🏠</span><span class="tx">홈</span></button>
+  <button class="tabbtn" role="tab" data-route="pc" aria-selected="false"><span class="ic">🖥️</span><span class="tx">PC작업</span></button>
   <button class="tabbtn" role="tab" data-route="youtube" aria-selected="false"><span class="ic">🎬</span><span class="tx">유튜브</span></button>
   <button class="tabbtn" role="tab" data-route="sns" aria-selected="false"><span class="ic">📱</span><span class="tx">SNS</span></button>
   <button class="tabbtn" role="tab" data-route="giveaway" aria-selected="false"><span class="ic">🎁</span><span class="tx">협찬</span></button>
@@ -70,6 +71,11 @@
     </div>
     <div id="homeRecent"></div>
   </div>
+</section>
+
+<!-- ============================ PC 작업실 (원격) ============================ -->
+<section class="view" id="view-pc" role="tabpanel">
+  <div id="pcRoot"></div>
 </section>
 
 <!-- ============================ 유튜브: 채널 목록 ============================ -->
@@ -368,7 +374,7 @@
     </div>
     <div class="hr"></div>
     <div class="tiny muted">
-      AI 비서실 v<span id="appVersion">1.3.3</span> · 서버·DB 없음 · 오프라인에서도 화면은 열립니다(인터넷이 필요할 때는 API 호출뿐).
+      AI 비서실 v<span id="appVersion">1.4.0</span> · 서버·DB 없음 · 오프라인에서도 화면은 열립니다(인터넷이 필요할 때는 API 호출뿐).
       <span id="swState"></span>
     </div>
   </div>

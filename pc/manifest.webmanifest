@@ -1,0 +1,21 @@
+{
+  "name": "반짝반짝 PC작업실",
+  "short_name": "PC작업실",
+  "description": "폰에서 집 노트북의 PC 작업실(pc-worker)을 보고 시키는 원격 앱. 영상 분석·블로그 소통·빠른 조회·최근 작업 로그를 한 화면에.",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": "/ai-office/pc/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#080b18",
+  "theme_color": "#080b18",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

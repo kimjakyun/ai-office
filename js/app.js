@@ -8,9 +8,12 @@ import { initYoutube, showYoutube, showChannel, refreshBadges } from './tab-yout
 import { initMeeting } from './tab-meeting.js';
 import { initStatus, refreshStatus } from './tab-status.js';
 import { initSettings, refreshKeysSummary, APP_VERSION } from './tab-settings.js';
+import { initPcTab, showPc, capturePcLink } from './tab-pc.js';
+import { hasCfg } from './worker.js';
 
 const VIEW_OF = {
   home: 'view-home',
+  pc: 'view-pc',
   youtube: 'view-youtube',
   channel: 'view-channel',
   sns: 'view-sns',
@@ -75,6 +78,11 @@ function renderHome() {
 
   const data = [
     {
+      go: 'pc', cls: 't-pc', emoji: '🖥️', name: 'PC 작업실',
+      desc: '집 노트북에 직접 시키기 — 영상 분석·블로그 소통·빠른 조회',
+      meta: hasCfg() ? '연결 설정됨 · 눌러서 상태 보기' : '터널 주소 넣고 연결'
+    },
+    {
       go: 'youtube', cls: 't-yt', emoji: '🎬', name: '유튜브',
       desc: `${chs.length}개 채널 · 레퍼런스 → 제작 → 업로드`,
       meta: `${chs.filter((c) => c.type === 'shorts').length} 쇼츠 · ${chs.filter((c) => c.type !== 'shorts').length} 롱폼/BGM`
@@ -117,6 +125,7 @@ function renderHome() {
   const chips = $('#heroChips');
   if (chips) {
     chips.innerHTML = `
+      <button class="chip" type="button" data-go="pc">🖥️ PC 작업실</button>
       <button class="chip" type="button" data-go="youtube">🎬 채널 워크스페이스</button>
       <button class="chip" type="button" data-go="sns">✍️ 블로그 글</button>
       <button class="chip" type="button" data-go="giveaway">🎯 체험단 찾기</button>
@@ -152,6 +161,7 @@ function apply(route, arg) {
   $$('.tabbtn').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.route === nav)));
 
   if (route === 'home') renderHome();
+  else if (route === 'pc') showPc();
   else if (route === 'youtube') showYoutube();
   else if (route === 'channel') {
     if (arg) showChannel(arg);
@@ -180,7 +190,7 @@ function initRouting() {
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
     const href = a.getAttribute('href');
-    if (/^#(home|youtube|sns|giveaway|meeting|keys|status)$/.test(href) || href.startsWith('#channel/')) {
+    if (/^#(home|pc|youtube|sns|giveaway|meeting|keys|status)$/.test(href) || href.startsWith('#channel/')) {
       // 기본 앵커 이동 대신 라우터로 처리
       e.preventDefault();
       const parsed = href.slice(1).split('/');
@@ -226,6 +236,7 @@ function boot() {
   initMeeting();
   initStatus();
   initSettings();
+  initPcTab();
   initRouting();
   initServiceWorker();
   updateModeBadge();
@@ -248,6 +259,13 @@ function boot() {
   });
 
   const { route, arg } = parseHash();
+  // #worker_url=…&worker_token=… (또는 ?worker_url=…) 로 열렸으면 저장하고 PC 작업실로
+  const linked = capturePcLink();
+  if (linked) {
+    try { history.replaceState(null, '', '#pc'); } catch (e) { /* noop */ }
+    apply('pc', '');
+    return;
+  }
   apply(route, arg);
 }
 

@@ -1,29 +1,82 @@
 {
   "name": "AI 비서실 — 유튜브·SNS·협찬·회의·AI·상황",
   "short_name": "AI 비서실",
-  "description": "유튜브 10개 채널 레퍼런스 → 대본·영상 제작 → 유튜브·인스타·틱톡·클립 업로드까지. SNS·협찬·회의·AI 연결·상황실을 한 앱에. 내 API 키(BYOK)로 브라우저에서 바로 도는 설치형 AI 비서실.",
+  "description": "유튜브 10개 채널 레퍼런스 → 대본·영상 제작 → 유튜브·인스타·틱톡·클립 업로드까지. SNS·협찬·회의·AI 연결·상황실을 한 앱에. 내 API 키(BYOK)로 브라우저에서 바로 도는 설치형 AI 비서실. 집 노트북 PC 작업실(pc-worker) 원격 조작 포함.",
   "lang": "ko",
   "dir": "ltr",
   "id": "/ai-office/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui", "browser"],
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
   "orientation": "portrait-primary",
   "background_color": "#080b18",
   "theme_color": "#080b18",
-  "categories": ["productivity", "business", "utilities"],
+  "categories": [
+    "productivity",
+    "business",
+    "utilities"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ],
   "shortcuts": [
-    { "name": "유튜브 채널", "short_name": "유튜브", "url": "./#youtube" },
-    { "name": "SNS", "short_name": "SNS", "url": "./#sns" },
-    { "name": "협찬·응모", "short_name": "협찬", "url": "./#giveaway" },
-    { "name": "상황실", "short_name": "상황", "url": "./#status" },
-    { "name": "AI 연결실", "short_name": "AI연결", "url": "./#keys" }
+    {
+      "name": "PC 작업실 (집 노트북)",
+      "short_name": "PC작업",
+      "url": "./#pc"
+    },
+    {
+      "name": "유튜브 채널",
+      "short_name": "유튜브",
+      "url": "./#youtube"
+    },
+    {
+      "name": "SNS",
+      "short_name": "SNS",
+      "url": "./#sns"
+    },
+    {
+      "name": "협찬·응모",
+      "short_name": "협찬",
+      "url": "./#giveaway"
+    },
+    {
+      "name": "상황실",
+      "short_name": "상황",
+      "url": "./#status"
+    },
+    {
+      "name": "AI 연결실",
+      "short_name": "AI연결",
+      "url": "./#keys"
+    }
   ]
 }
