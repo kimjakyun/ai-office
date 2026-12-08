@@ -275,11 +275,16 @@ def _open_by_href(page, page_links: list[dict], keys) -> str:
         href = item.get("href") or ""
         if any(k in href for k in keys):
             try:
-                browser.goto(page, BASE + href if href.startswith("/") else href)
-                page.wait_for_timeout(2500)
+                page.goto(BASE + href if href.startswith("/") else href,
+                          wait_until="domcontentloaded", timeout=60000)
+                page.wait_for_timeout(3000)
                 return page.url
-            except Exception:
-                continue
+            except Exception as e:
+                logs.log(f"브랜드 커넥트 주소 이동 지연: {str(e).splitlines()[0][:120]}", level="warn")
+                try:
+                    return page.url
+                except Exception:
+                    return ""
     return ""
 
 
@@ -326,21 +331,36 @@ class _Capture:
 
 
 def _goto_checked(page, url: str) -> dict:
-    """접속하고 로그인 벽·퀴즈 벽을 확인합니다. 문제가 있으면 dict 로 알려 줍니다."""
-    browser.goto(page, url, wait="domcontentloaded")
-    page.wait_for_timeout(2500)
+    """접속하고 로그인 벽·퀴즈 벽을 확인합니다. 문제가 있으면 dict 로 알려 줍니다.
+
+    브랜드 커넥트는 화면이 무거워 첫 로딩이 30초를 넘기는 일이 있습니다.
+    그래서 60초까지 기다리고, 그래도 끝나지 않으면 **그려진 화면으로 계속** 판단합니다.
+    """
+    note = ""
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    except Exception as e:
+        note = str(e).splitlines()[0][:160]
+        logs.log(f"브랜드 커넥트 첫 로딩이 늦습니다({note}) — 그려진 화면으로 계속합니다.", level="warn")
+    page.wait_for_timeout(4000)
     text = _page_text(page, 6000)
     if _is_login_wall(page):
         shot = browser.shot(page, "brandconnect_login")
         return {"ok": False, "need": "login",
                 "message": "네이버 로그인이 풀려 있습니다. PC 작업실 [네이버 로그인]을 한 번 눌러 주세요.",
                 "url": page.url, "screenshot": shot}
+    if "페이지가 존재하지 않습니다" in text and "brandconnect" in (page.url or ""):
+        shot = browser.shot(page, "brandconnect_notfound")
+        return {"ok": False, "need": "login",
+                "message": ("브랜드 커넥트가 로그아웃 상태로 보입니다(스페이스 페이지가 '존재하지 않습니다'로 나옵니다). "
+                            "[네이버 로그인]을 한 번 확인해 주세요."),
+                "url": page.url, "screenshot": shot}
     if _quiz_wall(text):
         shot = browser.shot(page, "brandconnect_quiz")
         return {"ok": False, "need": "quiz",
                 "message": "네이버가 봇 확인(퀴즈)을 띄웠습니다. 노트북 화면에서 사장님이 한 번 풀어 주시면 이어서 진행합니다.",
                 "url": page.url, "screenshot": shot}
-    return {"ok": True, "url": page.url, "text": text}
+    return {"ok": True, "url": page.url, "text": text, "note": note}
 
 
 def _open_shopping(page) -> dict:
@@ -426,7 +446,7 @@ def _visible_controls(page, limit: int = 60) -> list[dict]:
 
 
 # ---------------------------------------------------------------- 공개 함수
-def status(headless: bool = True) -> dict:
+def status(headless: bool = False) -> dict:
     """브랜드 커넥트 로그인 상태. (브라우저가 사용 중이면 다른 작업은 잠시 뒤에)"""
     out = {"ok": False, "logged_in": None, "space": space_id(), "url": space_url(),
            "checked_at": datetime.now().isoformat(timespec="seconds")}
