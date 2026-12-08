@@ -178,6 +178,12 @@ def pick_products(payloads) -> tuple[list[dict], str]:
                     "brand": _text_of(_first(x, ("brandName", "brand", "makerName"))),
                     "mall": _text_of(_first(x, ("mallName", "storeName", "sellerName"))),
                     "image": _text_of(_first(x, IMAGE_KEYS)),
+                    # 어떤 가격 칸이 있는지 그대로 남겨 둡니다(표시·검산용).
+                    "prices": {k: _num(x.get(k)) for k in
+                               ("salePrice", "discountedPrice", "finalPrice", "price",
+                                "originalPrice", "listPrice", "consumerPrice")
+                               if isinstance(x, dict) and x.get(k) is not None},
+                    "raw_keys": sorted(x.keys())[:40] if isinstance(x, dict) else [],
                 })
             if rows:
                 best, best_score, best_from = rows, score, src
@@ -634,9 +640,18 @@ def search(keyword: str, limit: int = 10, headless: bool = False) -> dict:
                 html_path = _save("search.html", page.content())
             except Exception:
                 pass
+            raw_sample = {}
+            for _u, payload in payloads:
+                for items_ in _list_of_dicts(payload):
+                    if any(it.get("productId") for it in items_ if isinstance(it, dict)):
+                        raw_sample = items_[0]
+                        break
+                if raw_sample:
+                    break
             _save("search", {"keyword": keyword, "items": items, "from": source, "url": page.url,
                              "input": sel, "responses": [u for u, _ in payloads],
-                             "sample_html": sample, "html_path": html_path})
+                             "sample_html": sample, "html_path": html_path,
+                             "raw_sample": raw_sample})
             logs.log(f"🔗 브랜드 커넥트 '{keyword}' 검색: {len(items)}개 ({source or '출처 불명'})")
             out = {"ok": bool(items), "keyword": keyword, "url": page.url,
                    "count": len(items), "items": items[:max(1, min(40, limit))],
