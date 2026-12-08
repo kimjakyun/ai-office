@@ -226,6 +226,18 @@ export function jobOutcome(job) {
     out.result = { ok: r.ok, checked_at: r.checked_at, rows: (r.rows || []).slice(0, 20), summary: r.summary };
     return out;
   }
+  if (r.dry_run !== undefined && Array.isArray(r.steps)) {
+    out.kind = 'social';
+    const steps = r.steps.slice(0, 4).map((s) => ({
+      kind: s.kind || '', ok: s.ok !== false, posted: Number(s.posted || 0),
+      targets: Number(s.targets || 0),
+      note: String(s.note || '').slice(0, 200),
+      error: String(s.error || '').slice(0, 200)
+    }));
+    out.result = { ok: r.ok !== false, dry_run: !!r.dry_run, posted: Number(r.posted || 0), at: r.at || '', steps,
+      errors: steps.map((s) => s.error).filter(Boolean) };
+    return out;
+  }
   if (r.targets || r.dry_run !== undefined) {
     out.kind = 'social';
     out.result = pick(r, ['ok', 'dry_run', 'posted', 'targets', 'errors', 'note']);

@@ -597,12 +597,19 @@ async function runSocial(dry, btn) {
     label: dry ? '블로그 소통 미리보기' : '블로그 소통 실행', outSel: '#pcSocialOut', btn,
     render: (oc) => {
       const r = oc.result || {};
+      const steps = Array.isArray(r.steps) ? r.steps : [];
+      const label = { reply_my: '내 글 대댓글', neighbor_comment: '이웃 댓글', add_neighbor: '이웃 신청' };
       const errs = Array.isArray(r.errors) ? r.errors : [];
-      const n = Array.isArray(r.targets) ? r.targets.length : Number(r.targets || 0);
-      if (r.dry_run) {
-        return `<div class="notice mt10"><span>👀</span><span><b>미리보기 — 실제로 누르지 않았습니다</b><br>대상 ${fmtNum(n)}곳 · ${esc(r.note || '누르면 실제 댓글이 달립니다.')}</span></div>`;
+      const targetAll = steps.reduce((a, s) => a + (s.targets || 0), 0);
+      const rows = steps.map((s) => `<div class="pc-job"><span class="pc-chip ${s.ok ? 'on' : 'bad'}">${s.ok ? '완료' : '실패'}</span>
+        <span class="pc-job-t">${esc(label[s.kind] || s.kind || '작업')}${r.dry_run ? ` · 대상 ${fmtNum(s.targets || 0)}곳` : ` · 남김 ${fmtNum(s.posted || 0)} / 대상 ${fmtNum(s.targets || 0)}`}</span></div>`).join('');
+      if (!steps.length) {
+        return `<div class="notice mt10"><span>🤝</span><span>${esc(r.note || '노트북이 결과를 보내지 않았습니다.')}</span></div>`;
       }
-      return `<div class="notice ${r.ok === false ? 'bad' : 'good'} mt10"><span>✅</span><span><b>${r.ok === false ? '일부 실패' : '실행했습니다'}</b><br>남긴 곳 ${fmtNum(r.posted || 0)} · 대상 ${fmtNum(n)}${errs.length ? `<br><span class="tiny">오류 ${errs.length}: ${esc(String(errs[0]).slice(0, 160))}</span>` : ''}</span></div>`;
+      if (r.dry_run) {
+        return `<div class="notice mt10"><span>👀</span><span><b>미리보기 — 실제로 누르지 않았습니다</b><br>대상 ${fmtNum(targetAll)}곳</span></div>${rows}`;
+      }
+      return `<div class="notice ${r.ok === false ? 'bad' : 'good'} mt10"><span>✅</span><span><b>${r.ok === false ? '일부 실패' : '실행했습니다'}</b><br>남긴 곳 ${fmtNum(r.posted || 0)} · 대상 ${fmtNum(targetAll)}${errs.length ? `<br><span class="tiny">오류: ${esc(String(errs[0]).slice(0, 160))}</span>` : ''}</span></div>${rows}`;
     }
   });
   renderSocial();
