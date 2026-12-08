@@ -401,6 +401,28 @@ def inspect(clicks=None, click_text: str = "", url: str = "", headless: bool = F
 
 
 # ------------------------------------------------------------------ 수정
+def _save_click(page, save_texts) -> str:
+    """저장 버튼을 글자로 찾아 누릅니다. 비활성이면 잠깐 기다렸다 한 번 더 봅니다."""
+    for text in save_texts or SAVE_TEXTS:
+        token = text if str(text).startswith(("css:", "text:")) else f"text:{text}"
+        for attempt in range(3):
+            loc = _locate(page, token)
+            if loc is None:
+                break
+            try:
+                if loc.get_attribute("disabled") is not None:
+                    time.sleep(1.5)
+                    continue
+                label = ((loc.inner_text(timeout=1500) or "").strip())[:20]
+                loc.click(timeout=8000)
+                logs.log(f"💾 숨고 '{label or text}' 눌렀습니다.")
+                return label or str(text)
+            except Exception as e:
+                logs.log(f"숨고 저장 클릭 실패('{text}'): {e}", level="warn")
+                time.sleep(1.0)
+    return ""
+
+
 def update(payload: dict) -> dict:
     """payload 의 동작만 순서대로 수행하고, 저장 뒤 실제 값으로 확인합니다.
 
@@ -445,7 +467,19 @@ def update(payload: dict) -> dict:
         for act in actions:
             rec = {"action": act}
             try:
-                if "click" in act:
+                if "goto" in act:
+                    browser.goto(page, act["goto"])
+                    time.sleep(2.5)
+                    rec["ok"] = True
+                    rec["url"] = page.url
+                elif "save" in act:
+                    texts = act["save"] if isinstance(act["save"], list) else [act["save"]]
+                    rec["clicked"] = _save_click(page, texts)
+                    rec["ok"] = bool(rec["clicked"])
+                    if rec["clicked"]:
+                        result.setdefault("saves", []).append(rec["clicked"])
+                    time.sleep(2.5)
+                elif "click" in act:
                     rec["clicked"] = _click(page, act["click"])
                     rec["ok"] = bool(rec["clicked"])
                 elif "wait" in act:
@@ -492,28 +526,14 @@ def update(payload: dict) -> dict:
             result["done"].append(rec)
             result["screenshots"].append(_shot(page, "동작"))
 
-        # 저장
+        # 마지막 저장(동작 안에서 저장하지 않았을 때)
         saved_by = ""
-        for text in save_texts:
-            loc = _locate(page, text if text.startswith(("css:", "text:")) else f"text:{text}")
-            if loc is None:
-                continue
-            try:
-                disabled = loc.get_attribute("disabled")
-                if disabled is not None:
-                    time.sleep(1.5)
-                    disabled = loc.get_attribute("disabled")
-                if disabled is not None:
-                    logs.log(f"숨고: '{text}' 버튼이 아직 비활성입니다.", level="warn")
-                    continue
-                lbl = ((loc.inner_text(timeout=1500) or "").strip())[:20]
-                loc.click(timeout=8000)
-                saved_by = lbl or text
-                break
-            except Exception as e:
-                logs.log(f"숨고 저장 버튼 클릭 실패('{text}'): {e}", level="warn")
-        result["saved"] = bool(saved_by)
-        result["saved_by"] = saved_by
+        if not any("save" in a for a in actions):
+            saved_by = _save_click(page, save_texts)
+        if saved_by:
+            result.setdefault("saves", []).append(saved_by)
+        result["saved"] = bool(result.get("saves"))
+        result["saved_by"] = ", ".join(result.get("saves") or [])
         if saved_by:
             logs.log(f"💾 숨고 '{saved_by}' 눌렀습니다.")
         time.sleep(2.5)

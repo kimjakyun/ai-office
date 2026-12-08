@@ -1,8 +1,8 @@
 {
-  "version": "2.5.3",
+  "version": "2.5.4",
   "released": "2026-12-08",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
-    "숨고 화면 작업 실행기(soomgo_exec) — 실행할 때마다 모듈을 새로 읽어 재시작 없이 반영"
+    "숨고 수정 동작에 화면 이동(goto)·중간 저장(save) 추가 — 한 화면에서 여러 항목을 차례로 고칠 수 있게"
   ]
 }
