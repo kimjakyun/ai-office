@@ -628,9 +628,10 @@ async function showSoomgo(btn) {
   setBusy(true, btn, '숨고');
   try {
     const s = await call('/api/soomgo/status', { timeout: 12000 });
-    out('#pcQuickOut', `<div class="notice mt10"><span>🏷️</span><span><b>숨고 ${esc(s.kind || '상태')}</b><br>
+    const profile = s.profile || 'https://soomgo.com/profile/users/19067175';
+    out('#pcQuickOut', `<div class="notice mt10"><span>🏷️</span><span><b>숨고 최근 점검</b><br>
       ${esc(s.message || s.note || '기록을 읽었습니다.')}${s.at ? ` <span class="tiny muted">· ${esc(s.at)}</span>` : ''}
-      ${s.profile ? `<br><a href="${esc(s.profile)}" target="_blank" rel="noopener">공개 프로필 열기</a>` : ''}</span></div>`);
+      <br><a href="${esc(profile)}" target="_blank" rel="noopener">공개 프로필 열기</a></span></div>`);
   } catch (err) { toast(errText(err), 3000); }
   finally { setBusy(false, btn); }
 }
@@ -659,7 +660,7 @@ async function runBcSearch(btn) {
       return `<div class="mt10"><div class="tiny muted mb6">“${esc(r.keyword || keyword)}” ${fmtNum(r.count || items.length)}개</div>
         ${items.map((p) => `<div class="pc-prod"><b>${esc(p.name || '')}</b>
           <span class="pc-prod-p">${p.price ? `${fmtNum(p.price)}원` : ''}</span>
-          <span class="tiny muted">${p.commission_rate ? `수수료 ${p.commission_rate}% · 예상 ${fmtNum(p.profit || 0)}원` : ''}</span></div>`).join('')}</div>`;
+          <span class="tiny muted">${p.commission_rate ? `수수료 ${p.commission_rate}%` : ''}${p.expected_profit ? ` · 예상 ${fmtNum(p.expected_profit)}원` : ''}</span></div>`).join('')}</div>`;
     }
   });
 }
@@ -673,7 +674,7 @@ async function runMonitor(btn) {
       const bad = rows.filter((x) => x.status && x.status !== '정상').length;
       return `<div class="mt10"><div class="tiny muted mb6">${rows.length}곳 확인 · 정상 ${rows.length - bad} · 주의 ${bad}</div>
         ${rows.slice(0, 16).map((x) => `<div class="pc-job"><span class="pc-chip ${x.status === '정상' ? 'on' : 'bad'}">${esc(x.status || '')}</span>
-          <span class="pc-job-t">${esc(x.name || '')}<div class="tiny muted">${esc(String(x.note || '').slice(0, 70))}</div></span></div>`).join('')}</div>`;
+          <span class="pc-job-t">${esc(x.name || '')}<div class="tiny muted">${esc(String(x.detail || x.note || '').slice(0, 70))}</div></span></div>`).join('')}</div>`;
     }
   });
 }
