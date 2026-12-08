@@ -15,7 +15,7 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.5.8",
+    "version": "2.5.9",
     "now": "2026-12-08 (화) 17:05",
     "preview": True,
     "login": {
@@ -250,6 +250,22 @@ DEMO = {
                   "path": "data/video_analysis/20261208-165705_조회수-멈추는-이유"},
         "markdown": "# 영상 분석 — 조회수 나오다가 갑자기 멈추는 진짜 이유\n\n(미리보기 예시)",
         "copy_prompt": "유튜브 영상 하나 분석해서 우리 채널에 적용할 점을 정리해 줘.",
+    },
+    "blog_social": {
+        "total": {"replied": 14, "commented": 9, "neighbors": 7},
+        "today": {"reply_my": 2, "neighbor_comment": 1, "add_neighbor": 0},
+        "caps": {"safe": {"reply_my": 15, "neighbor_comment": 8, "add_neighbor": 8},
+                 "daily": {"reply_my": 20, "neighbor_comment": 12, "add_neighbor": 15},
+                 "defaults": {"reply_my": 10, "neighbor_comment": 5, "add_neighbor": 5},
+                 "delay": [4, 9]},
+        "history_path": r"data\blog_social_history.json",
+        "recent": [
+            {"kind": "대댓글", "at": "2026-12-08T09:12:00", "who": "은비쓰",
+             "text": "넵, 지금 의뢰하시면 비수기 가격으로 진행합니다.", "post": "세종 새나루 에어컨청소 기록"},
+            {"kind": "이웃 댓글", "at": "2026-12-08T09:20:00", "who": "ef9471",
+             "text": "룸이라 조용히 먹기 좋았겠네요. 코스 구성도 알차 보입니다.", "post": "대구 수성못 맛집 후기"},
+        ],
+        "runs": [],
     },
     "deal_list": [
         {"id": "뽐뿌게시판:754461", "source": "뽐뿌게시판", "mall": "11번가",

@@ -46,6 +46,17 @@ DEFAULTS = {
         "default_category_id": "22",
     },
     "limits": {"blog_per_day": 1, "place_per_day": 1},
+    # 블로그 이웃 소통(대댓글·이웃 댓글·이웃하기). 실제 상한은 모듈의 SAFE_CAPS 가 한 번 더 자릅니다.
+    "blog_social": {
+        "reply_limit": 10,
+        "reply_posts": 12,
+        "neighbor_comment_limit": 5,
+        "add_neighbor_limit": 3,
+        "keywords": ["대전", "유성구", "세종", "에어컨청소", "청소"],
+        "mutual": False,
+        "greeting": "",
+        "max_age_days": 2,
+    },
     # 제휴(파트너스) 수익 설정. 키는 이 PC의 config.json 에만 저장됩니다.
     "affiliate": {
         "coupang_access_key": "",
@@ -71,6 +82,7 @@ DEFAULTS = {
         "thumbnail": True,
         "shorts_build": False,
         "benefit_apply": False,
+        "blog_social": False,
     },
     "routine": {"enabled": False, "start_time": "05:00"},
 }

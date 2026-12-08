@@ -34,6 +34,7 @@ from modules import (
     monitor,
     naver_adpost,
     naver_blog,
+    naver_blog_social,
     naver_clip,
     naver_login,
     naver_place,
@@ -194,6 +195,15 @@ def _require(form: dict, *keys):
         raise HTTPException(400, f"입력이 비었습니다: {', '.join(missing)}")
 
 
+def _safe_social_status() -> dict:
+    """화면용 이웃 소통 요약 — 이력 파일이 깨져도 화면은 뜨게 합니다."""
+    try:
+        return naver_blog_social.status()
+    except Exception as e:
+        logs.log(f"이웃 소통 이력을 읽지 못했습니다: {e}", level="warn")
+        return {"total": {}, "today": {}, "caps": {}, "recent": [], "runs": []}
+
+
 # ---------------------------------------------------------------- 화면
 @app.get("/")
 def index():
@@ -249,6 +259,7 @@ def state(request: Request):
         "link_recent": link_analyzer.recent(6),
         "video_recent": video_analyzer.recent(6),
         "video_last": LAST.get("video"),
+        "blog_social": _safe_social_status(),
         "hotdeal": {"manual": hotdeal_finder.manual_deals()[:10],
                     "affiliate_ready": bool((cfg.get("affiliate") or {}).get("coupang_access_key") and
                                             (cfg.get("affiliate") or {}).get("coupang_secret_key")),
@@ -412,6 +423,129 @@ def blog_run(req: BlogRun):
         LAST["blog"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
         return res
     return {"job_id": start_job("blog", "네이버 블로그", run)}
+
+
+# ---------------------------------------------------------------- 블로그 이웃 소통
+class SocialReplyReq(BaseModel):
+    limit: int = 10
+    max_posts: int = 12
+    dry_run: bool = True
+    blog_id: str = ""
+
+
+class SocialNeighborReq(BaseModel):
+    limit: int = 5
+    dry_run: bool = True
+    blog_id: str = ""
+    max_age_days: int = 2
+
+
+class SocialAddReq(BaseModel):
+    keywords: list[str] = []
+    limit: int = 3
+    dry_run: bool = True
+    mutual: bool = False
+    greeting: str = ""
+    blog_id: str = ""
+
+
+class SocialRunAll(BaseModel):
+    reply: int = 10
+    neighbor: int = 5
+    add: int = 3
+    dry_run: bool = True
+    keywords: list[str] = []
+    mutual: bool = False
+    greeting: str = ""
+
+
+def _social_remember(kind: str, res: dict) -> dict:
+    LAST[kind] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                  "result": {"ok": res.get("ok"), "dry_run": res.get("dry_run"),
+                             "posted": res.get("posted", 0), "targets": len(res.get("targets") or []),
+                             "errors": res.get("errors", []), "note": res.get("note", "")}}
+    return res
+
+
+@app.get("/api/blog/social/status")
+def blog_social_status():
+    return naver_blog_social.status()
+
+
+@app.get("/api/blog/social/history")
+def blog_social_history():
+    data = naver_blog_social.load_history()
+    return {"counts": {"replied": len(data.get("replied") or {}),
+                       "commented": len(data.get("commented") or {}),
+                       "neighbors": len(data.get("neighbors") or {})},
+            "today": naver_blog_social.status().get("today"),
+            "replied": list((data.get("replied") or {}).items())[-30:],
+            "commented": list((data.get("commented") or {}).items())[-30:],
+            "neighbors": list((data.get("neighbors") or {}).items())[-30:],
+            "runs": (data.get("runs") or [])[-10:]}
+
+
+@app.post("/api/blog/social/reply-my")
+def blog_social_reply(req: SocialReplyReq):
+    cfg = config.load_config()
+    limits = cfg.get("blog_social") or {}
+    limit = req.limit if req.limit else int(limits.get("reply_limit", 10))
+    posts = req.max_posts if req.max_posts else int(limits.get("reply_posts", 12))
+
+    def run():
+        res = naver_blog_social.reply_my_comments(limit=limit, max_posts=posts,
+                                                  dry_run=req.dry_run, blog_id=req.blog_id)
+        return _social_remember("blog_social_reply", res)
+    title = "블로그 대댓글 " + ("미리보기" if req.dry_run else "달기")
+    return {"job_id": start_job("blog_social", title, run)}
+
+
+@app.post("/api/blog/social/neighbor-comment")
+def blog_social_neighbor_comment(req: SocialNeighborReq):
+    cfg = config.load_config()
+    limits = cfg.get("blog_social") or {}
+    limit = req.limit if req.limit else int(limits.get("neighbor_comment_limit", 5))
+
+    def run():
+        res = naver_blog_social.comment_neighbor_posts(
+            limit=limit, dry_run=req.dry_run, blog_id=req.blog_id,
+            max_age_days=req.max_age_days or int(limits.get("max_age_days", 2)))
+        return _social_remember("blog_social_neighbor", res)
+    title = "이웃 새글 댓글 " + ("미리보기" if req.dry_run else "달기")
+    return {"job_id": start_job("blog_social", title, run)}
+
+
+@app.post("/api/blog/social/add-neighbor")
+def blog_social_add_neighbor(req: SocialAddReq):
+    cfg = config.load_config()
+    limits = cfg.get("blog_social") or {}
+    limit = req.limit if req.limit else int(limits.get("add_neighbor_limit", 3))
+    keywords = req.keywords or list(limits.get("keywords") or [])
+
+    def run():
+        res = naver_blog_social.add_neighbors(keywords=keywords, limit=limit, dry_run=req.dry_run,
+                                              mutual=req.mutual, greeting=req.greeting or "",
+                                              blog_id=req.blog_id)
+        return _social_remember("blog_social_add", res)
+    title = "키워드 이웃하기 " + ("미리보기" if req.dry_run else "신청")
+    return {"job_id": start_job("blog_social", title, run)}
+
+
+@app.post("/api/blog/social/run-all")
+def blog_social_run_all(req: SocialRunAll):
+    cfg = config.load_config()
+    limits = cfg.get("blog_social") or {}
+    keywords = req.keywords or list(limits.get("keywords") or [])
+
+    def run():
+        res = naver_blog_social.run_all(reply=req.reply or int(limits.get("reply_limit", 10)),
+                                        neighbor=req.neighbor or int(limits.get("neighbor_comment_limit", 5)),
+                                        add=req.add if req.add is not None else int(limits.get("add_neighbor_limit", 3)),
+                                        dry_run=req.dry_run, keywords=keywords,
+                                        mutual=req.mutual, greeting=req.greeting or "")
+        return _social_remember("blog_social_all", res)
+    title = "블로그 소통 한 번에 " + ("미리보기" if req.dry_run else "실행")
+    return {"job_id": start_job("blog_social", title, run)}
 
 
 # ---------------------------------------------------------------- 플레이스
@@ -796,6 +930,18 @@ def execute_item(item_id: str, mode: str = "auto"):
         if not (form.get("video_id") and form.get("text")):
             raise ValueError("댓글을 달 영상 ID와 문구가 없습니다.")
         result = youtube_api.add_comment(form.get("account", ""), form["video_id"], form["text"])
+    elif item_id == "blog_social":
+        sc = (ui_state().get("blog_social_form") or {})
+        limits = cfg.get("blog_social") or {}
+        result = naver_blog_social.run_all(
+            reply=int(sc.get("reply") or limits.get("reply_limit", 10)),
+            neighbor=int(sc.get("neighbor") or limits.get("neighbor_comment_limit", 5)),
+            add=int(sc.get("add") if sc.get("add") is not None else limits.get("add_neighbor_limit", 3)),
+            dry_run=False,          # 루틴/실행 버튼은 사장님이 직접 누른 것이므로 실제로 답니다.
+            keywords=sc.get("keywords") or limits.get("keywords"),
+            mutual=bool(sc.get("mutual")),
+            greeting=sc.get("greeting", ""),
+        )
 
     LAST[item_id] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": result}
     return result

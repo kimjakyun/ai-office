@@ -183,6 +183,78 @@ def generate_thread_post(topic: str, keywords: str = "") -> dict:
     return data
 
 
+SOCIAL_SYSTEM = (
+    "당신은 대전·세종 에어컨·냉난방기 분해세척 업체 '반짝반짝홈케어' 사장님이 블로그에 직접 남기는 댓글을 대신 씁니다. "
+    "실제 사람이 짧게 남기는 말투로 씁니다. '좋은 글 잘 봤습니다', '포스팅 잘 보고 갑니다' 같은 뻔한 인사는 쓰지 않습니다. "
+    "가게 홍보·전화번호·링크·가격 안내는 넣지 않습니다. 이모지는 쓰지 않거나 한 개까지만 씁니다."
+)
+
+
+def _short_social(raw: str, max_len: int) -> str:
+    """AI가 준 댓글을 한두 문장짜리 한 줄로 다듬습니다."""
+    text = (raw or "").strip()
+    text = re.sub(r"^```[a-zA-Z]*\n?|\n?```$", "", text).strip()
+    text = text.strip('"').strip("'").strip()
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"[\r\n\t]+", " ", text)
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    if len(text) > max_len:
+        cut = text[:max_len]
+        idx = max(cut.rfind("다."), cut.rfind("요."), cut.rfind("죠."), cut.rfind(". "))
+        text = cut[:idx + 2].strip() if idx > max_len * 0.5 else cut.rstrip() + "…"
+    return text
+
+
+def generate_comment_reply(post_title: str, post_excerpt: str, comment_text: str,
+                           commenter: str = "") -> str:
+    """내 글에 달린 댓글에 사장님이 다는 대댓글(한두 문장)."""
+    comment_text = (comment_text or "").strip()
+    if not comment_text:
+        raise ValueError("대댓글을 달 댓글 내용이 없습니다.")
+    prompt = f"""내 블로그 글
+제목: {post_title or "(제목 없음)"}
+본문 요약: {(post_excerpt or "(본문을 읽지 못함)")[:700]}
+
+이 글에 {commenter or "독자"} 님이 남긴 댓글:
+\"{comment_text[:300]}\"
+
+이 댓글에 사장님이 직접 답글을 답니다.
+- 질문이면 그 질문에 실제로 답합니다(모르는 수치·일정은 지어내지 않고 '확인해서 알려드리겠다' 정도로).
+- 칭찬·후기면 그 사람이 짚은 부분을 그대로 언급하며 짧게 고마움을 전합니다.
+- 한두 문장, 100자 안팎. 반말 아닌 친근한 존댓말(예: '~네요', '~드릴게요').
+- 인사말로 시작하지 말고 바로 본론. 따옴표·해시태그·링크·전화번호 없이 답변 문장만."""
+    return _short_social(call_llm(prompt, system=SOCIAL_SYSTEM, temperature=0.85), 140)
+
+
+def generate_neighbor_comment(post_title: str, post_excerpt: str, author: str = "") -> str:
+    """이웃 블로거의 글에 다는 댓글(한두 문장, 글 내용을 구체적으로 짚기)."""
+    prompt = f"""이웃 블로거의 글
+제목: {post_title or "(제목 없음)"}
+본문: {(post_excerpt or "")[:900]}
+
+이 글에 댓글을 남깁니다.
+- 글에서 실제로 나온 소재(장소·메뉴·숫자·상황·느낌) 하나를 콕 집어 언급합니다.
+- 그 글을 읽고 든 생각이나 내 경험을 한 줄 덧붙입니다.
+- '잘 봤습니다', '좋은 정보 감사합니다' 같은 뻔한 인사 금지.
+- 1~2문장, 80자 안팎. 상대를 '님'으로 부르지 말고 문장으로만.
+- 우리 가게 이름·전화번호·홍보·링크는 절대 넣지 않습니다. 따옴표 없이 문장만."""
+    return _short_social(call_llm(prompt, system=SOCIAL_SYSTEM, temperature=0.9), 110)
+
+
+def generate_neighbor_greeting(blog: str = "", title: str = "", mutual: bool = False) -> str:
+    """이웃/서로이웃 신청할 때 넣는 한 줄 인사말."""
+    prompt = f"""네이버 블로그 이웃 신청 인사말을 한 줄 씁니다.
+상대 블로그 아이디: {blog or "(모름)"}
+최근 글 제목: {title or "(모름)"}
+신청 종류: {"서로이웃" if mutual else "이웃"}
+
+- 40~70자, 한 문장 또는 두 문장.
+- 반짝반짝홈케어(대전·세종 에어컨청소) 사장님이 같은 지역에서 활동하며 인사하는 느낌.
+- 영업·홍보 문구, 전화번호, 링크, '맞이웃 부탁' 같은 상투적 부탁은 넣지 않습니다.
+- 따옴표 없이 인사말 문장만."""
+    return _short_social(call_llm(prompt, system=SOCIAL_SYSTEM, temperature=0.7), 100)
+
+
 def test_connection() -> dict:
     try:
         answer = call_llm("'연결 확인'이라고만 답하세요.", temperature=0)

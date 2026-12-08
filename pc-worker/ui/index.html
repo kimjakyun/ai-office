@@ -166,6 +166,7 @@
   <nav class="tabs" id="tabs">
     <button class="tab active" data-tab="routine">하루 루틴</button>
     <button class="tab" data-tab="blog">블로그</button>
+    <button class="tab" data-tab="blogsocial">블로그 소통</button>
     <button class="tab" data-tab="place">플레이스</button>
     <button class="tab" data-tab="clip">클립</button>
     <button class="tab" data-tab="youtube">유튜브</button>
@@ -192,7 +193,7 @@
         </div>
       </div>
       <p class="muted" style="margin:4px 0 10px">이 프로그램이 하는 일: 네이버 블로그·새소식·클립, 티스토리, 유튜브 10채널, 인스타·틱톡,
-        애드포스트 확인, 노출 점검·키워드 리서치·썸네일·영상 조립까지 — 하루 루틴 15개를 이 노트북에서 처리합니다.</p>
+        애드포스트 확인, 노출 점검·키워드 리서치·썸네일·영상 조립까지 — 하루 루틴 16개를 이 노트북에서 처리합니다.</p>
       <div class="counts-row" id="routineCounts" style="margin:12px 0 6px"></div>
       <div class="muted small" id="routineSummaryNote"></div>
       <div class="rlist" id="routineList"></div>
@@ -241,6 +242,82 @@
         <button class="btn" onclick="blogRun('manual')">발행 화면 열고 마지막만 내가</button>
       </div>
       <div class="muted small" id="blogLast" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ================= 블로그 소통 ================= -->
+  <section class="pane" id="pane-blogsocial">
+    <div class="card">
+      <h2>네이버 블로그 이웃 소통</h2>
+      <p class="muted">내 글에 달린 손님 댓글에는 <b>AI 대댓글</b>, 이웃 새글에는 <b>공감 + 글 내용을 짚는 댓글</b>,
+        키워드 검색으로는 <b>이웃·서로이웃 신청</b>까지 합니다. 기본은 <b>미리보기</b>이고, 실제로 달 때는
+        1회·하루 상한과 4~9초 랜덤 대기가 걸립니다(짧은 시간에 몰아 달면 네이버가 제한할 수 있어서입니다).</p>
+      <div class="counts-row" id="socialCounts"></div>
+      <div class="muted small" id="socialCaps" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">① 내 글 댓글 → AI 대댓글</h3>
+      <p class="muted small">최근 글을 읽어 답이 없는 댓글에만 달아요. 내가 쓴 댓글·비밀 댓글·이미 답한 댓글은 건너뜁니다.</p>
+      <div class="grid2">
+        <div class="field"><label>대댓글 수 (최대 15)</label><input type="number" id="socialReplyLimit" value="10" min="1" max="15"></div>
+        <div class="field"><label>확인할 최근 글 수 (1~20)</label><input type="number" id="socialReplyPosts" value="12" min="1" max="20"></div>
+      </div>
+      <div class="btns">
+        <button class="btn" onclick="socialRun('reply', true)">미리보기 (달지 않음)</button>
+        <button class="btn go" onclick="socialRun('reply', false)">실제로 달기</button>
+      </div>
+      <div class="muted small" id="socialReplyNote"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">② 이웃 쌈글 읽고 공감 + 댓글</h3>
+      <p class="muted small">이웃커넥트의 최근 새글(기본 2일 이내)을 읽고, 글 내용을 짚는 댓글을 답니다. 광고·전화번호는 넣지 않습니다.</p>
+      <div class="grid2">
+        <div class="field"><label>댓글 수 (최대 8)</label><input type="number" id="socialNeighborLimit" value="5" min="1" max="8"></div>
+        <div class="field"><label>뒤질 글 (일)</label><input type="number" id="socialMaxAge" value="2" min="1" max="7"></div>
+      </div>
+      <div class="btns">
+        <button class="btn" onclick="socialRun('neighbor', true)">미리보기 (달지 않음)</button>
+        <button class="btn go" onclick="socialRun('neighbor', false)">실제로 달기</button>
+      </div>
+      <div class="muted small" id="socialNeighborNote"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">③ 키워드로 이웃하기</h3>
+      <p class="muted small">키워드로 글을 찾아 이미 이웃이거나 전에 신청한 블로거는 빼고 신청합니다. 인사말을 비우면 AI가 상대 글에 맞춰 한 줄을 씁니다.</p>
+      <div class="grid2">
+        <div class="field"><label>키워드 (쉼표로 구분)</label><input type="text" id="socialKeywords" placeholder="대전, 유성구, 세종, 에어컨청소"></div>
+        <div class="field"><label>신청 수 (최대 8)</label><input type="number" id="socialAddLimit" value="3" min="1" max="8"></div>
+      </div>
+      <div class="field"><label>인사말 (비우면 AI가 생성)</label><input type="text" id="socialGreeting" placeholder="예: 대전에서 에어컨청소 하는 이웃입니다. 잘 부탁드립니다."></div>
+      <label class="muted small" style="display:block;margin:6px 0">
+        <input type="checkbox" id="socialMutual"> 서로이웃으로 신청 (기본은 이웃)
+      </label>
+      <div class="btns">
+        <button class="btn" onclick="socialRun('add', true)">미리보기 (신청 안 함)</button>
+        <button class="btn go" onclick="socialRun('add', false)">실제로 신청하기</button>
+      </div>
+      <div class="muted small" id="socialAddNote"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">한 번에 실행</h3>
+        <label class="muted small"><input type="checkbox" id="socialGhost" checked> 미리보기(달지 않음)</label>
+      </div>
+      <p class="muted small">① 대댓글 → ② 이웃 댓글 → ③ 키워드 이웃하기 순서로 한 번에 실행합니다. 하루 루틴의 16번 항목도 같은 일을 합니다.</p>
+      <div class="btns">
+        <button class="btn primary" onclick="socialRun('all', null)">실행</button>
+        <button class="btn" onclick="socialShowHistory()">처리 이력 보기</button>
+      </div>
+      <div class="muted small" id="socialAllNote"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">최근 결과</h3>
+      <div id="socialResult" class="muted">아직 실행하지 않았습니다. 먼저 [미리보기]로 어떤 댓글이 달릴지 확인해 보세요.</div>
     </div>
   </section>
 
@@ -720,7 +797,7 @@
 <script>
 const PREVIEW = false;
 const DEMO = {
- "version": "2.5.8",
+ "version": "2.5.9",
  "now": "2026-12-08 (화) 17:05",
  "preview": true,
  "login": {
@@ -998,6 +1075,21 @@ const DEMO = {
     }
    },
    {
+    "id": "blog_social",
+    "no": 16,
+    "time": "06:50",
+    "name": "블로그 이웃 소통 (대댓글·이웃 댓글)",
+    "desc": "내 글 댓글에 AI 대댓글, 이웃 새글 읽고 공감+댓글 (1회 실행 = 한 번 누를 때)",
+    "status": "semi",
+    "reason": "내 이름으로 댓글이 달리므로 자동 실행 대신 사장님이 [실행]을 누를 때만 (기본은 미리보기)",
+    "module": "naver_blog_social",
+    "verified": false,
+    "auto_key": "blog_social",
+    "api": "/api/blog/social/run-all",
+    "running": false,
+    "last": null
+   },
+   {
     "id": "shorts",
     "no": 15,
     "time": "07:30",
@@ -1015,11 +1107,11 @@ const DEMO = {
   ],
   "summary": {
    "auto": 9,
-   "semi": 6,
+   "semi": 7,
    "blocked": 0,
    "pending": 0,
-   "total": 15,
-   "unverified": 10
+   "total": 16,
+   "unverified": 11
   },
   "blocked": [
    {
@@ -1634,6 +1726,57 @@ const DEMO = {
   "markdown": "# 영상 분석 — 조회수 나오다가 갑자기 멈추는 진짜 이유\n\n(미리보기 예시)",
   "copy_prompt": "유튜브 영상 하나 분석해서 우리 채널에 적용할 점을 정리해 줘."
  },
+ "blog_social": {
+  "total": {
+   "replied": 14,
+   "commented": 9,
+   "neighbors": 7
+  },
+  "today": {
+   "reply_my": 2,
+   "neighbor_comment": 1,
+   "add_neighbor": 0
+  },
+  "caps": {
+   "safe": {
+    "reply_my": 15,
+    "neighbor_comment": 8,
+    "add_neighbor": 8
+   },
+   "daily": {
+    "reply_my": 20,
+    "neighbor_comment": 12,
+    "add_neighbor": 15
+   },
+   "defaults": {
+    "reply_my": 10,
+    "neighbor_comment": 5,
+    "add_neighbor": 5
+   },
+   "delay": [
+    4,
+    9
+   ]
+  },
+  "history_path": "data\\blog_social_history.json",
+  "recent": [
+   {
+    "kind": "대댓글",
+    "at": "2026-12-08T09:12:00",
+    "who": "은비쓰",
+    "text": "넵, 지금 의뢰하시면 비수기 가격으로 진행합니다.",
+    "post": "세종 새나루 에어컨청소 기록"
+   },
+   {
+    "kind": "이웃 댓글",
+    "at": "2026-12-08T09:20:00",
+    "who": "ef9471",
+    "text": "룸이라 조용히 먹기 좋았겠네요. 코스 구성도 알차 보입니다.",
+    "post": "대구 수성못 맛집 후기"
+   }
+  ],
+  "runs": []
+ },
  "deal_list": [
   {
    "id": "뽐뿌게시판:754461",
@@ -1889,6 +2032,7 @@ function render(){
 
   renderRoutine();
   renderForms();
+  renderBlogSocial();
   renderYoutube();
   renderAdpost();
   renderMonitor();
@@ -1983,6 +2127,146 @@ function renderPaths(){
   const p = S.paths||{};
   $('logPath').textContent = p.log? '로그 폴더: '+p.log : '';
   $('pathInfo').textContent = p.log? `로그 ${p.log} · 결과물 ${p.output}` : '';
+}
+
+/* ---------- 블로그 이웃 소통 ---------- */
+let SOCIAL = null;
+
+function socialNums(id, dflt){
+  const v = parseInt(($(id)&&$(id).value)||'', 10);
+  return isNaN(v) ? dflt : v;
+}
+function socialKeywords(){
+  const raw = ($('socialKeywords')&&$('socialKeywords').value)||'';
+  return raw.split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function renderBlogSocial(){
+  const bs = (S && S.blog_social) || {};
+  const t = bs.today || {}, tot = bs.total || {}, caps = bs.caps || {};
+  $('socialCounts').innerHTML =
+    `<span class="pill">오늘 대댓글 ${t.reply_my||0}</span>`+
+    `<span class="pill">오늘 이웃 댓글 ${t.neighbor_comment||0}</span>`+
+    `<span class="pill">오늘 이웃 신청 ${t.add_neighbor||0}</span>`+
+    `<span class="pill">누적 대댓글 ${tot.replied||0}</span>`+
+    `<span class="pill">누적 이웃 댓글 ${tot.commented||0}</span>`+
+    `<span class="pill">누적 이웃 ${tot.neighbors||0}</span>`;
+  const sc = caps.safe||{}, dc = caps.daily||{}, dl = caps.delay||[4,9];
+  $('socialCaps').textContent =
+    `1회 상한 대댓글 ${sc.reply_my||15} · 이웃 댓글 ${sc.neighbor_comment||8} · 이웃 신청 ${sc.add_neighbor||8}  |  `+
+    `하루 상한 ${dc.reply_my||20} / ${dc.neighbor_comment||12} / ${dc.add_neighbor||15}  |  작업 사이 ${dl[0]}~${dl[1]}초 대기  |  이력 파일 ${bs.history_path||'data/blog_social_history.json'}`;
+  if(SOCIAL) renderSocialResult(SOCIAL);
+}
+
+async function socialRun(kind, dry){
+  if(PREVIEW){ toast('미리보기 화면입니다 — 실제 실행은 노트북에서 합니다.'); return; }
+  const noteMap = {reply:'socialReplyNote', neighbor:'socialNeighborNote', add:'socialAddNote', all:'socialAllNote'};
+  const note = $(noteMap[kind] || 'socialAllNote');
+  const dryRun = (dry===null || dry===undefined) ? !!($('socialGhost')&&$('socialGhost').checked) : !!dry;
+  const common = {mutual: !!($('socialMutual')&&$('socialMutual').checked),
+                  greeting: ($('socialGreeting')&&$('socialGreeting').value.trim())||'',
+                  keywords: socialKeywords()};
+  let path='', body={}, label='';
+  if(kind==='reply'){
+    path='/api/blog/social/reply-my';
+    body={limit:socialNums('socialReplyLimit',10), max_posts:socialNums('socialReplyPosts',12), dry_run:dryRun};
+    label='대댓글';
+  } else if(kind==='neighbor'){
+    path='/api/blog/social/neighbor-comment';
+    body={limit:socialNums('socialNeighborLimit',5), max_age_days:socialNums('socialMaxAge',2), dry_run:dryRun};
+    label='이웃 글 댓글';
+  } else if(kind==='add'){
+    path='/api/blog/social/add-neighbor';
+    body=Object.assign({limit:socialNums('socialAddLimit',3), dry_run:dryRun}, common);
+    label='이웃 신청';
+  } else {
+    path='/api/blog/social/run-all';
+    body=Object.assign({reply:socialNums('socialReplyLimit',10), neighbor:socialNums('socialNeighborLimit',5),
+                        add:socialNums('socialAddLimit',3), dry_run:dryRun}, common);
+    label='블로그 소통';
+  }
+  if(note) note.textContent = `${label} ${dryRun?'미리보기':'실행'} 준비 중… 글을 읽고 AI 댓글을 쓰는 데 1~3분 걸립니다.`;
+  let r = null;
+  try{ r = await post(path, body); }catch(e){ if(note) note.textContent='요청을 보내지 못했습니다.'; return; }
+  if(!r) return;
+  const j = await waitJob(r.job_id, jj=>{ if(note) note.textContent = `${label} ${dryRun?'미리보기':'실행'} 중… (${jj.status==='queued'?'대기':'진행 중'})`; });
+  if(!j){ if(note) note.textContent='작업 상태를 확인하지 못했습니다. 아래 [실행 로그]를 확인해 주세요.'; return; }
+  if(j.status==='error'){ if(note) note.textContent='실패: '+(j.error||''); return; }
+  if(note) note.textContent='';
+  SOCIAL = j.result || null;
+  renderSocialResult(SOCIAL);
+  toast(dryRun ? '미리보기를 만들었습니다. 아래에서 확인하세요.' : '실행을 마쳤습니다. 결과를 확인하세요.');
+  load(false);
+}
+
+function socialResultBlock(kind, res){
+  const t = (res.targets||[]);
+  const badge = res.dry_run ? '<span class="badge semi">미리보기</span>' : '<span class="badge auto">등록</span>';
+  const head = `<div class="row" style="justify-content:space-between;margin:12px 0 4px">
+      <b>${esc(kind)}</b>
+      <span class="muted small">${badge} 대상 ${t.length}건 · 실제 등록 ${res.posted||0}건`+
+      (res.liked!==undefined?` · 공감 ${res.liked}건`:'')+
+      (res.skipped&&res.skipped.length?` · 건너뜀 ${res.skipped.length}`:'')+
+      (res.errors&&res.errors.length?` · 실패 ${res.errors.length}`:'')+`</span>
+    </div>`;
+  if(res.note) return head + `<div class="muted small">${esc(res.note)}</div>`;
+  if(!t.length) return head + '<div class="muted small">새로 처리할 대상이 없습니다.</div>';
+  let rows = '';
+  if(t[0].reply !== undefined){
+    rows = '<table><tr><th>글</th><th>손님 댓글</th><th>AI 대댓글</th><th>결과</th></tr>' +
+      t.map(x=>`<tr><td class="small">${esc((x.post||'').slice(0,28))}</td><td class="small">${esc((x.comment||'').slice(0,60))}</td>`+
+              `<td class="small">${esc(x.reply||'')}</td><td class="small">${x.posted?'등록됨':(x.error?esc(x.error.slice(0,40)):'미리보기')}</td></tr>`).join('') + '</table>';
+  } else if(t[0].comment !== undefined){
+    rows = '<table><tr><th>이웃 글</th><th>블로그</th><th>AI 댓글</th><th>결과</th></tr>' +
+      t.map(x=>`<tr><td class="small">${esc((x.post||'').slice(0,30))}</td><td class="small">${esc(x.blog||'')}</td>`+
+              `<td class="small">${esc(x.comment||'')}</td><td class="small">${x.posted?(x.liked?'댓글+공감':'댓글'):(x.error?esc(x.error.slice(0,30)):'미리보기')}</td></tr>`).join('') + '</table>';
+  } else {
+    rows = '<table><tr><th>블로그</th><th>키워드</th><th>인사말</th><th>결과</th></tr>' +
+      t.map(x=>`<tr><td class="small">${esc(x.blog||'')}</td><td class="small">${esc(x.keyword||'')}</td>`+
+              `<td class="small">${esc(x.greeting||'')}</td><td class="small">${x.added?(x.mutual?'서로이웃 신청':'이웃 신청'):(x.error?esc(x.error.slice(0,30)):'미리보기')}</td></tr>`).join('') + '</table>';
+  }
+  let extra = '';
+  if((res.skipped||[]).length){
+    extra += '<div class="muted small" style="margin-top:6px">건너뜀: ' +
+      res.skipped.slice(0,6).map(s=>esc((s.post||s.blog||s.comment_no||'')+' — '+(s.reason||''))).join(' / ') + '</div>';
+  }
+  if((res.errors||[]).length){
+    extra += '<div class="muted small" style="margin-top:6px">실패: ' +
+      res.errors.slice(0,4).map(e=>esc(String(e).slice(0,120))).join(' / ') + '</div>';
+  }
+  return head + rows + extra;
+}
+
+function renderSocialResult(res){
+  const box = $('socialResult');
+  if(!res){ box.textContent = '결과가 없습니다.'; return; }
+  let html = '';
+  if(res.steps && res.steps.length){
+    const names = {reply_my:'① 내 글 대댓글', neighbor_comment:'② 이웃 새글 댓글', add_neighbor:'③ 키워드 이웃하기'};
+    res.steps.forEach(s=>{
+      html += `<div class="muted small" style="margin-top:8px">${esc(names[s.kind]||s.kind)} — `+
+        (s.error ? '실패: '+esc(s.error) : `대상 ${s.targets||0}건 · 등록 ${s.posted||0}건` + (s.note?' · '+esc(s.note):'')) + '</div>';
+      if(s.targets_detail && s.targets_detail.length) html += socialResultBlock(names[s.kind]||s.kind, {targets:s.targets_detail, posted:s.posted, dry_run:res.dry_run, liked:s.liked, skipped:s.skipped, errors:s.errors});
+    });
+    if(res.posted!==undefined) html += `<div class="muted small" style="margin-top:8px">전체 실제 등록 ${res.posted||0}건 · ${res.dry_run?'미리보기였습니다(달지 않음)':'실제로 달았습니다.'}</div>`;
+    box.innerHTML = html || '<div class="muted">결과가 비었습니다.</div>';
+    return;
+  }
+  const names = {reply_my:'① 내 글 대댓글', neighbor_comment:'② 이웃 새글 댓글', add_neighbor:'③ 키워드 이웃하기'};
+  box.innerHTML = socialResultBlock(names[res.kind]||res.kind||'결과', res);
+}
+
+async function socialShowHistory(){
+  if(PREVIEW){ toast('미리보기 화면입니다.'); return; }
+  let h = null;
+  try{ h = await api('/api/blog/social/history'); }catch(e){ return; }
+  if(!h) return;
+  const box = $('socialResult');
+  const rows = (h.replied||[]).map(([k,v])=>`<tr><td class="small">대댓글</td><td class="small">${esc(v.at||'')}</td><td class="small">${esc(v.author||'')}</td><td class="small">${esc(v.reply||'')}</td></tr>`)
+    .concat((h.commented||[]).map(([k,v])=>`<tr><td class="small">이웃 댓글</td><td class="small">${esc(v.at||'')}</td><td class="small">${esc(v.blog||'')}</td><td class="small">${esc(v.comment||'')}</td></tr>`))
+    .concat((h.neighbors||[]).map(([k,v])=>`<tr><td class="small">이웃 신청</td><td class="small">${esc(v.at||'')}</td><td class="small">${esc(k)}</td><td class="small">${esc(v.greeting||v.status||'')}</td></tr>`));
+  box.innerHTML = `<div class="muted small" style="margin-bottom:6px">처리 이력 — 대댓글 ${(h.counts||{}).replied||0} · 이웃 댓글 ${(h.counts||{}).commented||0} · 이웃 ${(h.counts||{}).neighbors||0}</div>` +
+    (rows.length ? '<table><tr><th>종류</th><th>시각</th><th>대상</th><th>내용</th></tr>'+rows.join('')+'</table>' : '<div class="muted">아직 기록이 없습니다.</div>');
 }
 
 /* ---------- 블로그/플레이스 폼 ---------- */

@@ -1,4 +1,4 @@
-"""하루 루틴 15개 정의.
+"""하루 루틴 16개 정의.
 
 상태 배지 뜻
 - auto  (자동)   : 사람 손 없이 프로그램이 끝까지 실행
@@ -192,6 +192,19 @@ ITEMS = [
         "verified": True,
         "auto_key": "thumbnail",
         "api": "/api/thumbnail",
+    },
+    {
+        "id": "blog_social",
+        "no": 16,
+        "time": "06:50",
+        "name": "블로그 이웃 소통 (대댓글·이웃 댓글)",
+        "desc": "내 글 댓글에 AI 대댓글, 이웃 새글 읽고 공감+댓글 (1회 실행 = 한 번 누를 때)",
+        "status": "semi",
+        "reason": "내 이름으로 댓글이 달리므로 자동 실행 대신 사장님이 [실행]을 누를 때만 (기본은 미리보기)",
+        "module": "naver_blog_social",
+        "verified": False,
+        "auto_key": "blog_social",
+        "api": "/api/blog/social/run-all",
     },
     {
         "id": "shorts",
