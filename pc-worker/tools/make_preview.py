@@ -15,7 +15,7 @@ sys.path.insert(0, BASE)
 from modules import routine  # noqa: E402
 
 DEMO = {
-    "version": "2.3",
+    "version": "2.5",
     "now": "2026-12-07 (월) 22:40",
     "preview": True,
     "login": {
@@ -154,6 +154,14 @@ DEMO = {
               "output": r"C:\Users\사장님\Desktop\pc-worker\output",
               "screenshot": r"C:\Users\사장님\Desktop\pc-worker\logs\screenshots"},
     "plugins": [
+        {"id": "soomgo_profile", "name": "숨고 프로필 점검·수정", "icon": "🧰", "version": "1.0",
+         "description": "숨고(soomgo.com) 고수 프로필을 읽어 오고, 한줄소개·상세설명을 고쳐 저장합니다. 점검은 아무것도 바꾸지 않습니다.",
+         "tab": "", "action_label": "실행", "file": "soomgo_profile.py", "loaded_at": "12-08 11:30",
+         "fields": [{"key": "mode", "label": "모드 (점검 / 수정)", "type": "text", "placeholder": "점검  또는  수정"},
+                    {"key": "headline", "label": "한줄소개 (수정할 때)", "type": "text",
+                     "placeholder": "예: 에어컨 분해세척 전문 · 자격증 2개 보유"},
+                    {"key": "description", "label": "서비스 상세설명 (수정할 때)", "type": "textarea",
+                     "placeholder": "비우면 그대로 둡니다."}]},
         {"id": "sample_memo", "name": "빠른 메모", "icon": "🧩", "version": "1.0",
          "description": "회의·작업 중 떠오른 아이디어를 적어 두면 data/memos.json 에 쌓입니다. 플러그인 예제이기도 합니다.",
          "tab": "", "action_label": "메모 저장", "file": "sample_memo.py", "loaded_at": "12-06 21:40",
@@ -173,7 +181,7 @@ DEMO = {
         "request_is_remote": False,
     },
     "system": {
-        "version": "2.3",
+        "version": "2.5",
         "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
         "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
         "last_update": {"at": "12-07 22:30", "result": {

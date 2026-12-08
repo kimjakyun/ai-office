@@ -40,6 +40,7 @@ from modules import (
     plugin_loader,
     research,
     shorts_factory,
+    soomgo,
     thumbnail,
     threads_publer,
     tiktok_draft,
@@ -961,6 +962,53 @@ def feature_request(req: FeatureReq):
         LAST["feature"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
                            "result": {"id": res.get("id"), "file": res.get("file")}}
     return res
+
+
+# ---------------------------------------------------------------- 숨고 고수 프로필
+class SoomgoInspect(BaseModel):
+    click_text: str = ""        # 관리 화면에서 먼저 눌러 볼 버튼 글자(선택)
+    url: str = ""               # 다른 관리 주소를 열어 볼 때(선택)
+    include_public: bool = True  # 고객에게 보이는 공개 프로필도 같이 읽기
+
+
+class SoomgoUpdate(BaseModel):
+    headline: str = ""          # 한줄소개
+    description: str = ""       # 서비스 상세설명
+    open_first: str = ""        # 편집칸을 열어야 하는 화면이면 그 버튼 글자
+    save: list[str] | None = None
+
+
+@app.get("/api/soomgo/status")
+def soomgo_status():
+    return soomgo.status()
+
+
+@app.post("/api/soomgo/inspect")
+def soomgo_inspect(req: SoomgoInspect | None = None):
+    req = req or SoomgoInspect()
+
+    def run():
+        res = soomgo.inspect_and_remember(click_text=req.click_text, url=req.url,
+                                          include_public=req.include_public)
+        LAST["soomgo"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": {
+            "ok": res.get("ok"), "completion": res.get("completion"),
+            "screenshots": res.get("screenshots")}}
+        return res
+    return {"job_id": start_job("soomgo", "숨고 프로필 점검", run)}
+
+
+@app.post("/api/soomgo/update")
+def soomgo_update(req: SoomgoUpdate):
+    payload = {"headline": req.headline, "description": req.description,
+               "open_first": req.open_first}
+    if req.save:
+        payload["save"] = req.save
+
+    def run():
+        res = soomgo.update_and_remember(payload)
+        LAST["soomgo"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("soomgo", "숨고 프로필 수정", run)}
 
 
 # ---------------------------------------------------------------- 프로그램 업데이트
