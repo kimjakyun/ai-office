@@ -44,6 +44,8 @@ SELECTORS = {
 
 # 등록 직전 확인 창의 '확인' 버튼 글자 (2026-12-08 실측: [취소하기] [소식 등록])
 CONFIRM_TEXTS = ["소식 등록", "등록하기", "확인", "등록", "게시"]
+# 공지 자리(최대 5개)가 가득 찼을 때 뜨는 창 — 기존 공지를 내리지 않고 '나중에'로 넘깁니다.
+NOTICE_FULL_TEXTS = ["나중에 할게요", "나중에할게요", "다음에 할게요"]
 
 PUBLISH_TEXTS = {"등록", "등록하기", "게시", "게시하기", "올리기", "저장", "소식 등록", "새소식 등록"}
 
@@ -232,6 +234,28 @@ def _click_confirm(page) -> str:
     return ""
 
 
+def _click_by_text(page, texts, limit: int = 40) -> str:
+    """보이는 버튼 중 글자가 정확히 일치하는 것을 누릅니다."""
+    for scope in _scopes(page):
+        try:
+            btns = scope.locator("button")
+            n = min(btns.count(), limit)
+        except Exception:
+            continue
+        for i in range(n):
+            try:
+                el = btns.nth(i)
+                if not el.is_visible(timeout=400):
+                    continue
+                txt = " ".join((el.inner_text() or "").split())
+                if txt in texts:
+                    el.click()
+                    return txt
+            except Exception:
+                continue
+    return ""
+
+
 def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> dict:
     if not title.strip() or not body.strip():
         raise ValueError("새소식 제목과 내용을 모두 입력해 주세요.")
@@ -314,6 +338,17 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
             logs.log("⚠️ 등록 확인 창의 버튼을 찾지 못했습니다.", level="warn")
             _snap(page, "새소식_확인창")
 
+        # 공지 자리가 가득 찼다는 창이 뜨면 기존 공지를 건드리지 않고 넘깁니다.
+        skipped_notice = ""
+        for _ in range(3):
+            skipped_notice = _click_by_text(page, NOTICE_FULL_TEXTS)
+            if skipped_notice:
+                logs.log(f"👉 공지 자리(최대 5개)가 가득 차 '{skipped_notice}' 를 눌렀습니다 — "
+                         f"이번 소식은 공지로 올리지 않고 그대로 등록합니다.")
+                time.sleep(1.5)
+                break
+            time.sleep(1)
+
         # 등록 완료 확인: 완료 문구 · 작성 화면 이탈 · 제목칸이 비워짐
         done = False
         url_before = page.url
@@ -344,6 +379,6 @@ def post_news(title: str, body: str, image_paths=None, mode: str = "auto") -> di
             logs.log("⚠️ 등록 버튼은 눌렀지만 완료를 확인하지 못했습니다.", level="warn")
             browser.dump_controls(page)
         result.update({"ok": done, "status": "posted" if done else "publish_unverified", "url": page.url,
-                       "screenshot": shot,
+                       "screenshot": shot, "notice_skipped": skipped_notice,
                        "message": "" if done else "등록 완료를 확인하지 못했습니다."})
         return result
