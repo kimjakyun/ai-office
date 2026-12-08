@@ -81,6 +81,7 @@ _JS_COLLECT = """
     maxlength: (el.getAttribute('maxlength') || '').slice(0, 8),
     value: (('value' in el) ? String(el.value || '') : '').slice(0, 400),
     disabled: !!el.disabled,
+    checked: (('checked' in el) ? !!el.checked : null),
     cls: (typeof el.className === 'string' ? el.className : '').slice(0, 120),
     href: (el.getAttribute('href') || '').slice(0, 200),
   });
@@ -318,6 +319,28 @@ def _fill(loc, text: str) -> bool:
         return False
 
 
+def _check(page, token: str) -> dict:
+    """체크박스를 '켜진 상태'로 맞춥니다(이미 켜져 있으면 누르지 않음)."""
+    loc = _locate(page, token)
+    if loc is None:
+        return {"ok": False, "error": f"항목을 찾지 못했습니다: {token}"}
+    try:
+        state = loc.evaluate(
+            "e => { const i = e.matches('input') ? e : (e.querySelector && e.querySelector('input')) || "
+            "(e.htmlFor ? document.getElementById(e.htmlFor) : null); return i ? !!i.checked : null; }"
+        )
+    except Exception:
+        state = None
+    if state is True:
+        return {"ok": True, "checked": True, "note": "이미 선택됨"}
+    try:
+        loc.click(timeout=6000)
+        time.sleep(0.4)
+        return {"ok": True, "checked": True, "note": "선택함"}
+    except Exception as e:
+        return {"ok": False, "error": f"누르지 못했습니다: {e}"}
+
+
 def _public_read(page) -> dict:
     try:
         browser.goto(page, PROFILE_URL)
@@ -482,6 +505,8 @@ def update(payload: dict) -> dict:
                 elif "click" in act:
                     rec["clicked"] = _click(page, act["click"])
                     rec["ok"] = bool(rec["clicked"])
+                elif "check" in act:
+                    rec.update(_check(page, act["check"]))
                 elif "wait" in act:
                     time.sleep(float(act["wait"]))
                     rec["ok"] = True

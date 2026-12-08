@@ -1,8 +1,8 @@
 {
-  "version": "2.5.4",
+  "version": "2.5.5",
   "released": "2026-12-08",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
-    "숨고 수정 동작에 화면 이동(goto)·중간 저장(save) 추가 — 한 화면에서 여러 항목을 차례로 고칠 수 있게"
+    "숨고 서비스 세부 항목 선택(check) 동작과 체크 상태 읽기 추가"
   ]
 }
