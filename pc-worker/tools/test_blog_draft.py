@@ -81,5 +81,16 @@ class SelectorTest(unittest.TestCase):
         self.assertIn("button:has-text('개별사진')", nb.SELECTORS["photo_individual"])
 
 
+
+class PopupTest(unittest.TestCase):
+    def test_cancel_first(self):
+        # 되돌리기 어려운 선택을 피하려고 '취소'를 먼저 누릅니다.
+        self.assertEqual(nb.POPUP_CLOSE_TEXTS[0], "취소")
+
+    def test_has_dismiss_and_clear(self):
+        self.assertTrue(callable(nb._dismiss_popups))
+        self.assertTrue(callable(nb._clear_body))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

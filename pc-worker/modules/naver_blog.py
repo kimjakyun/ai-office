@@ -43,6 +43,9 @@ SELECTORS = {
     "popup_cancel": ["button:has-text('취소')", ".se-popup-close"],
 }
 
+# 편집기에 뜨는 알림 팝업(임시저장 글 복구 등) — 먼저 닫아야 편집기가 눌립니다.
+POPUP_CLOSE_TEXTS = ("취소", "아니오", "닫기", "확인")
+
 # 본문에서 사진이 들어갈 자리 표시: [사진 1] [사진 2~3] [사진 10~12]
 MARK_RE = re.compile(r"^\s*\[\s*사진\s*([0-9][0-9~\-,\s]*)\s*\]\s*$")
 
@@ -103,6 +106,83 @@ def _fill_body(frame, page, body: str):
     time.sleep(0.3)
     _type_lines(page, body)
     time.sleep(0.5)
+
+
+def _dismiss_popups(page, frame=None, tries: int = 5) -> int:
+    """편집기에 뜨는 알림 팝업(임시저장된 글 복구 등)을 닫습니다.
+
+    되돌리기 어려운 동작이 없도록 '취소/아니오/닫기'를 먼저 누릅니다.
+    """
+    closed = 0
+    for _ in range(tries):
+        acted = False
+        for scope in _scopes(page, frame):
+            try:
+                pop = scope.locator(".se-popup-alert, .se-popup-dim").first
+                if pop.count() == 0:
+                    continue
+            except Exception:
+                continue
+            try:
+                txt = " ".join((pop.inner_text() or "").split())[:120]
+                if txt:
+                    logs.log(f"🪟 팝업: {txt}", level="warn")
+            except Exception:
+                pass
+            for word in POPUP_CLOSE_TEXTS:
+                try:
+                    btn = scope.locator(f".se-popup-alert button:has-text('{word}')").first
+                    if btn.count() > 0 and btn.is_visible(timeout=400):
+                        btn.click()
+                        logs.log(f"🪟 팝업 닫음: '{word}'")
+                        acted = True
+                        break
+                except Exception:
+                    continue
+            if not acted:
+                try:
+                    close = scope.locator(".se-popup-close").first
+                    if close.count() > 0 and close.is_visible(timeout=400):
+                        close.click()
+                        logs.log("🪟 팝업 닫음: X")
+                        acted = True
+                except Exception:
+                    pass
+            if acted:
+                closed += 1
+                time.sleep(1)
+                break
+        if not acted:
+            break
+    return closed
+
+
+def _body_text(frame) -> str:
+    for cand in SELECTORS["body"]:
+        try:
+            loc = frame.locator(cand)
+            if loc.count() > 0:
+                return (loc.nth(0).inner_text() or "").strip()
+        except Exception:
+            continue
+    return ""
+
+
+def _clear_body(frame, page) -> bool:
+    """이미 들어가 있는 본문(자동저장분)을 비웁니다."""
+    if not _body_text(frame):
+        return False
+    loc = browser.try_locator(
+        frame, SELECTORS["body"], "블로그 본문", page=page, timeout=4000,
+        note="TODO(미검증) 블로그 본문 셀렉터",
+    )
+    loc.click()
+    time.sleep(0.3)
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Delete")
+    time.sleep(0.5)
+    logs.log("🧽 편집기에 남아 있던 본문을 비우고 새 글로 시작합니다.")
+    return True
 
 
 def _scopes(page, frame):
@@ -442,18 +522,10 @@ def write_post(title: str, body: str, tags=None, image_paths=None, mode: str = "
         if "nidlogin" in page.url:
             raise browser.NotLoggedIn("네이버 로그인이 필요합니다. [네이버 로그인] 버튼을 먼저 눌러 주세요.")
 
-        # '임시저장된 글 복구' 팝업이 뜨면 닫습니다.
-        try:
-            for sel in SELECTORS["popup_cancel"]:
-                loc = page.locator(sel).first
-                if loc.count() > 0 and loc.is_visible(timeout=1200):
-                    loc.click()
-                    time.sleep(1)
-                    break
-        except Exception:
-            pass
-
         frame = _editor(page)
+        # '임시저장된 글 복구' 같은 알림 팝업이 뜨면 먼저 닫습니다(취소 기본).
+        _dismiss_popups(page, frame)
+        _clear_body(frame, page)
         _fill_title(frame, page, title)
 
         use_interleave = interleave and any(k == "photo" for k, _ in _split_segments(body))
