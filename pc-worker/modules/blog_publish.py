@@ -185,20 +185,47 @@ def _title_text(frame) -> str:
 
 
 def _body_len(frame) -> int:
-    for sel in (".se-component-content .se-text-paragraph", "div.se-text-paragraph",
-                ".se-content [contenteditable='true']"):
+    """본문 글자 수(모든 문단 합). 한 문단만 세지 않도록 합니다."""
+    try:
+        loc = frame.locator("div.se-text-paragraph")
+        n = min(loc.count(), 400)
+        if n:
+            return sum(len(loc.nth(i).inner_text() or "") for i in range(n))
+    except Exception:
+        pass
+    for sel in (".se-component-content .se-text-paragraph", ".se-content [contenteditable='true']"):
         try:
-            loc = frame.locator(sel)
+            loc = frame.locator(sel).first
             if loc.count() > 0:
-                return len(loc.nth(0).inner_text() or "")
+                return len(loc.inner_text() or "")
         except Exception:
             continue
     return 0
 
 
+def _component_stats(frame) -> dict:
+    """본문 구성 요소 수(사진/글상자 등)를 셉니다."""
+    stats = {}
+    try:
+        loc = frame.locator("div.se-component")
+        n = min(loc.count(), 300)
+    except Exception:
+        return stats
+    for i in range(n):
+        try:
+            cls = loc.nth(i).get_attribute("class") or ""
+        except Exception:
+            continue
+        for key in ("se-image", "se-text", "se-video", "se-quotation", "se-oglink", "se-horizontalLine"):
+            if key in cls:
+                stats[key] = stats.get(key, 0) + 1
+                break
+    return stats
+
+
 def _photo_count(frame) -> int:
     try:
-        return frame.locator("img[src*='pstatic'], img[src*='postfiles'], img.se-image").count()
+        return frame.locator("div.se-component.se-image img, img[src*='pstatic'], img[src*='postfiles']").count()
     except Exception:
         return 0
 
@@ -343,6 +370,7 @@ def _pick_draft(page, frame, title, out):
     out["title"] = _title_text(frame)
     out["body_len"] = _body_len(frame)
     out["photos"] = _photo_count(frame)
+    out["components"] = _component_stats(frame)
     out["screenshot_picked"] = _snap(page, "블로그_임시저장_불러옴")
     return bool(clicked)
 
