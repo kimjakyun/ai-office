@@ -113,10 +113,47 @@ def _attach(page, path, out):
         return False
 
 
+def _dismiss_joyride(page, out=None) -> bool:
+    """처음 업로드 화면에 뜨는 안내 투어(react-joyride) 오버레이를 닫습니다."""
+    closed = False
+    for _ in range(4):
+        try:
+            overlay = page.locator("div[data-test-id='overlay'], .react-joyride__overlay")
+            if overlay.count() == 0 or not overlay.first.is_visible():
+                return closed
+        except Exception:
+            return closed
+        clicked = ""
+        for sel in ("#react-joyride-portal button:has-text('확인')",
+                    "#react-joyride-portal button:has-text('완료')",
+                    "#react-joyride-portal button:has-text('다음')",
+                    "#react-joyride-portal button:has-text('닫기')",
+                    "#react-joyride-portal button"):
+            try:
+                loc = page.locator(sel).first
+                if loc.count() > 0 and loc.is_visible():
+                    loc.click()
+                    clicked = sel
+                    break
+            except Exception:
+                continue
+        if not clicked:
+            try:
+                page.keyboard.press("Escape")
+            except Exception:
+                pass
+        time.sleep(1.0)
+        closed = True
+        if out is not None:
+            out.setdefault("joyride", []).append(clicked or "Escape")
+    return closed
+
+
 def _fill_caption(page, caption, out):
-    sels = ["div[contenteditable='true'][data-e2e*='caption']",
-            "div[contenteditable='true'][data-contents='true']", ".public-DraftEditor-content",
-            "div[contenteditable='true']", "textarea"]
+    _dismiss_joyride(page, out)
+    sels = ["div.public-DraftEditor-content", "div[contenteditable='true'][role='combobox']",
+            "div[contenteditable='true'][data-e2e*='caption']", "div[contenteditable='true']",
+            "textarea"]
     for sel in sels:
         try:
             loc = page.locator(sel).first
@@ -124,8 +161,12 @@ def _fill_caption(page, caption, out):
                 continue
             loc.click()
             time.sleep(0.4)
+            page.keyboard.press("Control+A")
+            page.keyboard.press("Delete")
+            time.sleep(0.2)
             page.keyboard.insert_text(caption)
             out["caption_ok"] = sel
+            out["caption_len"] = len(caption)
             return True
         except Exception as e:
             out.setdefault("caption_errors", []).append(f"{sel}: {e}")
@@ -157,6 +198,7 @@ def run_action(action: str = "probe", video_path: str = "", caption: str = "",
 
         out["attached"] = _attach(page, video_path, out)
         time.sleep(10)
+        _dismiss_joyride(page, out)
         if caption:
             out["caption_filled"] = _fill_caption(page, caption, out)
         time.sleep(2)
@@ -167,26 +209,38 @@ def run_action(action: str = "probe", video_path: str = "", caption: str = "",
             out["ok"] = bool(out.get("attached"))
             return out
 
-        clicked = ""
-        for text in ("예약", "Schedule", "게시", "Post", "공개"):
-            try:
-                loc = page.locator(f"button:has-text('{text}')")
-                n = loc.count()
-                for i in range(n):
-                    el = loc.nth(i)
-                    if el.is_visible():
-                        el.click()
-                        clicked = text
-                        logs.log(f"🖱️ 틱톡 [{text}] 누름")
-                        break
-            except Exception:
-                continue
-            if clicked:
-                break
+        clicked = _click_button(page, ("게시",), out)
         out["publish_clicked"] = clicked
-        time.sleep(10)
+        time.sleep(4)
+        # 게시 확인 창이 한 번 더 뜨는 경우
+        confirm = _click_button(page, ("지금 게시", "게시하기", "게시"), out, note="(확인 창)")
+        out["confirm_clicked"] = confirm
+        time.sleep(12)
         out["url_after"] = page.url
         out["page_head_after"] = _text(page, 600)
         out["screenshot_after"] = _snap(page, "틱톡_게시후")
         out["ok"] = bool(clicked)
         return out
+
+
+def _click_button(page, texts, out=None, note: str = ""):
+    for t in texts:
+        try:
+            loc = page.locator(f"button:has-text('{t}')")
+            n = loc.count()
+        except Exception:
+            continue
+        for i in range(n):
+            try:
+                el = loc.nth(i)
+                if not el.is_visible():
+                    continue
+                txt = (el.inner_text() or "").strip()
+                if txt != t and t in ("게시",):   # '초안 저장' 같은 버튼 제외
+                    continue
+                el.click()
+                logs.log(f"🖱️ 틱톡 [{txt or t}] 누름 {note}")
+                return t
+            except Exception:
+                continue
+    return ""

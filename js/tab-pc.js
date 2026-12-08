@@ -166,7 +166,7 @@ function mount() {
         <div class="desc">터널 주소와 열쇠는 이 폰 브라우저에만 저장됩니다 (공개 코드에는 없음)</div>
       </div>
     </div>
-    <details id="pcCfg" open>
+    <details id="pcCfg"{CFG_OPEN}>
       <summary><span class="ic">⚙️</span>주소·열쇠 넣기</summary>
       <div class="pc-sec-body">
         <div class="field">
@@ -205,7 +205,8 @@ function mount() {
 
   <p class="tiny muted" style="text-align:center;margin:14px 0 6px">
     PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.4.0<span id="pcAppVer"></span>
-  </p>`;
+  </p>`
+    .replace('{CFG_OPEN}', hasCfg() ? '' : ' open');
 }
 
 /* ---------------- 이벤트 ---------------- */

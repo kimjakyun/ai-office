@@ -1,8 +1,9 @@
 {
-  "version": "2.7.0",
+  "version": "2.6.21",
   "released": "2026-12-09",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
+    "틱톡 웹: 안내 투어 닫고 문구 입력, 게시 확인 창 처리",
     "📲 폰 홈 화면 앱(반짝반짝 PC작업실)에서 이 작업실을 직접 부를 수 있게 CORS 허용(사장님 사이트·로컬 화면만, 열쇠는 그대로 필요)",
     "🔒 허용 출처는 modules/cors_allow.py — PCW_CORS_ORIGINS 환경 변수로 바꿀 수 있음",
     "🧰 tools/build_zip.py — 배포용 zip 을 같은 규칙으로 다시 만드는 스크립트 추가"
