@@ -348,7 +348,7 @@ def _pick_draft(page, frame, title, out):
 
 
 def _open_publish_popup(page, frame, out):
-    btn = _topmost(page, frame, ["button:has-text('발행')", "a:has-text('발행')"])
+    btn = _topmost(page, frame, ["button.publish_btn__v_kS9", "button:has-text('발행')", "a:has-text('발행')"])
     if btn is None:
         out["error"] = "상단 [발행] 버튼을 찾지 못했습니다."
         out["screenshot"] = _snap(page, "블로그_발행_버튼없음")
@@ -361,7 +361,7 @@ def _open_publish_popup(page, frame, out):
     inp, sel = _find_tag_input(page, frame)
     out["tag_input"] = sel
     out["screenshot_popup"] = _snap(page, "블로그_발행_설정창")
-    return True
+    return inp is not None or bool(out["popup_buttons"])
 
 
 def _fill_tags(page, frame, tags, out):
@@ -391,7 +391,10 @@ def _fill_tags(page, frame, tags, out):
 def _final_publish(page, frame, out, before_url) -> bool:
     clicked = ""
     for scope in _scopes(page, frame):
-        for sel in (".se-popup button:has-text('발행')", "[role='dialog'] button:has-text('발행')",
+        for sel in ("button.confirm_btn__byZZW",
+                    "button[class*='confirm_btn']:has-text('발행')",
+                    ".se-popup button:has-text('발행')",
+                    "[role='dialog'] button:has-text('발행')",
                     "button:has-text('발행')"):
             try:
                 loc = scope.locator(sel)
@@ -480,7 +483,22 @@ def run_action(action: str = "probe", title: str = "", tags=None, headless: bool
             if not _open_publish_popup(page, frame, out):
                 return out
             if action == "publish_dry":
-                out["closed_with"] = _click_text_in_dialogs(page, frame, ("취소", "닫기"), "(발행 설정 닫기)")
+                out["tags_added"] = _fill_tags(page, frame, tags, out)   # 태그가 들어가는지까지 확인
+                out["screenshot_tags"] = _snap(page, "블로그_발행_태그")
+                closed = ""
+                for scope in _scopes(page, frame):
+                    for sel in ("button.publish_fold_btn__SE02d", "button:has-text('발행 설정 닫기')"):
+                        try:
+                            loc = scope.locator(sel).first
+                            if loc.count() > 0 and loc.is_visible():
+                                loc.click()
+                                closed = sel
+                                break
+                        except Exception:
+                            continue
+                    if closed:
+                        break
+                out["closed_with"] = closed or _click_text_in_dialogs(page, frame, ("취소", "닫기"), "(발행 설정 닫기)")
                 out["ok"] = bool(out["closed_with"])
                 out["screenshot_dry"] = _snap(page, "블로그_발행_드라이")
                 return out
