@@ -842,6 +842,18 @@
     </div>
 
     <div class="card">
+      <h2>인포크링크 (공개 링크 허브)</h2>
+      <p class="muted small">[🔗 제휴 링크] 탭에서 블록을 추가·수정하려면 인포크 관리자 로그인이 필요합니다.
+        여기에 아이디·비밀번호를 넣어 두면 자동으로 로그인하고, 비워 두면 그때 [로그인 창 열기]로 한 번만 직접 로그인하면 됩니다.
+        비밀번호는 이 PC의 config.json 에만 저장되고 화면에는 가려서 보입니다.</p>
+      <div class="grid2">
+        <div class="field"><label>인포크 아이디</label><input type="text" id="ipUser" placeholder="free816623"></div>
+        <div class="field"><label>비밀번호</label><input type="password" id="ipPass" placeholder="••••"></div>
+      </div>
+      <div class="field"><label>공개 핸들 (link.inpock.co.kr/…)</label><input type="text" id="ipHandleInput" placeholder="free816623"></div>
+    </div>
+
+    <div class="card">
       <h2>자동 실행 스위치</h2>
       <p class="muted small">기본은 모두 꺼짐입니다. 켜면 그 항목만 예약 시각에 자동으로 돕니다. (읽기 작업은 켜 둠)</p>
       <div id="autoSwitches"></div>
@@ -3712,6 +3724,11 @@ function renderSettings(){
   $('affSecret').placeholder = aff.coupang_secret_key? ('저장됨: '+aff.coupang_secret_key) : '••••';
   if(document.activeElement !== $('affKakao')) $('affKakao').value = aff.kakao_openchat||'';
   if(document.activeElement !== $('affDisclosure')) $('affDisclosure').value = aff.disclosure||'';
+  const ip = c.inpock||{};
+  if(document.activeElement !== $('ipUser')) $('ipUser').value = ip.username||'';
+  if(document.activeElement !== $('ipPass')) $('ipPass').value = '';
+  $('ipPass').placeholder = ip.has_password? ('저장됨: '+ip.password) : '••••';
+  if(document.activeElement !== $('ipHandleInput')) $('ipHandleInput').value = ip.handle||'';
 
   const auto = c.auto||{};
   $('autoSwitches').innerHTML = Object.keys(AUTO_LABELS).map(k=>`
@@ -3729,11 +3746,12 @@ async function saveConfig(){
     limits:{blog_per_day:Number($('capBlog').value)||1, place_per_day:Number($('capPlace').value)||1},
     affiliate:{coupang_access_key:$('affAccess').value, coupang_secret_key:$('affSecret').value,
       kakao_openchat:$('affKakao').value, disclosure:$('affDisclosure').value},
+    inpock:{username:$('ipUser').value, password:$('ipPass').value, handle:$('ipHandleInput').value},
     youtube:{client_secret_path:$('ytSecret').value},
     auto
   };
   const r = await post('/api/config', body);
-  if(r){ dirty.settings=false; stamps.settings=''; toast('설정을 저장했습니다.'); $('llmKey').value=''; $('affAccess').value=''; $('affSecret').value=''; load(); }
+  if(r){ dirty.settings=false; stamps.settings=''; toast('설정을 저장했습니다.'); $('llmKey').value=''; $('affAccess').value=''; $('affSecret').value=''; $('ipPass').value=''; load(); }
 }
 async function testLlm(){ const r = await post('/api/llm/test', {}); if(r) toast('AI 연결을 확인하는 중입니다.'); }
 
