@@ -11,7 +11,7 @@
 
 > 미리보기는 디자인과 배지 색을 확인하는 화면입니다. 실제 작업은 이 노트북에서만 돕니다.
 
-## 1-0-0. v2.6.0 에 더해진 것 — 🔗 제휴 링크 (브랜드 커넥트 · 인포크)
+## 1-0-0. v2.6 에 더해진 것 — 🔗 제휴 링크 (브랜드 커넥트 · 인포크)
 
 새 탭 **「🔗 제휴 링크」**. 링크 만들기와 인포크 등록을 한 화면에서 합니다.
 
@@ -26,6 +26,21 @@
   못 찾으면 화면 글자에서 `수수료 7% / 14,900원` 꼴을 한 번 더 훑습니다.
 - **미리보기 기본**: 상품 줄의 [미리보기]는 "누를 수 있다"까지만 확인하고, [링크 발급]을 눌러야 실제로 발급합니다.
 - 로그인이 풀렸거나 네이버가 봇 확인(가상 영수증 퀴즈)을 띄우면 **그 자리에서 멈추고** `logs/screenshots/` 에 캡처를 남깁니다.
+
+**2026-12-08 실측 (셀렉터를 다시 맞출 때 참고)**
+
+| 항목 | 주소 / 선택자 |
+|---|---|
+| 로그인 확인 | `https://brandconnect.naver.com/` → 로그인돼 있으면 `/{스페이스}/affiliate/products` 로 넘어감. (예전 `/{스페이스}` 주소는 이제 "존재하지 않는 페이지") |
+| 상품 찾기 | `/{스페이스}/affiliate/products` · 검색칸 `input[placeholder*='상품명']` |
+| 검색 결과 | 화면 카드 `a[href='/{스페이스}/affiliate/products/{상품id}']` · 통신 JSON `gw-brandconnect.naver.com/affiliate/query/affiliate-products/search-by-query?query=…&limit=100` |
+| 결과 JSON 필드 | `id · productName · salePrice(판매가) · discountedSalePrice(할인가) · discountedRate · commissionRate · promotionCommissionRate · shortenUrl(발급된 링크) · urlCreatedAt` |
+| 상품 상세 | `/{스페이스}/affiliate/products/{상품id}` → `button:has-text('링크 발급')` |
+| 발급 링크 관리 | `/{스페이스}/affiliate/products-link` (표에 상품명·할인가/판매가·수수료·예상 수익·발급일) |
+
+- **검증한 예**: `더클래스 안티포그 김서림방지제 120ml, 1개` — 할인가 11,900원 / 판매가 14,900원 / 수수료 5% / 예상 수익 595원,
+  발급 링크 `https://naver.me/FSvkF9QG` (발급 링크 관리에서 같은 값 확인).
+
 - API: `GET /api/affiliate/naver/status` · `POST /api/affiliate/naver/search` · `POST /api/affiliate/naver/link` · `GET /api/affiliate/naver/links`
 - 점검용: 내부 카드 「제휴 링크 작업(실행)」 에 `{"module":"naver","op":"inspect"}` 를 넣으면
   화면 구조·통신 목록·응답 JSON을 `output/affiliate/` 에 그대로 남깁니다(아무것도 바꾸지 않음).
