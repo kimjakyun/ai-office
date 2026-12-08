@@ -142,14 +142,15 @@ def find_block(number: str = "", link_id: str = "", title: str = "") -> dict | N
 
 # ---------------------------------------------------------------- 로그인 상태
 def _logged_in(page) -> bool:
+    """로그인 화면이 아니고, 관리 화면 글자(로그아웃·베이직 플랜)가 보이면 로그인된 것으로 봅니다."""
     url = (page.url or "").lower()
-    if "/user/login" in url or "login" in url.split("?")[0].rsplit("/", 1)[-1]:
+    if "/user/login" in url or url.rstrip("/").endswith("/login"):
         return False
     try:
         text = page.inner_text("body")[:4000]
     except Exception:
         text = ""
-    return "로그아웃" in text and "블록" in text
+    return ("로그아웃" in text) or ("베이직 플랜" in text) or ("블록 리스트" in text)
 
 
 def status(headless: bool = True) -> dict:

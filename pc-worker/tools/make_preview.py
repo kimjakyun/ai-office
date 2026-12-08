@@ -13,6 +13,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE)
 
 from modules import routine  # noqa: E402
+from modules.version import VERSION  # noqa: E402
 
 DEMO = {
     "version": "2.6.0",
@@ -380,6 +381,7 @@ for _it in routine.ITEMS:
 
 
 def build():
+    DEMO["version"] = VERSION
     src = os.path.join(BASE, "ui", "index.html")
     with open(src, "r", encoding="utf-8") as f:
         html = f.read()
