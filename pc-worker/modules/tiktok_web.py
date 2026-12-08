@@ -79,8 +79,47 @@ def _login_state(page, body: str) -> str:
     return "unknown"
 
 
+def _close_modal(page, out=None) -> bool:
+    """화면을 가리는 확인 창(예: '이 게시물을 삭제할까요?')을 [나중에]/[확인]으로 닫습니다."""
+    closed = False
+    for _ in range(3):
+        try:
+            ov = page.locator(".TUXModal-overlay, [role='dialog']")
+            if ov.count() == 0 or not ov.first.is_visible():
+                return closed
+        except Exception:
+            return closed
+        picked = ""
+        for label in ("나중에", "닫기", "확인"):
+            for sel in (f"[role='dialog'] button:has-text('{label}')", f"button:has-text('{label}')"):
+                try:
+                    loc = page.locator(sel).first
+                    if loc.count() > 0 and loc.is_visible():
+                        loc.click()
+                        picked = f"{label},{sel}"
+                        break
+                except Exception:
+                    continue
+            if picked:
+                break
+        if not picked:
+            try:
+                page.keyboard.press("Escape")
+                picked = "Escape"
+            except Exception:
+                pass
+        time.sleep(1.2)
+        closed = True
+        if out is not None:
+            out.setdefault("modals_closed", []).append(picked)
+    return closed
+
+
 def _close_restore_dialog(page, out=None) -> bool:
-    """'편집 중인 동영상이 저장되지 않았습니다. 계속 편집할까요?' 창은 [취소](버리기)로 닫습니다."""
+    """'편집 중인 동영상이 저장되지 않았습니다. 계속 편집할까요?' 창은 [취소]로 닫습니다.
+
+    [취소] 뒤에 '이 게시물을 삭제할까요?' 확인 창이 뜨면 [나중에]로 넘깁니다(지우지 않고 보류).
+    """
     try:
         if "편집 중인 동영상" not in _text(page, 1500):
             return False
@@ -95,6 +134,7 @@ def _close_restore_dialog(page, out=None) -> bool:
                 time.sleep(1.5)
                 if out is not None:
                     out["restore_dialog"] = label
+                _close_modal(page, out)
                 return True
         except Exception:
             continue
@@ -175,6 +215,7 @@ def _dismiss_joyride(page, out=None) -> bool:
 
 def _fill_caption(page, caption, out):
     _dismiss_joyride(page, out)
+    _close_modal(page, out)
     sels = ["div.public-DraftEditor-content", "div[contenteditable='true'][role='combobox']",
             "div[contenteditable='true'][data-e2e*='caption']", "div[contenteditable='true']",
             "textarea"]
