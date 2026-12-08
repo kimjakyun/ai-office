@@ -341,6 +341,35 @@ def _check(page, token: str) -> dict:
         return {"ok": False, "error": f"누르지 못했습니다: {e}"}
 
 
+def _check_index(page, indices) -> dict:
+    """화면의 체크박스를 순서(0부터)로 켭니다. 이미 켜진 것은 건드리지 않습니다."""
+    boxes = page.locator('input[type="checkbox"]')
+    total = boxes.count()
+    done, failed = [], []
+    for i in indices:
+        i = int(i)
+        if i < 0 or i >= total:
+            failed.append(i)
+            continue
+        try:
+            el = boxes.nth(i)
+            if el.is_checked():
+                done.append(i)
+                continue
+            eid = el.get_attribute("id") or ""
+            label = page.locator(f'label[for="{eid}"]').first if eid else None
+            if label is not None and label.count() > 0:
+                label.click(timeout=6000)
+            else:
+                el.click(timeout=6000, force=True)
+            time.sleep(0.25)
+            done.append(i)
+        except Exception as e:
+            logs.log(f"숨고 체크박스 {i} 실패: {e}", level="warn")
+            failed.append(i)
+    return {"ok": not failed, "checked": done, "failed": failed, "total": total}
+
+
 def _public_read(page) -> dict:
     try:
         browser.goto(page, PROFILE_URL)
@@ -505,6 +534,8 @@ def update(payload: dict) -> dict:
                 elif "click" in act:
                     rec["clicked"] = _click(page, act["click"])
                     rec["ok"] = bool(rec["clicked"])
+                elif "check_index" in act:
+                    rec.update(_check_index(page, act["check_index"]))
                 elif "check" in act:
                     rec.update(_check(page, act["check"]))
                 elif "wait" in act:
