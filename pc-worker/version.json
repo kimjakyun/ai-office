@@ -1,8 +1,8 @@
 {
-  "version": "2.5.1",
+  "version": "2.5.2",
   "released": "2026-12-08",
   "zip": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "notes": [
-    "숨고 모듈 확장 — 여러 화면 연속 점검(clicks), 셀렉터 직접 지정(css:), 입력·업로드·저장 동작 실행, 공개 프로필 확인"
+    "숨고 화면 작업 실행기(soomgo_admin) 추가 — 누르기·입력·저장을 JSON 으로 실행, open_first 하위호환"
   ]
 }

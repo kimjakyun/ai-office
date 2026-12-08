@@ -419,6 +419,9 @@ def update(payload: dict) -> dict:
       headless: false
     """
     actions = list(payload.get("actions") or [])
+    open_first = (payload.get("open_first") or "").strip()
+    if open_first:
+        actions.insert(0, {"click": open_first})
     headline = (payload.get("headline") or "").strip()
     description = (payload.get("description") or "").strip()
     if headline:
