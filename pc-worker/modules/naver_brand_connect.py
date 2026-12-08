@@ -453,6 +453,31 @@ def _find_search_input(page):
     return None, ""
 
 
+def _type_search(page, box, keyword: str) -> bool:
+    """검색칸에 키워드를 넣고 Enter. (누르기가 막히면 focus 로 우회)"""
+    try:
+        box.click(timeout=3000)
+    except Exception:
+        try:
+            box.focus()
+        except Exception:
+            pass
+    try:
+        box.fill("")
+        box.fill(keyword)
+    except Exception as e:
+        logs.log(f"검색어 입력 실패: {str(e).splitlines()[0][:120]}", level="warn")
+        return False
+    try:
+        box.press("Enter")
+    except Exception:
+        try:
+            page.keyboard.press("Enter")
+        except Exception:
+            return False
+    return True
+
+
 def _products_from_dom(page, limit: int = 40) -> list[dict]:
     """상품 카드(a[href*='/affiliate/products/{id}'])에서 읽습니다. 스토어 카드는 뺍니다."""
     rows: list[dict] = []
@@ -586,11 +611,12 @@ def search(keyword: str, limit: int = 10, headless: bool = False) -> dict:
                     "controls": _visible_controls(page, 60)}
         cap = _Capture(page)
         try:
-            box.click()
-            box.fill("")
-            box.fill(keyword)
-            box.press("Enter")
-            page.wait_for_timeout(4000)
+            page.wait_for_timeout(1500)
+            if not _type_search(page, box, keyword):
+                return {"ok": False, "need": "selector",
+                        "message": "검색칸에 키워드를 넣지 못했습니다.",
+                        "screenshot": browser.shot(page, "brandconnect_search_type_fail")}
+            page.wait_for_timeout(4500)
             payloads = cap.payloads()
             items, source = pick_products(payloads)
             if not items:
@@ -648,11 +674,9 @@ def issue_link(keyword: str = "", product_id: str = "", index: int = 0,
                 return {"ok": False, "need": "selector",
                         "message": "'상품명 검색' 입력칸을 찾지 못했습니다.",
                         "screenshot": browser.shot(page, "brandconnect_no_search_box")}
-            box.click()
-            box.fill("")
-            box.fill((keyword or "").strip())
-            box.press("Enter")
-            page.wait_for_timeout(4000)
+            page.wait_for_timeout(1500)
+            _type_search(page, box, (keyword or "").strip())
+            page.wait_for_timeout(4500)
             items = _products_from_dom(page, limit=max(10, index + 1))
             if not items:
                 return {"ok": False, "need": "selector",
@@ -800,10 +824,9 @@ def inspect(headless: bool = False) -> dict:
             result["links"] = _links(page)[:120]
             box, sel = _find_search_input(page)
             if box is not None:
-                box.click()
-                box.fill("무선 가습기")
-                box.press("Enter")
-                page.wait_for_timeout(4000)
+                page.wait_for_timeout(1500)
+                _type_search(page, box, "무선 가습기")
+                page.wait_for_timeout(4500)
                 result["search_tried"] = {"keyword": "무선 가습기", "input": sel, "url": page.url}
                 payloads = cap.payloads()
                 result["responses"] = [u for u, _ in payloads]
