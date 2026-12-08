@@ -348,9 +348,12 @@ def thumbnail_bytes(video: dict) -> bytes:
             continue
         try:
             resp = requests.get(url, headers={"User-Agent": UA}, timeout=TIMEOUT, stream=True)
-            if resp.status_code >= 400:
-                continue
-            raw = resp.raw.read(MAX_THUMB_BYTES + 1, decode_content=True) or b""
+            try:
+                if resp.status_code >= 400:
+                    continue
+                raw = resp.raw.read(MAX_THUMB_BYTES + 1, decode_content=True) or b""
+            finally:
+                resp.close()
             if raw and len(raw) <= MAX_THUMB_BYTES:
                 return raw
         except Exception:
@@ -716,8 +719,8 @@ def analyze(url: str, memo: str = "", channel: str = "", want_thumbnail: bool = 
     try:
         raw, used_image = call_llm(_build_prompt(video, memo, channel), image_b64=image_b64)
         analysis = _norm_analysis(ai_writer._json_block(raw), video)
-        if used_image:
-            analysis["thumbnail"]["seen"] = True
+        # 이미지를 실제로 보냈을 때만 '봤다'로 인정합니다(글만으로 추정한 경우와 구분).
+        analysis["thumbnail"]["seen"] = bool(used_image)
         result["analysis"] = analysis
         result["mode"] = "ai"
         logs.log(f"🧠 영상 분석 완료: 훅 {analysis['hook'].get('type','?')} · "
