@@ -2207,6 +2207,7 @@ function socialResultBlock(kind, res){
       <span class="muted small">${badge} 대상 ${t.length}건 · 실제 등록 ${res.posted||0}건`+
       (res.liked!==undefined?` · 공감 ${res.liked}건`:'')+
       (res.skipped&&res.skipped.length?` · 건너뜀 ${res.skipped.length}`:'')+
+      (res.unverified?` · 확인 필요 ${res.unverified}`:'')+
       (res.errors&&res.errors.length?` · 실패 ${res.errors.length}`:'')+`</span>
     </div>`;
   if(res.note) return head + `<div class="muted small">${esc(res.note)}</div>`;
@@ -2223,7 +2224,7 @@ function socialResultBlock(kind, res){
   } else {
     rows = '<table><tr><th>블로그</th><th>키워드</th><th>인사말</th><th>결과</th></tr>' +
       t.map(x=>`<tr><td class="small">${esc(x.blog||'')}</td><td class="small">${esc(x.keyword||'')}</td>`+
-              `<td class="small">${esc(x.greeting||'')}</td><td class="small">${x.added?(x.mutual?'서로이웃 신청':'이웃 신청'):(x.error?esc(x.error.slice(0,30)):'미리보기')}</td></tr>`).join('') + '</table>';
+              `<td class="small">${esc(x.greeting||'')}</td><td class="small">${x.added?(x.verified===false?'신청함 · 확인 필요':(x.mutual?'서로이웃 신청':'이웃 신청')):(x.error?esc(x.error.slice(0,30)):'미리보기')}</td></tr>`).join('') + '</table>';
   }
   let extra = '';
   if((res.skipped||[]).length){

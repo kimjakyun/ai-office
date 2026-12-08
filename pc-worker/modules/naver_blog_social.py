@@ -427,14 +427,17 @@ def _visible_write_count(page) -> int:
 
 
 def _pick_write_location(page, li=None, before: int = 0):
-    """입력칸을 고릅니다. 답글이면 그 댓글 안쪽 입력칸을 먼저 봅니다."""
+    """입력칸을 고릅니다.
+
+    답글이면 반드시 그 댓글 안쪽 입력칸만 씁니다. 바깥(글 전체) 입력칸으로 새지 않게
+    답글칸을 못 찾았을 때는 None 을 돌려주고, 부르는 쪽에서 실패로 처리합니다.
+    """
     if li is not None:
         try:
             inner = li.locator("div.u_cbox_text:visible")
-            if inner.count() > 0:
-                return inner.last
+            return inner.last if inner.count() > 0 else None
         except Exception:
-            pass
+            return None
     try:
         allw = page.locator("div.u_cbox_text:visible")
         n = allw.count()
@@ -911,6 +914,7 @@ def add_neighbors(keywords=None, limit=5, dry_run=True, mutual=False, greeting="
                     if dry_run:
                         continue
                     ok, why = _submit_buddy_add(page, mutual, greeting_text)
+                    verified = not why.startswith("UNVERIFIED")
                     if not ok:
                         failures += 1
                         target["error"] = why
@@ -918,10 +922,16 @@ def add_neighbors(keywords=None, limit=5, dry_run=True, mutual=False, greeting="
                         continue
                     failures = 0
                     target["added"] = True
-                    added += 1
-                    res["posted"] = added
+                    target["verified"] = verified
+                    if verified:
+                        added += 1
+                        res["posted"] = added
+                    else:
+                        res.setdefault("unverified", 0)
+                        res["unverified"] += 1
+                        target["error"] = "신청은 눌렀지만 완료 문구를 못 봤습니다(브라우저에서 한 번 확인)"
                     _record("neighbors", item["blog"], {"at": datetime.now().isoformat(timespec="seconds"),
-                                                        "status": "mutual" if mutual else "neighbor",
+                                                        "status": ("mutual" if mutual else "neighbor") if verified else "unverified",
                                                         "greeting": greeting_text})
                     _bump("add_neighbor")
                     logs.log(f"🤝 이웃 신청: {item['blog']} ({'서로이웃' if mutual else '이웃'})")
@@ -1000,7 +1010,7 @@ def _submit_buddy_add(page, mutual: bool, greeting: str) -> tuple[bool, str]:
     if any(m in body for m in ("이미 신청", "신청할 수 없", "제한")):
         return False, "이미 신청했거나 신청할 수 없는 블로거"
     browser.shot(page, "블로그소통_이웃신청_확인")
-    return True, ""     # 화면에 완료 문구가 없어도 신청이 접수됐을 수 있어 기록만 남깁니다
+    return True, "UNVERIFIED"     # 신청은 눌렀지만 완료 문구가 없어 '확인 필요'로 남깁니다
 
 
 # ------------------------------------------------------------------ 한 번에

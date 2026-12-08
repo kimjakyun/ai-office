@@ -348,6 +348,22 @@ class WriteCommentTest(unittest.TestCase):
         with self.assertRaises(soc.SocialError):
             soc._write_comment(Empty(), "안녕하세요")
 
+    def test_reply_does_not_fall_back_to_post_comment_box(self):
+        """답글칸을 못 찾으면 글 전체 댓글칸에 쓰지 않고 실패로 끝나야 합니다."""
+        page = FakePage()
+
+        class NoReplyBox:
+            """답글 버튼은 있는데 입력칸은 안 열리는 상황."""
+
+            def locator(self, sel):
+                if "u_cbox_btn_reply" in sel:
+                    return FakeSet(page, "reply", [FakeBtn(page, "reply")])
+                return FakeSet(page, "none", [])
+
+        with self.assertRaises(soc.SocialError):
+            soc._write_comment(page, "답글입니다", li=NoReplyBox())
+        self.assertEqual(page.typed, [])
+
 
 # ------------------------------------------------------------------ AI 글 다듬기
 class AiTextTest(unittest.TestCase):
