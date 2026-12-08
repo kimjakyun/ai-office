@@ -110,7 +110,7 @@ https://대전에어컨청소.kr/ai-office/#worker_url=<주소>&worker_token=<�
 
 ① 연결 상태(버전·네이버 로그인·터널·오늘 블로그/플레이스·루틴·실행 중) ② 유튜브 영상 분석(`/api/analyze/video`) ③ 블로그 소통 미리보기/실행(`/api/blog/social/run-all`, 실제 실행은 한 번 더 확인) ④ 빠른 조회 — 스마트플레이스 최근 결과 · 숨고 상태 · 브랜드커넥트 로그인/상품 검색 · 16곳 노출 점검 ⑤ 최근 작업과 로그 실시간(20초, 작업 중 5초).
 
-### 필요한 쪽 설정 (pc-worker v2.7.0+)
+### 필요한 쪽 설정 (pc-worker 최신 판 — CORS 포함)
 
 `pc-worker/modules/cors_allow.py` 가 사장님 사이트(`https://대전에어컨청소.kr`, `https://kimjakyun.github.io`)와 노트북 로컬 화면만 CORS 로 허용합니다. 토큰 검사는 그대로라 허용 출처라도 열쇠가 없으면 401 입니다. 다른 주소를 쓰려면 `PCW_CORS_ORIGINS` 환경 변수(쉼표 구분)로 바꿉니다.
 

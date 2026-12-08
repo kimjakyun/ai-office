@@ -336,7 +336,7 @@ function errText(err) {
   if (err.kind === 'noconfig') return '노트북 주소와 열쇠를 넣어 주세요.';
   if (err.kind === 'token') return '열쇠(TOKEN)가 맞지 않습니다.';
   if (err.kind === 'offline') {
-    return '노트북에 닿지 못했습니다. ① 노트북 전원·[시작하기.bat] 창 ② 바뀐 터널 주소 ③ 프로그램이 v2.7.0 이상인지 확인해 주세요.';
+    return '노트북에 닿지 못했습니다. ① 노트북 전원·[시작하기.bat] 창 ② 바뀐 터널 주소 ③ 프로그램이 최신 판인지(업데이트 후 [시작하기.bat] 다시 실행) 확인해 주세요.';
   }
   if (err.kind === 'oldver') return '노트북 프로그램이 예전 판입니다. 업데이트 후 [시작하기.bat]을 다시 실행해 주세요.';
   if (err.kind === 'timeout') return '노트북이 늦게 답합니다. 잠시 뒤 다시 눌러 주세요.';
