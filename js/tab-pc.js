@@ -34,9 +34,15 @@ export function initPcTab({ standalone = false } = {}) {
   mount();
   bind();
   view.mounted = true;
-  if (hasCfg()) refresh({ quiet: false });
+  if (hasCfg() && isActive()) refresh({ quiet: false });
   else renderAll();
   schedule();
+}
+
+/* 이 화면이 지금 보이는 중인지 — 안 보이면 20초 새로고침을 멈춥니다 */
+function isActive() {
+  if (view.standalone) return true;
+  return /^#pc(\/|$)/.test(location.hash || '');
 }
 
 export function showPc() {
@@ -198,7 +204,7 @@ function mount() {
   </div>
 
   <p class="tiny muted" style="text-align:center;margin:14px 0 6px">
-    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · v<span id="pcAppVer">-</span>
+    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.4.0<span id="pcAppVer"></span>
   </p>`;
 }
 
@@ -234,7 +240,16 @@ function bind() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && hasCfg()) refresh({ quiet: true });
+    if (document.visibilityState === 'visible' && isActive() && hasCfg()) refresh({ quiet: true });
+  });
+
+  // 이미 열려 있는 상태에서 자동 연결 링크(#worker_url=…)를 탭한 경우
+  window.addEventListener('hashchange', () => {
+    if (capturePcLink()) {
+      fillCfgInputs();
+      toast('연결 정보를 받았습니다. 연결하는 중…');
+      refresh({ quiet: false });
+    }
   });
 }
 
@@ -284,7 +299,7 @@ function schedule(delay = null) {
   clearTimeout(view.timer);
   const wait = delay == null ? (view.busy ? TICK_BUSY : TICK_IDLE) : delay;
   view.timer = setTimeout(async () => {
-    if (document.visibilityState === 'visible' && hasCfg()) await refresh({ quiet: true });
+    if (document.visibilityState === 'visible' && isActive() && hasCfg()) await refresh({ quiet: true });
     else if (!hasCfg()) renderAll();
     schedule();
   }, wait);
@@ -351,7 +366,7 @@ function renderAll() {
   renderJobs();
   renderLogs();
   const ver = $('#pcAppVer');
-  if (ver) ver.textContent = view.state?.version || '-';
+  if (ver) ver.textContent = view.state?.version ? ` · 노트북 v${view.state.version}` : '';
 }
 
 function setConn(kind, text, sub) {
@@ -370,7 +385,9 @@ function renderConn() {
     return;
   }
   if (!view.online) {
-    setConn('off', '노트북에 닿지 않음', view.error || '새로고침을 눌러 다시 확인해 주세요');
+    setConn('off', '노트북에 닿지 않음', '주소가 바뀌었으면 아래 [노트북 연결 설정]에 새 주소를 넣어 주세요');
+    const cfg = $('#pcCfg');
+    if (cfg && hasCfg()) cfg.setAttribute('open', '');
     if (help) { help.hidden = false; help.className = 'notice bad'; help.innerHTML = `<span>⚠️</span><span>${esc(view.error || '노트북에 닿지 못했습니다.')}</span>`; }
     return;
   }

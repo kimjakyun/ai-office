@@ -102,12 +102,14 @@ export function captureFromLocation() {
   return { url, token };
 }
 
-/* 이 폰에서 바로 열 수 있는 자동 연결 링크 */
+/* 이 폰에서 바로 열 수 있는 자동 연결 링크 (지금 보고 있는 화면 그대로) */
 export function autoLink() {
   const c = loadCfg();
   if (!c.url || !c.token) return '';
-  const base = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`.replace(/\/(pc\/)?$/, '/');
-  return `${base}#worker_url=${encodeURIComponent(c.url)}&worker_token=${encodeURIComponent(c.token)}`;
+  let path = location.pathname;
+  if (path.endsWith('/index.html')) path = path.slice(0, -'index.html'.length);
+  else if (!path.endsWith('/')) path += '/';
+  return `${location.origin}${path}#worker_url=${encodeURIComponent(c.url)}&worker_token=${encodeURIComponent(c.token)}`;
 }
 
 /* ---------------- 호출 ---------------- */

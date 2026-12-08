@@ -30,8 +30,7 @@
   (function () {
     var saved = '';
     try { saved = localStorage.getItem('ai-office.pc.theme') || ''; } catch (e) {}
-    var dark = saved ? saved !== 'light' : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
   })();
 </script>
 </head>
