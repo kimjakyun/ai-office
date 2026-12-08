@@ -117,6 +117,38 @@ def _dialog_texts(page, frame, limit: int = 6):
     return out[:limit]
 
 
+def _dim_visible(page, frame):
+    for scope in _scopes(page, frame):
+        try:
+            loc = scope.locator(".se-popup-dim")
+            for i in range(min(loc.count(), 4)):
+                el = loc.nth(i)
+                if el.is_visible():
+                    return el
+        except Exception:
+            continue
+    return None
+
+
+def _dismiss_overlay(page, frame, out=None, tries: int = 3) -> bool:
+    """편집기 위에 뜬 딤(dim) 팝업을 '취소/닫기/나중에'로 닫습니다(되돌리기 쉬운 것만)."""
+    closed = False
+    for _ in range(tries):
+        if _dim_visible(page, frame) is None:
+            return closed
+        picked = _click_text_in_dialogs(page, frame, ("취소", "닫기", "나중에", "아니오"), "(딤 팝업 닫기)")
+        if not picked:
+            try:
+                page.keyboard.press("Escape")
+            except Exception:
+                pass
+        time.sleep(1.0)
+        closed = True
+        if out is not None:
+            out.setdefault("overlays_closed", []).append(picked or "Escape")
+    return closed
+
+
 def _click_text_in_dialogs(page, frame, words, note: str = "") -> str:
     for scope in _scopes(page, frame):
         for sel in (".se-popup-alert", ".se-popup", "[role='dialog']", ".se-modal"):
@@ -235,12 +267,17 @@ def _open_list(page, frame, out):
     if btn is None:
         out["list_error"] = "'임시저장된 글 보기' 버튼을 찾지 못했습니다."
         return False
+    _dismiss_overlay(page, frame, out)   # 딤 팝업이 열려 있으면 먼저 닫습니다
     try:
         out["list_button"] = sel
         out["list_button_aria"] = btn.get_attribute("aria-label") or ""
     except Exception:
         pass
-    btn.click()
+    try:
+        btn.click(timeout=6000)
+    except Exception:
+        _dismiss_overlay(page, frame, out)   # 팝업이 남아 있으면 한 번 더 닫고 재시도
+        btn.click(timeout=8000)
     logs.log("🖱️ '임시저장된 글 보기'를 눌렀습니다.")
     time.sleep(2.5)
 
@@ -418,6 +455,7 @@ def run_action(action: str = "probe", title: str = "", tags=None, headless: bool
         if "nidlogin" in page.url:
             raise browser.NotLoggedIn("네이버 로그인이 필요합니다.")
         frame = _editor(page)
+        _dismiss_overlay(page, frame, out)
         _probe(page, frame, out)
         out["probe_title"] = out.get("title")
         if want_title and out.get("title") != want_title:
