@@ -349,7 +349,7 @@ def _goto_checked(page, url: str) -> dict:
         return {"ok": False, "need": "login",
                 "message": "네이버 로그인이 풀려 있습니다. PC 작업실 [네이버 로그인]을 한 번 눌러 주세요.",
                 "url": page.url, "screenshot": shot}
-    if "페이지가 존재하지 않습니다" in text and "brandconnect" in (page.url or ""):
+    if ("페이지가 존재하지 않습니다" in text or "존재하지 않는 페이지" in text) and "brandconnect" in (page.url or ""):
         shot = browser.shot(page, "brandconnect_notfound")
         return {"ok": False, "need": "login",
                 "message": ("브랜드 커넥트가 로그아웃 상태로 보입니다(스페이스 페이지가 '존재하지 않습니다'로 나옵니다). "
@@ -443,6 +443,39 @@ def _visible_controls(page, limit: int = 60) -> list[dict]:
     except Exception:
         pass
     return out
+
+
+# ---------------------------------------------------------------- 살펴보기(dump)
+def dump(url: str = "", clicks=None, wait_ms: int = 4000, headless: bool = False) -> dict:
+    """(점검) 주소 하나를 열어 (필요하면 글자로 누르며) 화면 구조를 그대로 돌려줍니다.
+
+    아무것도 바꾸지 않습니다. 화면이 바뀌었을 때 새 셀렉터를 찾는 데 씁니다.
+    """
+    with browser.session("브랜드 커넥트 살펴보기", headless=headless, timeout=30) as ctx:
+        page = browser.first_page(ctx)
+        target = (url or "").strip() or (BASE + "/")
+        note = ""
+        try:
+            page.goto(target, wait_until="domcontentloaded", timeout=60000)
+        except Exception as e:
+            note = str(e).splitlines()[0][:160]
+        page.wait_for_timeout(max(1000, int(wait_ms)))
+        out = {"ok": True, "start": target, "url": page.url, "note": note, "steps": []}
+        try:
+            out["title"] = page.title()
+        except Exception:
+            pass
+        for c in (clicks or []):
+            clicked = _click_text(page, [c], 3000)
+            out["steps"].append({"click": c, "done": bool(clicked), "url": page.url})
+            if not clicked:
+                break
+        out["text"] = _page_text(page, 8000)
+        out["links"] = _links(page)[:200]
+        out["controls"] = _visible_controls(page, 120)
+        out["screenshot"] = browser.shot(page, "bc_dump")
+        _save("dump", out)
+        return out
 
 
 # ---------------------------------------------------------------- 공개 함수

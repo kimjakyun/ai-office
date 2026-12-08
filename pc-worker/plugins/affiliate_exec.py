@@ -9,6 +9,7 @@
 
   {"module": "naver",  "op": "status"}
   {"module": "naver",  "op": "inspect"}
+  {"module": "naver",  "op": "dump", "url": "https://brandconnect.naver.com/", "clicks": ["쇼핑 커넥트", "상품 찾기"]}
   {"module": "naver",  "op": "search", "keyword": "루메나 벽걸이 온풍기", "limit": 10}
   {"module": "naver",  "op": "issue",  "keyword": "김서림방지 코팅제", "index": 0, "dry_run": true}
   {"module": "naver",  "op": "links"}
@@ -59,6 +60,9 @@ def run(fields):
         bc = _fresh("naver_brand_connect")
         if op == "status":
             return bc.status()
+        if op == "dump":
+            return bc.dump(url=opts.get("url") or "", clicks=opts.get("clicks") or [],
+                           wait_ms=int(opts.get("wait_ms") or 4000))
         if op == "inspect":
             return bc.inspect(headless=bool(opts.get("headless", False)))
         if op == "search":
