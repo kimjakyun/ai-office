@@ -30,6 +30,7 @@ from .version import VERSION
 LOCK = threading.RLock()
 MAX_EDITS = 6
 MAX_TEXT = 20000
+MAX_CONTEXT = 24000        # AI 에게 보여 줄 파일 내용 길이(글자)
 
 # 절대 건드리지 않는 것 (사장님 것·비밀·실행 환경)
 DENY_PARTS = {"data", "logs", "output", "uploads", "browser_profile", "profile", "tokens",
@@ -238,16 +239,29 @@ def validate(prop: dict) -> list[str]:
 
 
 def _diff(edits: list) -> str:
-    chunks = []
+    """고칠 파일의 지금 내용과 바뀐 내용을 나란히 비교한 diff(사람이 읽는 미리보기)."""
+    by_file: dict[str, list] = {}
     for edit in edits:
-        rel = str(edit.get("path", ""))
-        find = str(edit.get("find", ""))
-        repl = str(edit.get("replace", ""))
-        old = find.splitlines(keepends=True)
-        new = repl.splitlines(keepends=True)
-        diff = difflib.unified_diff(old, new, fromfile=f"a/{rel}", tofile=f"b/{rel}", n=2)
+        by_file.setdefault(str(edit.get("path", "")), []).append(edit)
+    chunks = []
+    for rel, rows in by_file.items():
+        try:
+            with open(_abs_path(rel), "r", encoding="utf-8") as f:
+                cur = f.read()[:200000]
+        except Exception:
+            cur = ""
+        new = cur
+        for edit in rows:
+            find = str(edit.get("find", ""))
+            repl = str(edit.get("replace", ""))
+            if find and new.count(find) == 1:
+                new = new.replace(find, repl, 1)
+            elif not find:
+                new = new + repl
+        diff = difflib.unified_diff(cur.splitlines(keepends=True), new.splitlines(keepends=True),
+                                    fromfile=f"a/{rel}", tofile=f"b/{rel}", n=3)
         chunks.append("".join(diff) or f"(변경 없음) {rel}")
-    return "\n".join(chunks)
+    return "\n".join(chunks)[:8000]
 
 
 def submit(summary: str, edits: list, source: str = "pickle", request: str = "",
@@ -289,40 +303,88 @@ def _public(prop: dict) -> dict:
     return out
 
 
-def propose(request: str) -> dict:
-    """AI 에게 수정안을 물어봅니다(AI 키가 있어야 합니다)."""
-    from . import ai_writer        # 순환 참조를 피하려고 함수 안에서 부릅니다.
+def _ask(prompt: str, system: str = "") -> dict:
+    """AI 에게 물어 JSON 만 받아냅니다(앞뒤 설명·코드블록은 걷어냅니다)."""
+    from . import ai_writer
+    raw = ai_writer.call_llm(prompt, system=system or "너는 정확한 코드 수정안만 내는 도구다. 설명 없이 JSON 만 낸다.",
+                             temperature=0.2)
+    return ai_writer._json_block(raw)
 
+
+def propose(request: str) -> dict:
+    """AI 에게 수정안을 물어봅니다(AI 키가 있어야 합니다).
+
+    1단계: 어느 파일을 고칠지 고릅니다(파일 목록만 보여 줌).
+    2단계: 고른 파일의 내용을 보여 주고 '정확히 한 번 나오는 원문(find)' 과 바뀔 내용(replace)을 받습니다.
+    ※ 파일 내용 없이 find 를 만들면 실제 파일과 맞지 않아 적용이 안 됩니다. 그래서 두 단계로 나눔니다.
+    """
     request = str(request or "").strip()
     if not request:
         raise ValueError("무엇을 바꿀지 적어 주세요.")
-    index = file_index(30)
+
+    index = file_index(40)
     listing = "\n".join(f"- {r['path']} : {r['doc']}" for r in index)
-    prompt = (
-        "너는 파이썬 프로그램 'PC 작업실'의 유지보수 담당이다. 아래 파일 목록에서 고칠 파일을 고르고, "
-        "정확히 바뀌어야 할 부분만 JSON 으로 답한다.\n"
-        "규칙:\n"
-        "1) 답은 JSON 하나만. 다른 말 금지.\n"
-        "2) 형식: {\"summary\":\"한 줄 요약\",\"files\":[\"modules/x.py\"],"
-        "\"edits\":[{\"path\":\"modules/x.py\",\"find\":\"원문 그대로\",\"replace\":\"바뀐 내용\"}]}\n"
-        "3) find 는 파일에 실제로 있는 문장을 한 글자도 바꾸지 말고 그대로 쓴다(공백·들여쓰기 포함). "
-        "파일 내용을 모르면 edits 를 비우고 summary 에 무엇이 필요한지 적는다.\n"
-        "4) 한 번에 3군데 이하. 작게 고친다.\n"
-        "5) 계정·비밀번호·결제·외부로 보내는 코드는 넣지 않는다.\n\n"
+    step1 = (
+        "아래는 파이썬 프로그램 'PC 작업실'의 파일 목록이다. 사장님 요청을 이루려면 어느 파일을 고쳐야 하는지 1~2개만 고른다.\n"
+        '규칙:\n1) JSON 하나만. {"files":["modules/x.py"],"summary":"한 줄 요약","why":"고른 이유"}\n'
+        "2) 고칠 파일이 없으면 files 를 빈 배열로.\n3) 계정·비밀번호·결제·외부 전송 코드는 고르지 않는다.\n\n"
         f"[요청]\n{request}\n\n[파일 목록]\n{listing}\n"
     )
-    raw = ai_writer.call_llm(prompt, system="너는 정확한 코드 수정안만 내는 도구다. 설명 없이 JSON 만 낸다.")
-    data = ai_writer._json_block(raw)     # 같은 규칙의 JSON 추출기를 씁니다.
-    if not isinstance(data, dict):
-        raise ValueError("AI 답을 JSON 으로 읽지 못했습니다.")
-    edits = data.get("edits") or []
+    try:
+        first = _ask(step1)
+    except Exception as e:
+        return {"ok": False, "need_manual": True, "summary": "",
+                "message": f"AI 답을 읽지 못했습니다({e}). [피클이 준 수정안(JSON) 붙여넣기]로 넣어 주세요."}
+
+    files = [str(f) for f in (first.get("files") or []) if str(f).strip()][:2]
+    summary = str(first.get("summary") or request)[:300]
+    if not files:
+        return {"ok": False, "need_manual": True, "summary": summary,
+                "message": "AI 가 고칠 파일을 특정하지 못했습니다. [피클이 준 수정안(JSON) 붙여넣기]로 넣어 주세요."}
+
+    edits = []
+    skipped = []
+    for rel in files:
+        try:
+            content = read_file(rel, MAX_CONTEXT)
+        except Exception as e:
+            skipped.append(f"{rel}: 읽지 못함({e})")
+            continue
+        example = '{"edits":[{"path":"' + rel + '","find":"원문","replace":"바뀔 내용"}],"summary":"한 줄"}'
+        step2 = (
+            f"아래는 파일 `{rel}` 의 내용이다. 사장님 요청을 이루는 최소 변경만 JSON 으로 낸다.\n"
+            "규칙:\n1) JSON 하나만: " + example + "\n"
+            "2) find 는 아래 내용에 정확히 한 번 나오는 문자열을 공백·들여쓰기까지 그대로 복사한다.\n"
+            "3) 3군데 이하. 기존 동작을 깨지 말고, 계정·비밀번호·결제·외부 전송 코드는 넣지 않는다.\n"
+            "4) 이 파일에서 바꿀 곳이 없으면 edits 를 빈 배열로.\n\n"
+            f"[요청]\n{request}\n\n[파일 내용]\n{content}\n"
+        )
+        try:
+            second = _ask(step2)
+        except Exception as e:
+            skipped.append(f"{rel}: AI 답을 읽지 못함({e})")
+            continue
+        for edit in (second.get("edits") or []):
+            edit = dict(edit)
+            edit["path"] = rel          # AI 가 경로를 틀리게 쓰는 경우를 방지
+            edits.append(edit)
+        if second.get("summary"):
+            summary = str(second["summary"])[:300]
+
     if not edits:
-        return {"ok": False, "need_manual": True,
-                "summary": data.get("summary", ""),
-                "message": "AI 가 바꿀 위치를 특정하지 못했습니다. [프로그램 수정] 칸에 피클이 준 수정안(JSON)을 붙여넣어 주세요."}
-    prop = submit(data.get("summary", "") or request, edits, source="ai", request=request)
-    return {"ok": True, "proposal": prop,
-            "message": "미리보기를 만들었습니다. 바뀔 내용을 확인하고 [적용]을 눌러 주세요."}
+        return {"ok": False, "need_manual": True, "summary": summary,
+                "message": "AI 가 바꿀 위치를 특정하지 못했습니다(또는 고칠 곳이 없다고 했습니다). "
+                           "[피클이 준 수정안(JSON) 붙여넣기]로 넣어 주세요.",
+                "skipped": skipped}
+
+    prop = submit(summary, edits, source="ai", request=request)
+    out = {"ok": True, "proposal": prop, "skipped": skipped,
+           "message": "미리보기를 만들었습니다. 바뀔 내용을 확인하고 [적용]을 눌러 주세요."}
+    if prop.get("errors"):
+        out["ok"] = False
+        out["message"] = ("AI 가 쓴 원문이 실제 파일과 맞지 않아 적용할 수 없습니다. "
+                          "[피클이 준 수정안(JSON) 붙여넣기]로 넣어 주세요.")
+    return out
 
 
 # ------------------------------------------------------------------ 적용
