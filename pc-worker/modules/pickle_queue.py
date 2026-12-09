@@ -17,6 +17,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from datetime import datetime
 
@@ -38,6 +39,7 @@ STATUS_LABEL = {
 }
 
 LIMIT_PER_DIR = 400          # 폴더가 무한정 커지지 않게 (넘치면 오래된 것부터 done 으로)
+_CACHE = {"at": 0.0, "value": None}   # counts() 결과 재사용(화면이 3초마다 부름)
 
 
 def _dirs() -> dict:
@@ -131,6 +133,7 @@ def put(direction: str = "outbox", to: str = "", subject: str = "", body: str = 
     with LOCK:
         _write(box, msg)
         _trim(box)
+        _CACHE["at"] = 0.0
     return msg
 
 
@@ -183,6 +186,7 @@ def update(mid: str, status: str = "", note: str = "", **extra) -> dict:
                 if value not in (None, ""):
                     data[key] = value
             _write(box, data)
+            _CACHE["at"] = 0.0
             return data
     raise ValueError(f"큐에서 메시지를 찾지 못했습니다: {mid}")
 
@@ -202,7 +206,12 @@ def reply_to(mid: str, body: str, sender: str = "피클(메인)", subject: str =
     return msg
 
 
-def counts() -> dict:
+def counts(ttl: float = 5.0) -> dict:
+    """화면이 3초마다 부르므로 5초 동안은 결과를 재사용합니다(파일 읽기 줄이기)."""
+    now = time.time()
+    cached = _CACHE.get("value")
+    if cached is not None and now - _CACHE.get("at", 0) < ttl:
+        return cached
     out = {"outbox": 0, "outbox_pending": 0, "inbox": 0, "inbox_pending": 0}
     try:
         for row in items("outbox", limit=1000):
@@ -215,6 +224,7 @@ def counts() -> dict:
                 out["inbox_pending"] += 1
     except Exception:
         pass
+    _CACHE.update(at=now, value=out)
     return out
 
 
