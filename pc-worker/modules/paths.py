@@ -56,10 +56,21 @@ VIDEO_DIR = os.path.join(DATA_DIR, "video_analysis")   # 영상 분석 결과(�
 PLUGIN_DIR = os.path.join(APP_DIR, "plugins")      # 플러그인 .py 를 넣는 폴더
 DAILY_COUNT_PATH = os.path.join(BASE_DIR, "daily_counts.json")
 
+# ---- v2.7: 작업 대화 · 피클 큐 · 자가 수정 (모두 data/ 아래라 업데이트해도 남습니다)
+CONSOLE_DIR = os.path.join(DATA_DIR, "console")              # 대화 원본(JSON)·확인 대기 계획
+DAILY_DIR = os.path.join(DATA_DIR, "daily")                  # daily/{YYYY-MM-DD}.md — 사람이 읽는 하루 기록
+QUEUE_DIR = os.path.join(DATA_DIR, "pickle_queue")           # 피클 메시지 큐
+QUEUE_OUTBOX = os.path.join(QUEUE_DIR, "outbox")             # 피클에게 전달할 메시지
+QUEUE_INBOX = os.path.join(QUEUE_DIR, "inbox")               # 피클이 남긴 답
+QUEUE_DONE = os.path.join(QUEUE_DIR, "done")                 # 처리 끝난 메시지 보관
+SELF_UPDATE_DIR = os.path.join(DATA_DIR, "self_update")      # 수정안·이력
+BACKUP_DIR = os.path.join(DATA_DIR, "backup")                # backup/v{판}-{시각}/ 자동 백업
+
 
 def ensure_dirs():
     for d in (BASE_DIR, PROFILE_DIR, TOKEN_DIR, LOG_DIR, SCREENSHOT_DIR, OUTPUT_DIR, UPLOAD_DIR,
-              DATA_DIR, APPLIED_DIR, VIDEO_DIR):
+              DATA_DIR, APPLIED_DIR, VIDEO_DIR, CONSOLE_DIR, DAILY_DIR, QUEUE_DIR, QUEUE_OUTBOX,
+              QUEUE_INBOX, QUEUE_DONE, SELF_UPDATE_DIR, BACKUP_DIR):
         os.makedirs(d, exist_ok=True)
 
 

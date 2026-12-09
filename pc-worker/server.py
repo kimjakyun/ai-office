@@ -42,8 +42,10 @@ from modules import (
     naver_clip,
     naver_login,
     naver_place,
+    pickle_queue,
     plugin_loader,
     research,
+    self_update,
     shorts_factory,
     soomgo,
     thumbnail,
@@ -53,6 +55,7 @@ from modules import (
     tunnel,
     updater,
     video_analyzer,
+    work_console,
     youtube_api,
 )
 from modules.version import VERSION as APP_VERSION
@@ -277,6 +280,9 @@ def state(request: Request):
         "affiliate_links": {"naver": LAST.get("bc"), "inpock": LAST.get("inpock")},
         "system": {"version": APP_VERSION, "update_url": updater.VERSION_URL,
                    "zip_url": updater.ZIP_URL, "last_update": LAST.get("update")},
+        "console": work_console.brief(limit=20),
+        "queue": pickle_queue.brief(limit=8),
+        "selfupdate": self_update.state(),
         "paths": {"log": paths.LOG_DIR, "output": paths.OUTPUT_DIR, "screenshot": paths.SCREENSHOT_DIR},
     }
 
@@ -958,6 +964,214 @@ def execute_item(item_id: str, mode: str = "auto"):
     return result
 
 
+# ---------------------------------------------------------------- 작업 대화(하루 작업을 말로 시키기)
+def _console_runner(action: dict, mode: str = "auto", text: str = ""):
+    """작업 대화가 부르는 실행기 — work_console 이 프로그램을 직접 부르지 않게 여기서 이어 줍니다."""
+    kind = action.get("kind", "routine")
+
+    if kind == "routine":
+        return execute_item(action["item"], mode or "auto")
+
+    if kind == "blog_publish":
+        from modules import blog_publish
+        form = ui_state().get("blog_form", {})
+        title = (form.get("title") or "").strip()
+        if not title:
+            draft = execute_item("blog", "prepare")
+            return {"ok": True, "note": "임시저장된 글이 없어 초안을 먼저 만들었습니다. 확인하신 뒤 '블로그 발행'을 다시 시켜 주세요.",
+                    "draft": draft}
+        return blog_publish.run_action("publish", title=title, tags=form.get("tags", []) or [])
+
+    if kind == "soomgo":
+        return soomgo.inspect_and_remember(include_public=True)
+
+    if kind == "hotdeal":
+        return {"deals": hotdeal_finder.fetch_deals(limit=10)}
+
+    if kind == "status":
+        picks = []
+        for it in routine.ITEMS:
+            last = LAST.get(it["id"])
+            if last:
+                picks.append({"name": it["name"], "at": last.get("at", "")})
+        return {"today": logs.today_counts(), "routine": routine.summary(),
+                "login": LOGIN, "done_today": picks,
+                "jobs": [{"title": j["title"], "status": j["status"]} for j in latest_jobs(limit=5)],
+                "queue": pickle_queue.counts(), "version": APP_VERSION}
+
+    if kind == "queue":
+        msg = pickle_queue.put("outbox", to=action.get("to") or "피클(메인)",
+                               subject=(text or "")[:60], body=text or "",
+                               sender="사장님", kind="request")
+        return {"ok": True, "queue_id": msg["id"],
+                "note": f"피클 큐에 남겼습니다({msg['id']}). 피클이 깨어날 때 전달됩니다."}
+
+    if kind == "selfupdate":
+        res = self_update.propose(text or "")
+        LAST["selfupdate"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+
+    raise ValueError(f"작업 대화가 모르는 일입니다: {kind}")
+
+
+class ConsoleSay(BaseModel):
+    text: str = ""
+
+
+@app.post("/api/console/say")
+def console_say(req: ConsoleSay):
+    """말로 시킨 일 → 분류 → (확인 필요하면 대기, 아니면 바로 실행)."""
+    text = (req.text or "").strip()
+    if not text:
+        raise HTTPException(400, "할 일을 한 줄로 적어 주세요.")
+    work_console.add_message("user", text)
+    plan = work_console.make_plan(text)
+    reply = {"ok": True, "text": work_console.plan_text(plan), "plan": plan,
+             "needs_confirm": bool(plan.get("needs_confirm")),
+             "suggestions": work_console.SUGGESTIONS}
+    work_console.add_message("console", reply["text"], plan_id=plan.get("id", ""))
+    if plan.get("actions") and not plan.get("needs_confirm"):
+        reply["job_id"] = start_job(
+            "console", f"작업 대화: {text[:24]}",
+            lambda: work_console.run_plan(plan, lambda a, m: _console_runner(a, m, text)))
+    return reply
+
+
+class ConsolePlan(BaseModel):
+    plan_id: str
+
+
+@app.post("/api/console/run")
+def console_run(req: ConsolePlan):
+    plan = work_console.plan_get(req.plan_id)
+    if not plan:
+        raise HTTPException(404, "그 계획을 찾지 못했습니다.")
+    if plan.get("state") != "waiting":
+        raise HTTPException(400, f"이미 처리된 계획입니다({plan.get('state')}).")
+    text = plan.get("text", "")
+    return {"ok": True, "job_id": start_job(
+        "console", f"작업 대화: {text[:24]}",
+        lambda: work_console.run_plan(plan, lambda a, m: _console_runner(a, m, text)))}
+
+
+@app.post("/api/console/cancel")
+def console_cancel(req: ConsolePlan):
+    return {"ok": True, "plan": work_console.cancel_plan(req.plan_id)}
+
+
+@app.get("/api/console/history")
+def console_history(date: str = "", limit: int = 40):
+    return {"messages": work_console.messages(date=date, limit=limit),
+            "pending_plans": work_console.pending_plans(),
+            "suggestions": work_console.SUGGESTIONS,
+            "daily_path": os.path.join(paths.DAILY_DIR, f"{datetime.now():%Y-%m-%d}.md")}
+
+
+# ---------------------------------------------------------------- 피클 메시지 큐
+class QueueAdd(BaseModel):
+    to: str = "피클(메인)"
+    subject: str = ""
+    body: str = ""
+    kind: str = "message"
+    priority: str = "보통"
+    direction: str = "outbox"
+    sender: str = ""
+
+
+@app.get("/api/queue")
+def queue_state(limit: int = 20):
+    return pickle_queue.brief(limit=limit)
+
+
+@app.post("/api/queue/add")
+def queue_add(req: QueueAdd):
+    sender = req.sender or ("피클(메인)" if str(req.direction).lower().startswith("in") else "사장님")
+    msg = pickle_queue.put(req.direction, to=req.to, subject=req.subject, body=req.body,
+                           sender=sender, kind=req.kind, priority=req.priority)
+    logs.log(f"🐍 피클 큐에 남김: {msg['subject']} → {msg['to']}")
+    return {"ok": True, "message": msg}
+
+
+class QueueStatus(BaseModel):
+    id: str
+    status: str = ""
+    note: str = ""
+
+
+@app.post("/api/queue/status")
+def queue_status(req: QueueStatus):
+    return {"ok": True, "message": pickle_queue.update(req.id, status=req.status, note=req.note)}
+
+
+class QueueReply(BaseModel):
+    id: str
+    body: str
+    sender: str = "피클(메인)"
+
+
+@app.post("/api/queue/reply")
+def queue_reply(req: QueueReply):
+    return {"ok": True, "message": pickle_queue.reply_to(req.id, req.body, sender=req.sender)}
+
+
+# ---------------------------------------------------------------- 자가 수정(셀프 업데이트)
+class SuPropose(BaseModel):
+    request: str = ""
+
+
+@app.post("/api/selfupdate/propose")
+def su_propose(req: SuPropose):
+    def run():
+        res = self_update.propose(req.request)
+        LAST["selfupdate"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"ok": True, "job_id": start_job("selfupdate", "수정 미리보기", run)}
+
+
+class SuSubmit(BaseModel):
+    summary: str = ""
+    edits: list[dict] = []
+    risk: str = ""
+    source: str = "manual"
+
+
+@app.post("/api/selfupdate/submit")
+def su_submit(req: SuSubmit):
+    """수정안을 직접 올립니다(피클·사장님이 만든 find/replace)."""
+    return {"ok": True, "proposal": self_update.submit(req.summary, req.edits,
+                                                        source=req.source or "manual", risk=req.risk)}
+
+
+class SuApply(BaseModel):
+    proposal_id: str = ""
+    confirm: bool = False
+
+
+@app.post("/api/selfupdate/apply")
+def su_apply(req: SuApply):
+    def run():
+        res = self_update.apply(req.proposal_id, confirm=req.confirm)
+        LAST["selfupdate"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"ok": True, "job_id": start_job("selfupdate", "수정 적용", run)}
+
+
+@app.post("/api/selfupdate/rollback")
+def su_rollback(req: SuApply):
+    return {"ok": True, "rollback": self_update.rollback(req.proposal_id)}
+
+
+@app.get("/api/selfupdate/state")
+def su_state():
+    return self_update.state()
+
+
+@app.post("/api/selfupdate/restart")
+def su_restart():
+    return self_update.restart()
+
+
+# ---------------------------------------------------------------- 프로그램 업데이트
 class ItemRun(BaseModel):
     item_id: str
     mode: str = "auto"

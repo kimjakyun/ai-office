@@ -54,6 +54,18 @@
     padding:10px 14px;border-radius:10px;cursor:pointer;font-family:inherit}
   .tab.active{background:var(--blue-soft);color:var(--blue-dark)}
   .pane{display:none}.pane.active{display:block}
+  .chatlog{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding:10px;
+    background:#fbfcfe;border:1px solid var(--line);border-radius:12px}
+  .msg{max-width:86%;padding:10px 13px;border-radius:12px;font-size:16px;white-space:pre-wrap;word-break:break-word}
+  .msg.user{align-self:flex-end;background:var(--blue-soft)}
+  .msg.console{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+  .msg.result{align-self:flex-start;background:var(--green-soft);border:1px solid #bfe6d1}
+  .msg.result.bad{background:var(--red-soft);border-color:#f3c9c5}
+  .msg .who{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:700}
+  .planbox{border:1px solid #f2d79b;background:#fff8e6;border-radius:12px;padding:12px;margin-top:10px;
+    white-space:pre-wrap;font-size:15px}
+  .src{font-family:Consolas,monospace;font-size:13px;background:#0f1720;color:#d7e3ef;border-radius:10px;
+    padding:12px;overflow:auto;max-height:320px;white-space:pre}
   .counts-row{display:flex;gap:8px;flex-wrap:wrap}
   .pill{padding:7px 12px;border-radius:999px;font-size:15px;font-weight:700;background:var(--gray-soft);color:var(--gray)}
   .pill.auto{background:var(--green-soft);color:var(--green)}
@@ -178,6 +190,7 @@
     <button class="tab" data-tab="link">링크 회의</button>
     <button class="tab" data-tab="video">🎬 영상 분석</button>
     <button class="tab" data-tab="monitor">모니터링</button>
+    <button class="tab" data-tab="chat">💬 작업 대화</button>
     <button class="tab" data-tab="ext">확장·업데이트</button>
     <button class="tab" data-tab="settings">설정</button>
   </nav>
@@ -782,6 +795,61 @@
     </div>
   </section>
 
+  <!-- ================= 💬 작업 대화 ================= -->
+  <section class="pane" id="pane-chat">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">💬 작업 대화 <span class="muted small">(하루 작업을 말로 시키기)</span></h2>
+        <span class="muted small" id="chatNote"></span>
+      </div>
+      <p class="muted small" style="margin:4px 0 10px">“오늘 블로그 올려”, “플레이스 새소식”, “틱톡 초안 보내”처럼 적으면
+        ① 무슨 작업인지 가려내고 ② 되돌리기 어려운 일은 [실행] 확인을 받은 뒤 ③ 실행하고,
+        결과·증빙(주소·스크린샷 경로)을 이 대화에 남깁니다. 같은 내용이 <b>daily/날짜.md</b> 에도 쌓입니다.</p>
+      <div class="chatlog" id="chatLog"><div class="muted small">불러오는 중…</div></div>
+      <div id="chatPlan"></div>
+      <div class="field" style="margin-top:10px"><label>할 일</label>
+        <textarea id="chatInput" placeholder="예: 오늘 블로그 올려 / 플레이스 새소식 올려 / 오늘 뭐 했어?"></textarea></div>
+      <div class="btns" id="chatChips"></div>
+      <div class="btns"><button class="btn primary" onclick="chatSay()">보내기</button></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🐍 피클 메시지 큐 <span class="muted small" id="queueCount"></span></h2>
+        <button class="btn small" onclick="load(false)">새로고침</button>
+      </div>
+      <p class="muted small">피클들은 피클(메인)의 사용량이 끝나면 잠들기 때문에 <b>자동으로 오가지는 않습니다.</b>
+        여기에 남긴 메시지는 파일로 쌓이고, 피클(메인)이 깨어날 때 하나씩 실제로 전달합니다.
+        <b>이 큐가 스스로 밖으로 보내지는 않습니다.</b></p>
+      <div class="grid2">
+        <div class="field"><label>받는 사람</label><select id="qTo"></select></div>
+        <div class="field"><label>한 줄 제목</label><input type="text" id="qSubject" placeholder="예: 유자몽 113번 틱톡 예약 부탁"></div>
+      </div>
+      <div class="field"><label>내용</label><textarea id="qBody" placeholder="피클에게 전할 말을 적어 주세요."></textarea></div>
+      <div class="btns"><button class="btn primary" onclick="queueAdd()">큐에 남기기</button></div>
+      <div id="queueList" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🛠 프로그램 수정 <span class="muted small" id="suVersion"></span></h2>
+        <button class="btn small" onclick="suRefresh()">새로고침</button>
+      </div>
+      <p class="muted small">무엇을 바꿀지 적으면 <b>미리보기(바뀔 내용)</b>를 먼저 만듭니다. [적용]을 누르면
+        ① 소스를 <b>backup/</b> 에 백업 ② 코드 수정 ③ 문법·불러오기 검사 ④ 실패하면 자동 되돌리기
+        ⑤ 성공하면 판 번호를 올립니다. 계정·결제·외부 전송에 닿는 변경은 자동 적용하지 않고 <b>승인 대기</b>로 둡니다.</p>
+      <div class="field"><label>수정 요청</label>
+        <textarea id="suReq" placeholder="예: 하루 루틴 목록 맨 위에 '오늘 한 일' 합계를 크게 보여줘"></textarea></div>
+      <div class="btns">
+        <button class="btn primary" onclick="suPropose()">미리보기 만들기</button>
+        <button class="btn" onclick="suPaste()">피클이 준 수정안(JSON) 붙여넣기</button>
+        <button class="btn" onclick="suRestart()">프로그램 재시작</button>
+      </div>
+      <div id="suBox" style="margin-top:10px"></div>
+      <div id="suHistory"></div>
+    </div>
+  </section>
+
   <!-- ================= 설정 ================= -->
   <section class="pane" id="pane-settings">
     <div class="card" id="remoteCard">
@@ -891,7 +959,7 @@
 <script>
 const PREVIEW = false;
 const DEMO = {
- "version": "2.6.23",
+ "version": "2.7.0",
  "now": "2026-12-08 (화) 17:05",
  "preview": true,
  "login": {
@@ -1584,7 +1652,7 @@ const DEMO = {
    "id": "soomgo_profile",
    "name": "숨고 프로필 점검·수정",
    "icon": "🧰",
-   "version": "2.6.23",
+   "version": "1.0",
    "description": "숨고(soomgo.com) 고수 프로필을 읽어 오고, 한줄소개·상세설명을 고쳐 저장합니다. 점검은 아무것도 바꾸지 않습니다.",
    "tab": "",
    "action_label": "실행",
@@ -1615,7 +1683,7 @@ const DEMO = {
    "id": "sample_memo",
    "name": "빠른 메모",
    "icon": "🧩",
-   "version": "2.6.23",
+   "version": "1.0",
    "description": "회의·작업 중 떠오른 아이디어를 적어 두면 data/memos.json 에 쌓입니다. 플러그인 예제이기도 합니다.",
    "tab": "",
    "action_label": "메모 저장",
@@ -1649,7 +1717,7 @@ const DEMO = {
   "request_is_remote": false
  },
  "system": {
-  "version": "2.6.23",
+  "version": "2.5",
   "update_url": "https://대전에어컨청소.kr/ai-office/pc-worker/version.json",
   "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip",
   "last_update": {
@@ -1664,6 +1732,146 @@ const DEMO = {
     "zip_url": "https://대전에어컨청소.kr/ai-office/pc-worker.zip"
    }
   }
+ },
+ "console": {
+  "messages": [
+   {
+    "id": "m1",
+    "at": "2026-12-10 08:41:02",
+    "role": "user",
+    "text": "오늘 블로그 올려"
+   },
+   {
+    "id": "m2",
+    "at": "2026-12-10 08:41:02",
+    "role": "console",
+    "text": "⚠️ 확인 후 실행 · 블로그 발행 — 임시저장된 글을 열어 태그를 넣고 실제로 발행합니다.\n\n되돌리기 어려운 일이라 [실행]을 눌러야 실제로 합니다."
+   },
+   {
+    "id": "m3",
+    "at": "2026-12-10 08:43:11",
+    "role": "result",
+    "ok": true,
+    "text": "✅ 블로그 발행 — 발행 완료\n✅ 틱톡 초안 — 받은편지함으로 보냄"
+   },
+   {
+    "id": "m4",
+    "at": "2026-12-10 08:44:30",
+    "role": "user",
+    "text": "오늘 뭐 했어?"
+   },
+   {
+    "id": "m5",
+    "at": "2026-12-10 08:44:31",
+    "role": "result",
+    "ok": true,
+    "text": "✅ 오늘 현황 — blog 1, place 1 · 피클 전달 대기 2건"
+   }
+  ],
+  "pending_plans": [],
+  "suggestions": [
+   "오늘 블로그 올려",
+   "플레이스 새소식 올려",
+   "틱톡 초안 보내",
+   "티스토리 원고 넣어",
+   "오늘 뭐 했어?",
+   "피클에게 물어봐: 이번 주 유튜브 업로드 일정"
+  ],
+  "labels": {},
+  "daily_path": "C:\\Users\\사장님\\Desktop\\pc-worker\\data\\daily\\2026-12-10.md"
+ },
+ "queue": {
+  "counts": {
+   "outbox": 2,
+   "outbox_pending": 2,
+   "inbox": 1,
+   "inbox_pending": 1
+  },
+  "pending": [
+   {
+    "id": "q1",
+    "created_at": "2026-12-10 08:44:10",
+    "to": "유나",
+    "from": "사장님",
+    "subject": "유자몽 113번 틱톡·인스타 예약",
+    "body": "111~113번 예약 올려줘",
+    "status": "pending"
+   },
+   {
+    "id": "q2",
+    "created_at": "2026-12-10 08:46:02",
+    "to": "피클(메인)",
+    "from": "사장님",
+    "subject": "노트북 원격 주소가 또 바뀜",
+    "body": "재시작하면 새 주소를 다시 알려 주세요",
+    "status": "pending"
+   }
+  ],
+  "inbox": [
+   {
+    "id": "q3",
+    "created_at": "2026-12-10 08:47:20",
+    "to": "사장님",
+    "from": "완",
+    "subject": "답: 유자몽 113번",
+    "body": "111·112번은 예약 완료, 113번은 영상 렌더 중",
+    "status": "pending"
+   }
+  ],
+  "people": [
+   "피클(메인)",
+   "유나",
+   "완",
+   "아버지",
+   "어머니",
+   "장인어른",
+   "장모님",
+   "사장님"
+  ],
+  "note": "큐는 파일로만 쌓입니다. 피클(메인)이 깨어날 때 실제로 전달하며, 큐가 스스로 밖으로 보내지 않습니다.",
+  "paths": {
+   "outbox": "...\\data\\pickle_queue\\outbox",
+   "inbox": "...\\data\\pickle_queue\\inbox"
+  }
+ },
+ "selfupdate": {
+  "version": "2.7.0",
+  "pending": [
+   {
+    "id": "p1",
+    "summary": "하루 루틴 맨 위에 오늘 한 일 합계 크게 보여주기",
+    "risk": "low",
+    "state": "preview",
+    "created_at": "2026-12-10 08:45"
+   }
+  ],
+  "history": [
+   {
+    "at": "2026-12-10 08:45",
+    "ok": true,
+    "summary": "작업 대화·피클 큐·자가 수정 탭 추가",
+    "files": [
+     "ui/index.html"
+    ],
+    "version": "2.6.26 → 2.7.0",
+    "restart_required": true
+   }
+  ],
+  "last": {
+   "id": "p1",
+   "summary": "하루 루틴 맨 위에 오늘 한 일 합계 크게 보여주기",
+   "risk": "low",
+   "state": "preview",
+   "created_at": "2026-12-10 08:45",
+   "files": [
+    "ui/index.html"
+   ]
+  },
+  "paths": {
+   "backup": "...\\data\\backup",
+   "dir": "...\\data\\self_update"
+  },
+  "rules": "위험한 변경(계정·결제·외부 전송)은 자동 적용하지 않고 승인 대기로 둡니다."
  },
  "link_recent": [
   {
@@ -2186,6 +2394,9 @@ function render(){
   renderAdpost();
   renderMonitor();
   renderResearch();
+  renderChat();
+  renderQueue();
+  renderSu();
   renderPlugins();
   renderSystem();
   renderRemote();
@@ -3766,8 +3977,237 @@ async function naverLogin(){ const r = await post('/api/naver/login', {}); if(r)
 async function naverCheck(){ const r = await post('/api/naver/check', {}); if(r) toast('로그인 상태를 확인하는 중입니다.'); }
 async function openManualBrowser(){ const r = await post('/api/browser/open', {}); if(r) toast('전용 브라우저에 틱톡·티스토리·Publer·당근·숨고 탭을 엽니다. 로그인 후 창을 직접 닫아 주세요.'); }
 
+/* ---------- 💬 작업 대화 · 피클 큐 · 프로그램 수정 ---------- */
+let CHAT_SIG = '', SU_SIG = '', SU_SHOWN = '';
+
+function renderChat(){
+  const c = (S && S.console) || {};
+  const rows = c.messages || [];
+  const plans = c.pending_plans || [];
+  const box = $('chatLog');
+  if(!box) return;
+  const sig = rows.map(m=>m.id).join(',') + '|' + plans.map(p=>p.id).join(',');
+  if(sig !== CHAT_SIG){
+    CHAT_SIG = sig;
+    box.innerHTML = rows.length ? rows.map(m=>{
+      const role = m.role === 'user' ? 'user' : (m.role === 'result' ? 'result' : 'console');
+      const who = role === 'user' ? '사장님' : (role === 'result' ? '결과' : '작업실');
+      const bad = (role === 'result' && m.ok === false) ? ' bad' : '';
+      return `<div class="msg ${role}${bad}"><span class="who">${who} · ${esc((m.at||'').slice(11,16))}</span>${esc(m.text)}</div>`;
+    }).join('') : '<div class="muted small">아직 대화가 없습니다. 아래에 “오늘 블로그 올려”처럼 적어 보세요.</div>';
+    box.scrollTop = box.scrollHeight;
+  }
+  $('chatPlan').innerHTML = plans.map(p=>`
+    <div class="planbox"><b>확인해 주세요</b> — ${esc(p.text||'')}
+${(p.actions||[]).map(a=>`${a.confirm?'⚠️ ':'▶ '}${esc(a.label)}`).join('\n')}
+      <div class="btns"><button class="btn go small" onclick="chatRun('${esc(p.id)}')">실행</button>
+      <button class="btn small" onclick="chatCancel('${esc(p.id)}')">취소</button></div></div>`).join('');
+  if(!$('chatChips').dataset.done){
+    $('chatChips').dataset.done = '1';
+    $('chatChips').innerHTML = (c.suggestions||[]).map(s=>
+      `<button class="btn small" data-t="${esc(s)}" onclick="chatQuick(this.dataset.t)">${esc(s)}</button>`).join('');
+  }
+  $('chatNote').textContent = c.daily_path ? ('기록: ' + c.daily_path) : '';
+}
+
+function chatQuick(text){ const el = $('chatInput'); if(el){ el.value = text; } chatSay(); }
+
+async function chatSay(){
+  if(PREVIEW){ toast('미리보기입니다 — 실제 실행은 노트북에서 합니다.'); return; }
+  const el = $('chatInput');
+  const text = ((el && el.value) || '').trim();
+  if(!text){ toast('할 일을 적어 주세요.'); return; }
+  if(el) el.value = '';
+  CHAT_SIG = '';
+  try{
+    const r = await post('/api/console/say', {text});
+    if(!r) return;
+    if(r.needs_confirm){ toast('확인이 필요합니다 — 위 카드에서 [실행]을 눌러 주세요.'); await load(false); return; }
+    if(r.job_id){
+      $('chatNote').textContent = '실행 중…';
+      const j = await waitJob(r.job_id, jj=>{ $('chatNote').textContent = '실행 중… (' + (jj.status==='queued'?'대기':'진행') + ')'; });
+      if(j && j.status === 'error') toast('실행 중 오류: ' + (j.error||''));
+    }
+    CHAT_SIG = '';
+    await load(false);
+  }catch(e){ toast('보내지 못했습니다.'); }
+}
+
+async function chatRun(pid){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  try{
+    const r = await post('/api/console/run', {plan_id: pid});
+    if(!r) return;
+    $('chatNote').textContent = '실행 중…';
+    const j = await waitJob(r.job_id, jj=>{ $('chatNote').textContent = '실행 중… (' + (jj.status==='queued'?'대기':'진행') + ')'; });
+    if(j && j.status === 'error') toast('실행 중 오류: ' + (j.error||''));
+    CHAT_SIG = '';
+    await load(false);
+  }catch(e){ toast('실행하지 못했습니다.'); }
+}
+
+async function chatCancel(pid){
+  try{ await post('/api/console/cancel', {plan_id: pid}); CHAT_SIG = ''; await load(false); }
+  catch(e){ toast('취소하지 못했습니다.'); }
+}
+
+function renderQueue(){
+  const q = (S && S.queue) || {};
+  const people = q.people || ['피클(메인)'];
+  const sel = $('qTo');
+  if(sel && !sel.dataset.done){
+    sel.innerHTML = people.map(x=>`<option>${esc(x)}</option>`).join('');
+    sel.dataset.done = '1';
+  }
+  const c = q.counts || {};
+  $('queueCount').textContent = `피클에게 전달 대기 ${c.outbox_pending||0}건 · 받은 답 ${c.inbox_pending||0}건`;
+  const label = {pending:'대기', delivered:'전달함', replied:'답 받음', failed:'실패', read:'읽음', cancelled:'취소'};
+  const row = (m, dir)=>`<tr><td class="small">${esc((m.created_at||'').slice(5,16))}</td>
+      <td><b>${esc(m.subject||'')}</b><div class="small muted">${esc((m.body||'').slice(0,120))}</div></td>
+      <td class="small">${esc(dir==='out'?(m.to||''):(m.from||''))}</td>
+      <td class="small">${esc(label[m.status]||m.status||'')}</td></tr>`;
+  let html = '';
+  if((q.pending||[]).length){
+    html += '<h3 style="margin-top:6px">피클에게 전달 대기</h3><table><tr><th>시각</th><th>내용</th><th>받는 사람</th><th>상태</th></tr>' +
+      q.pending.map(m=>row(m,'out')).join('') + '</table>';
+  }
+  if((q.inbox||[]).length){
+    html += '<h3 style="margin-top:14px">피클이 남긴 답</h3><table><tr><th>시각</th><th>내용</th><th>보낸 사람</th><th>상태</th></tr>' +
+      q.inbox.map(m=>row(m,'in')).join('') + '</table>';
+  }
+  if(!html) html = '<div class="muted small">아직 큐가 비어 있습니다.</div>';
+  html += `<div class="muted small" style="margin-top:8px">${esc(q.note||'')}</div>`;
+  $('queueList').innerHTML = html;
+}
+
+async function queueAdd(){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  const to = $('qTo').value || '피클(메인)';
+  const subject = ($('qSubject').value||'').trim();
+  const body = ($('qBody').value||'').trim();
+  if(!subject && !body){ toast('제목이나 내용을 적어 주세요.'); return; }
+  try{
+    const r = await post('/api/queue/add', {to, subject, body, direction:'outbox'});
+    if(r && r.ok){ toast('큐에 남겼습니다. 피클이 깨어날 때 전달됩니다.'); $('qSubject').value=''; $('qBody').value=''; await load(false); }
+  }catch(e){ toast('남기지 못했습니다.'); }
+}
+
+function suShow(html){ SU_SHOWN = html; $('suBox').innerHTML = html; }
+
+function renderSu(){
+  const su = (S && S.selfupdate) || {};
+  $('suVersion').textContent = su.version ? ('v' + su.version) : '';
+  const pend = su.pending || [];
+  const hist = su.history || [];
+  const sig = JSON.stringify([su.version, pend.map(p=>p.id + ':' + p.state), hist.map(h=>h.at)]);
+  if(sig === SU_SIG) return;
+  SU_SIG = sig;
+  if(!SU_SHOWN && pend.length){
+    suShow(pend.map(p=>`<div class="planbox"><b>${esc(p.summary||p.id)}</b>
+      · 위험도 ${esc(p.risk||'-')} · ${esc(p.state||'')}
+      <div class="btns"><button class="btn go small" onclick="suApply('${esc(p.id)}', false)">적용</button></div></div>`).join(''));
+  }
+  $('suHistory').innerHTML = hist.length
+    ? '<h3 style="margin-top:14px">최근 수정 이력</h3><table><tr><th>시각</th><th>내용</th><th>결과</th></tr>' +
+      hist.map(h=>`<tr><td class="small">${esc(h.at||'')}</td><td>${esc(h.summary||'')}</td>
+        <td class="small">${h.ok ? ('✅ 적용 ' + esc(h.version||'')) : '↩️ 되돌림'}</td></tr>`).join('') + '</table>'
+    : '';
+}
+
+function suRefresh(){ SU_SIG = ''; SU_SHOWN = ''; suShow('<div class="muted small">새로고침했습니다.</div>'); load(false); }
+
+async function suPropose(){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  const req = ($('suReq').value||'').trim();
+  if(!req){ toast('무엇을 바꿀지 적어 주세요.'); return; }
+  suShow('<div class="muted small">미리보기를 만드는 중…</div>');
+  try{
+    const r = await post('/api/selfupdate/propose', {request: req});
+    if(!r) return;
+    const j = await waitJob(r.job_id);
+    if(!j || j.status === 'error'){ suShow('<div class="muted small">미리보기를 만들지 못했습니다: ' + esc((j&&j.error)||'') + '</div>'); return; }
+    const res = j.result || {};
+    if(!res.ok){
+      suShow(`<div class="planbox">${esc(res.message || '수정안을 만들지 못했습니다.')}${res.summary?('<br><br>AI 요약: '+esc(res.summary)):''}</div>`);
+      return;
+    }
+    const p = res.proposal || {};
+    suShow(`<div class="planbox"><b>${esc(p.summary||'')}</b>
+      <div class="small">위험도 ${esc(p.risk||'')}${p.risk_why?(' — '+esc(p.risk_why)):''} · 파일 ${esc((p.files||[]).join(', '))}
+      ${p.restart_required?' · 다시 켜야 반영':''}</div>
+      ${(p.errors||[]).length?('<div class="small" style="color:#b3261e">문제: '+esc(p.errors.join(' / '))+'</div>'):''}
+      <div class="src">${esc(p.diff||'')}</div>
+      <div class="btns"><button class="btn go small" onclick="suApply('${esc(p.id)}', true)">적용</button>
+      <button class="btn small" onclick="SU_SHOWN=''; renderSu();">닫기</button></div></div>`);
+  }catch(e){ suShow('<div class="muted small">미리보기를 만들지 못했습니다.</div>'); }
+}
+
+async function suApply(pid, confirm){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  suShow('<div class="muted small">백업하고 적용하는 중… (문법·불러오기 검사까지)</div>');
+  try{
+    const r = await post('/api/selfupdate/apply', {proposal_id: pid, confirm: !!confirm});
+    if(!r) return;
+    const j = await waitJob(r.job_id);
+    if(!j || j.status === 'error'){ suShow('<div class="muted small">적용하지 못했습니다: ' + esc((j&&j.error)||'') + '</div>'); return; }
+    const res = j.result || {};
+    let html = '';
+    if(res.ok){
+      html = `<div class="planbox"><b>✅ 적용했습니다 (v${esc(res.version||'')})</b>
+        <div class="small">${esc(res.note||'')}</div>
+        <div class="small muted">백업: ${esc(res.backup||'')}</div></div>`;
+    } else if(res.pending_approval){
+      html = `<div class="planbox"><b>승인 대기</b>
+        <div class="small">${esc(res.error||'')}</div>
+        <div class="btns"><button class="btn go small" onclick="suApply('${esc(pid)}', true)">승인하고 적용</button></div></div>`;
+    } else {
+      html = `<div class="planbox"><b>적용하지 않았습니다</b>
+        <div class="small">${esc(res.error||'')}</div>
+        ${(res.errors||[]).length?('<div class="small" style="color:#b3261e">'+esc(res.errors.join(' / '))+'</div>'):''}
+        ${res.rolled_back?'<div class="small">백업에서 되돌렸습니다: '+esc((res.restored||[]).join(', '))+'</div>':''}</div>`;
+    }
+    suShow(html);
+    SU_SIG = '';
+    await load(false);
+  }catch(e){ suShow('<div class="muted small">적용하지 못했습니다.</div>'); }
+}
+
+async function suPaste(){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  const raw = window.prompt('피클이 준 수정안(JSON)을 붙여넣으세요.\n형식: {"summary":"요약","edits":[{"path":"modules/x.py","find":"원문","replace":"바뀐 내용"}]}');
+  if(!raw) return;
+  let data = null;
+  try{ data = JSON.parse(raw); }catch(e){ toast('JSON 을 읽지 못했습니다.'); return; }
+  if(!data || !data.edits){ toast('edits 가 없습니다.'); return; }
+  try{
+    const r = await post('/api/selfupdate/submit', {summary: data.summary||'', edits: data.edits, risk: data.risk||''});
+    if(!r) return;
+    const p = r.proposal || {};
+    suShow(`<div class="planbox"><b>${esc(p.summary||'수정안')}</b>
+      <div class="small">위험도 ${esc(p.risk||'')} · ${esc((p.files||[]).join(', '))}${p.restart_required?' · 다시 켜야 반영':''}</div>
+      ${(p.errors||[]).length?('<div class="small" style="color:#b3261e">문제: '+esc(p.errors.join(' / '))+'</div>'):''}
+      <div class="src">${esc(p.diff||'')}</div>
+      <div class="btns"><button class="btn go small" onclick="suApply('${esc(p.id)}', true)">적용</button></div></div>`);
+  }catch(e){ toast('등록하지 못했습니다.'); }
+}
+
+async function suRestart(){
+  if(PREVIEW){ toast('미리보기입니다.'); return; }
+  if(!window.confirm('프로그램을 다시 켭니다. 원격 주소가 새로 바뀌니, 새 주소를 다시 알려 주셔야 합니다. 진행할까요?')) return;
+  try{
+    const r = await post('/api/selfupdate/restart', {});
+    if(r && r.ok) toast('다시 켜는 중입니다 — 새 검은 창의 주소를 확인해 주세요.');
+  }catch(e){ toast('다시 켜지 못했습니다.'); }
+}
+
 /* ---------- 시작 ---------- */
 if(PREVIEW){ $('previewBadge').hidden=false; $('previewNote').hidden=false; document.title='미리보기 · 반짝반짝홈케어 PC 작업실 v' + ((DEMO.version)||''); }
+const chatEl = $('chatInput');
+if(chatEl){
+  chatEl.addEventListener('keydown', ev=>{
+    if(ev.key === 'Enter' && !ev.shiftKey){ ev.preventDefault(); chatSay(); }
+  });
+}
 load(true);
 setInterval(()=>load(false), PREVIEW? 100000 : 3000);
 </script>

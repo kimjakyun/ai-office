@@ -8,6 +8,7 @@
 """
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -139,6 +140,7 @@ def apply(progress=None) -> dict:
         src = _find_root(unpack)
         stats = {"updated": [], "preserved": [], "kept": [], "failed": []}
         _copy_tree(src, paths.APP_DIR, stats)
+        _sync_version(info["latest"])
         say(f"✅ 코드 {len(stats['updated'])}개 파일 교체 · 보존 {len(stats['preserved'])}개 · "
             f"플러그인 유지 {len(stats['kept'])}개")
         if stats["failed"]:
@@ -154,6 +156,27 @@ def apply(progress=None) -> dict:
         return {"ok": False, "error": f"업데이트하지 못했습니다: {e}", "check": info}
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def _sync_version(latest: str) -> None:
+    """압축 안 version.py 가 version.json 과 다르면 맞춰 둡니다.
+
+    (2026-12-10 발견) version.json 은 2.6.26 인데 zip 안 version.py 는 2.6.23 이라,
+    업데이트를 해도 '새 판이 있다'는 표시가 계속 남았습니다. 그 재발을 막습니다.
+    """
+    try:
+        path = os.path.join(paths.APP_DIR, "modules", "version.py")
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+        m = re.search(r'VERSION\s*=\s*"([^"]+)"', text)
+        if not m or _version_tuple(m.group(1)) == _version_tuple(latest):
+            return
+        text = text[:m.start()] + f'VERSION = "{latest}"' + text[m.end():]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        logs.log(f"🔧 판 번호를 맞췄습니다: {m.group(1)} → {latest}")
+    except Exception as e:
+        logs.log(f"판 번호를 맞추지 못했습니다: {e}", level="warn")
 
 
 def _find_root(unpack: str) -> str:
