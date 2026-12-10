@@ -474,8 +474,11 @@ def _norm_audio(src: str, dst: str, total: float, bgm: str = "", bgm_db: int = -
 
 
 # ---------------------------------------------------------------- 영상 컷
-def _make_cut(item: dict, dur: float, dst: str):
-    """한 컷(1.5~2.5초)을 1080×1920 무음 mp4 로 만듭니다."""
+def _make_cut(item: dict, dur: float, dst: str, start: float = 0.0):
+    """한 컷(1.5~2.5초)을 1080×1920 무음 mp4 로 만듭니다.
+
+    같은 클립을 여러 번 쓸 때는 start 만큼 건너뛰어 앞부분만 반복되지 않게 합니다.
+    """
     ffmpeg = _tool("ffmpeg")
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,"
           f"crop={W}:{H},setsar=1,fps={FPS},format=yuv420p")
@@ -484,6 +487,8 @@ def _make_cut(item: dict, dur: float, dst: str):
     if item["kind"] == "image":
         cmd += ["-loop", "1", "-t", f"{dur:.3f}", "-i", src]
     else:
+        if start > 0.05:
+            cmd += ["-ss", f"{start:.3f}"]
         cmd += ["-stream_loop", "-1", "-t", f"{dur:.3f}", "-i", src]
     cmd += ["-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
             "-g", str(FPS * 2), "-pix_fmt", "yuv420p", dst]
@@ -643,11 +648,28 @@ def assemble(clips=None, hook: str = "", script: str = "", voice: str = "",
     for i, d in enumerate(cuts):
         plan.append((items[i % len(items)], d))
 
+    # 원본 영상 길이(같은 클립을 다시 쓸 때 앞부분만 반복되지 않게 건너뛸 위치 계산)
+    src_len = {}
+    for item in items:
+        if item["kind"] == "video":
+            try:
+                src_len[item["path"]] = _duration(item["path"])
+            except Exception:
+                src_len[item["path"]] = 0.0
+
     # 4) 컷 만들기 --------------------------------------------------------
-    segs = []
+    segs, cursor = [], {}
     for i, (item, d) in enumerate(plan):
         seg = os.path.join(work, f"cut_{i:03d}.mp4")
-        _make_cut(item, d, seg)
+        start = 0.0
+        if item["kind"] == "video":
+            total_src = src_len.get(item["path"], 0.0)
+            cur = cursor.get(item["path"], 0.0)
+            if total_src > d + 0.1 and cur + d > total_src - 0.05:
+                cur = 0.0                       # 끝까지 갔으면 처음부터 다시
+            start = cur if total_src > d + 0.1 else 0.0
+            cursor[item["path"]] = start + d
+        _make_cut(item, d, seg, start)
         segs.append(seg)
         if i % 4 == 3 or i == len(plan) - 1:
             say(f"컷 {i + 1}/{len(plan)} 준비")
