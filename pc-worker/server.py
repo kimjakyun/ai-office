@@ -47,6 +47,7 @@ from modules import (
     research,
     self_update,
     shorts_factory,
+    shorts_maker,
     soomgo,
     thumbnail,
     threads_publer,
@@ -283,6 +284,7 @@ def state(request: Request):
         "console": work_console.brief(limit=20),
         "queue": pickle_queue.brief(limit=8),
         "selfupdate": self_update.state(),
+        "shorts_maker": LAST.get("shorts_maker"),
         "paths": {"log": paths.LOG_DIR, "output": paths.OUTPUT_DIR, "screenshot": paths.SCREENSHOT_DIR},
     }
 
@@ -720,6 +722,60 @@ def make_shorts(req: ShortsReq):
         LAST["shorts"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
         return res
     return {"job_id": start_job("shorts", "쇼츠 조립", run)}
+
+
+# ------------------------------------------------- 쇼츠 자동 조립(v2.8)
+class ShortsScanReq(BaseModel):
+    folder: str = ""
+
+
+class ShortsAssembleReq(BaseModel):
+    clips: list[str] = []
+    folder: str = ""
+    hook: str = ""
+    script: str = ""
+    voice: str = ""
+    rate: str = "+0%"
+    audio_path: str = ""
+    bgm_path: str = ""
+    bgm_db: int = -19
+
+
+@app.get("/api/shorts/info")
+def shorts_maker_info():
+    return shorts_maker.capabilities()
+
+
+@app.post("/api/shorts/scan")
+def shorts_maker_scan(req: ShortsScanReq):
+    try:
+        return shorts_maker.scan_folder(req.folder)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/shorts/assemble")
+def shorts_maker_assemble(req: ShortsAssembleReq):
+    clips = [p for p in req.clips if str(p).strip()]
+    folder = (req.folder or "").strip()
+    rate = (req.rate or "+0%").strip()
+    if not re.match(r"^[+-]\d{1,3}%$", rate):
+        rate = "+0%"
+    bgm_db = max(-30, min(-6, int(req.bgm_db or -19)))
+
+    def run():
+        local = list(clips)
+        if folder:
+            local += [f["path"] for f in shorts_maker.scan_folder(folder)["files"]]
+        res = shorts_maker.assemble(
+            clips=local, hook=req.hook, script=req.script,
+            voice=req.voice or config.load_config().get("tts_voice", "ko-KR-SunHiNeural"),
+            rate=rate, audio_path=req.audio_path, bgm_path=req.bgm_path, bgm_db=bgm_db,
+            on_progress=lambda m: logs.log("🎬 " + m),
+        )
+        LAST["shorts_maker"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("shorts_maker", "쇼츠 자동 조립", run)}
 
 
 # ---------------------------------------------------------------- 티스토리·픽블러·틱톡·체험단

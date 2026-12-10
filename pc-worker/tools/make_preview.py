@@ -57,6 +57,16 @@ DEMO = {
         {"seq": 7, "time": "09:12", "level": "warn", "msg": "카카오맵: 카카오가 자동 접속을 막습니다(HTTP 403) — 브라우저 점검 필요"},
     ],
     "jobs": [],
+    "shorts_maker": {
+        "at": "12-10 20:12",
+        "result": {
+            "ok": True, "mp4": "", "name": "shorts_20261210_201200.mp4",
+            "duration": 24.7, "size_mb": 4.1, "clips": 3, "cuts": 13,
+            "hook": "에어컨 냄새 참지 마세요",
+            "cues": [{"text": "겨울에 난방기를 처음 켜면", "start": 0, "end": 3.1},
+                     {"text": "퀴퀴한 냄새가 납니다.", "start": 3.1, "end": 6.0}],
+        },
+    },
     "ui": {
         "blog_form": {
             "topic": "주거/인테리어 — 난방기 첫 가동 냄새",

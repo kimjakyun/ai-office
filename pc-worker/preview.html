@@ -185,6 +185,7 @@
     <button class="tab" data-tab="social">인스타·틱톡</button>
     <button class="tab" data-tab="adpost">애드포스트</button>
     <button class="tab" data-tab="shorts">썸네일·쇼츠</button>
+    <button class="tab" data-tab="maker">🎬 쇼츠 조립</button>
     <button class="tab" data-tab="deal">🔥 핫딜</button>
     <button class="tab" data-tab="affiliate">🔗 제휴 링크</button>
     <button class="tab" data-tab="link">링크 회의</button>
@@ -484,14 +485,103 @@
       <div id="thumbPreview"></div>
     </div>
     <div class="card">
-      <h2>영상 조립 (컷편집·자막·TTS)</h2>
-      <p class="muted">대본 → Edge TTS 음성 → 9:16 MP4. 이 조립은 이 PC에서 무료로 돕니다.</p>
+      <h2>영상 조립 (대본 → 정지화면 + TTS)</h2>
+      <p class="muted">대본 → Edge TTS 음성 → 9:16 MP4(장면 그림). 이 조립은 이 PC에서 무료로 돕니다.<br>
+        실제 촬영 클립을 잘라 붙이는 <b>컷편집 방식</b>은 새 탭 <b>🎬 쇼츠 조립</b> 에서 합니다.</p>
       <div class="field"><label>주제 (대본 자동 생성)</label><input type="text" id="shortsTopic" placeholder="예: 겨울철 난방비 아끼는 보일러 외출모드"></div>
-      <div class="btns"><button class="btn go" onclick="makeShorts()">쇼츠 조립</button></div>
+      <div class="btns"><button class="btn go" onclick="makeShorts()">쇼츠 조립</button>
+        <button class="btn" onclick="showTab('maker')">🎬 쇼츠 자동 조립으로</button></div>
       <div class="muted small" id="shortsLast" style="margin-top:8px"></div>
       <div class="sep"></div>
       <h3>이 조립에서 자동으로 못 하는 것</h3>
       <div id="blockedShorts"></div>
+    </div>
+  </section>
+
+  <!-- ================= 🎬 쇼츠 자동 조립(v2.8) ================= -->
+  <section class="pane" id="pane-maker">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">🎬 쇼츠 자동 조립</h2>
+        <span class="badge" id="makerReady">준비 확인 중…</span>
+      </div>
+      <p class="muted">클립·사진을 <b>9:16(1080×1920)</b>으로 가운데 크롭해 소리를 없애고 <b>1.5~2.5초씩</b> 잘라 음성 길이에 맞춰 잇습니다.
+        대본은 줄 단위 자막으로, 후킹은 <b>0~2초</b> 상단에 얹고, 결과는 <b>10MB 이하 MP4</b>로 저장합니다.</p>
+      <div id="makerHints"></div>
+      <div class="muted small">전부 이 PC 안에서 돕니다(영상·대본을 밖으로 보내지 않음). 음성만 무료 Edge TTS를 씁니다.</div>
+    </div>
+
+    <div class="card">
+      <h3>① 클립·사진</h3>
+      <div class="field"><label>파일 고르기 (여러 개 한 번에, mp4·mov·jpg·png)</label>
+        <input type="file" id="makerFiles" accept="video/*,image/*" multiple>
+        <div class="filelist" id="makerFilesList">아직 고르지 않았습니다.</div></div>
+      <div class="grid2">
+        <div class="field"><label>또는 노트북 폴더 경로</label>
+          <input type="text" id="makerFolder" placeholder="예: C:\Users\사장님\Desktop\클립"></div>
+        <div class="field" style="display:flex;align-items:flex-end">
+          <button class="btn" onclick="makerScan()">폴더에서 찾기</button></div>
+      </div>
+      <div class="filelist" id="makerFolderList"></div>
+      <div class="muted small">클립이 하나도 없으면 어두운 배경으로 채웁니다. 순서는 파일 이름 순서입니다.</div>
+    </div>
+
+    <div class="card">
+      <h3>② 후킹·대본</h3>
+      <div class="field"><label>상단 후킹 (선택, 2줄까지 · 0~2초 노란 굵은 글씨)</label>
+        <textarea id="makerHook" style="min-height:74px" placeholder="에어컨 냄새 참지 마세요
+분해세척 3가지 순서"></textarea></div>
+      <div class="field"><label>대본 (줄바꿈마다 자막 한 장 · 음성 길이에 비례해 시간 배분)</label>
+        <textarea id="makerScript" class="tall" placeholder="겨울에 난방기를 처음 켜면 퀴퀴한 냄새가 납니다.
+필터만 닦아도 다음 주에 또 돌아옵니다.
+열교환기 핀 사이 먼지가 원인입니다."></textarea></div>
+      <div class="muted small">자막은 하단 안전영역(Y 1020~1210)에 흰 글씨 + 검정 외곽선으로 깔립니다. 한 줄 13자 안쪽이 보기 좋습니다.</div>
+    </div>
+
+    <div class="card">
+      <h3>③ 소리</h3>
+      <div class="grid2">
+        <div class="field"><label>음성 (무료 Edge TTS)</label>
+          <select id="makerVoice">
+            <option value="ko-KR-SunHiNeural">선희 · 여성(차분)</option>
+            <option value="ko-KR-JiMinNeural">지민 · 여성(밝은 톤)</option>
+            <option value="ko-KR-SeoHyeonNeural">서현 · 여성(또렷)</option>
+            <option value="ko-KR-YuJinNeural">유진 · 여성(부드러움)</option>
+            <option value="ko-KR-InJoonNeural">인준 · 남성(낮은 톤)</option>
+            <option value="ko-KR-HyunsuMultilingualNeural">현수 · 남성(다국어)</option>
+            <option value="ko-KR-BongJinNeural">봉진 · 남성(안정)</option>
+            <option value="ko-KR-GookMinNeural">국민 · 남성(힘 있음)</option>
+          </select></div>
+        <div class="field"><label>말 속도</label>
+          <select id="makerRate">
+            <option value="-10%">조금 느리게 (-10%)</option>
+            <option value="+0%" selected>보통</option>
+            <option value="+8%">조금 빠르게 (+8%)</option>
+            <option value="+15%">빠르게 (+15%)</option>
+          </select></div>
+      </div>
+      <div class="field"><label>직접 만든 음성 파일 (선택 · mp3·wav, 예: 타입캐스트 수지)</label>
+        <input type="file" id="makerAudio" accept="audio/*">
+        <div class="filelist" id="makerAudioList">올리면 위 TTS 대신 이 음성으로 맞춥니다.</div></div>
+      <div class="grid2">
+        <div class="field"><label>배경음악 (선택 · mp3·wav)</label>
+          <input type="file" id="makerBgm" accept="audio/*">
+          <div class="filelist" id="makerBgmList"></div></div>
+        <div class="field"><label>배경음악 크기</label>
+          <select id="makerBgmDb">
+            <option value="-18">-18dB (조금 크게)</option>
+            <option value="-19" selected>-19dB (보통)</option>
+            <option value="-20">-20dB (작게)</option>
+            <option value="-22">-22dB (아주 작게)</option>
+          </select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="btns"><button class="btn go" id="makerGo" onclick="makerAssemble()">조립 시작</button></div>
+      <div class="status-line" id="makerStatus" style="margin-top:10px"></div>
+      <div id="makerOut"></div>
+      <div class="muted small" id="makerHistory" style="margin-top:8px"></div>
     </div>
   </section>
 
@@ -959,7 +1049,7 @@
 <script>
 const PREVIEW = true;
 const DEMO = {
- "version": "2.7.2",
+ "version": "2.8.0",
  "now": "2026-12-08 (화) 17:05",
  "preview": true,
  "login": {
@@ -1353,6 +1443,31 @@ const DEMO = {
   }
  ],
  "jobs": [],
+ "shorts_maker": {
+  "at": "12-10 20:12",
+  "result": {
+   "ok": true,
+   "mp4": "",
+   "name": "shorts_20261210_201200.mp4",
+   "duration": 24.7,
+   "size_mb": 4.1,
+   "clips": 3,
+   "cuts": 13,
+   "hook": "에어컨 냄새 참지 마세요",
+   "cues": [
+    {
+     "text": "겨울에 난방기를 처음 켜면",
+     "start": 0,
+     "end": 3.1
+    },
+    {
+     "text": "퀴퀴한 냄새가 납니다.",
+     "start": 3.1,
+     "end": 6.0
+    }
+   ]
+  }
+ },
  "ui": {
   "blog_form": {
    "topic": "주거/인테리어 — 난방기 첫 가동 냄새",
@@ -2356,6 +2471,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab
 function showTab(name){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
   document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active', p.id==='pane-'+name));
+  if(name==='maker' && !PREVIEW && !MAKER.info) makerInfo();
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -2418,6 +2534,7 @@ function render(){
   if(S.last && S.last.place) $('placeLast').textContent = lastLine('새소식', S.last.place);
   if(S.last && S.last.clip) $('clipLast').textContent = lastLine('클립', S.last.clip);
   if(S.last && S.last.shorts) $('shortsLast').textContent = lastLine('쇼츠', S.last.shorts);
+  renderMaker(S.shorts_maker || null);
 
   const rb = $('routineToggle');
   rb.textContent = (S.scheduler && S.scheduler.enabled) ? '루틴 자동 끄기' : '루틴 자동 켜기';
@@ -2879,6 +2996,135 @@ async function makeThumb(){
 async function makeShorts(){
   const r = await post('/api/shorts', {topic:$('shortsTopic').value});
   if(r) toast('쇼츠 조립을 시작했습니다. 시간이 몇 분 걸릴 수 있습니다.');
+}
+
+/* ---------- 🎬 쇼츠 자동 조립(v2.8) ---------- */
+let MAKER = {clips:[], audio:'', bgm:'', folderFiles:[], info:null};
+
+async function makerInfo(){
+  if(PREVIEW){
+    $('makerReady').textContent = '미리보기';
+    $('makerReady').className = 'badge preview';
+    $('makerHints').innerHTML = '<div class="hint">미리보기 화면입니다. 실제 조립은 노트북에서 합니다.</div>';
+    return;
+  }
+  try{
+    const r = await api('/api/shorts/info');
+    MAKER.info = r || null;
+    const ok = r && r.ok;
+    $('makerReady').textContent = ok ? ('준비됨 · ' + (r.size||'1080x1920')) : '준비 안 됨';
+    $('makerReady').className = 'badge ' + (ok ? 'auto' : 'blocked');
+    const hints = (r && r.hints) || [];
+    $('makerHints').innerHTML = hints.length
+      ? hints.map(h=>`<div class="notice" style="margin-bottom:8px">${esc(h)}</div>`).join('')
+      : '<div class="hint">FFmpeg · 자막 그리기 · 무료 음성 모두 준비되어 있습니다.</div>';
+  }catch(e){ $('makerReady').textContent = '확인 실패'; }
+}
+
+async function makerUpload(){
+  if(PREVIEW){ toast('미리보기에서는 파일을 올리지 않습니다.'); return; }
+  const input = $('makerFiles');
+  const names = [];
+  for(const f of input.files){
+    const fd = new FormData(); fd.append('file', f);
+    try{
+      $('makerFilesList').textContent = '올리는 중… ' + f.name;
+      const res = await fetch('/api/upload', {method:'POST', body:fd});
+      if(!res.ok) throw new Error('업로드 실패');
+      const j = await res.json();
+      MAKER.clips.push(j.path); names.push(f.name);
+    }catch(e){ toast('파일 업로드 실패: ' + f.name); }
+  }
+  $('makerFilesList').textContent = MAKER.clips.length
+    ? ('올린 파일 ' + MAKER.clips.length + '개 · ' + names.join(' · '))
+    : '아직 고르지 않았습니다.';
+}
+$('makerFiles').onchange = ()=>makerUpload();
+
+async function makerAudioUpload(el, key, listEl){
+  if(PREVIEW){ toast('미리보기에서는 파일을 올리지 않습니다.'); return; }
+  const f = el.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  const res = await fetch('/api/upload', {method:'POST', body:fd});
+  if(!res.ok){ toast('파일 업로드 실패'); return; }
+  const j = await res.json(); MAKER[key] = j.path;
+  listEl.textContent = f.name + ' 올림';
+}
+$('makerAudio').onchange = e=>makerAudioUpload(e.target, 'audio', $('makerAudioList'));
+$('makerBgm').onchange = e=>makerAudioUpload(e.target, 'bgm', $('makerBgmList'));
+
+async function makerScan(){
+  if(PREVIEW){ toast('미리보기에서는 폴더를 읽지 않습니다.'); return; }
+  const folder = $('makerFolder').value.trim();
+  if(!folder) return toast('폴더 경로를 넣어 주세요.');
+  const r = await post('/api/shorts/scan', {folder});
+  if(!r) return;
+  MAKER.folderFiles = (r.files || []).map(f=>f.path);
+  $('makerFolderList').textContent = MAKER.folderFiles.length
+    ? ('찾은 파일 ' + MAKER.folderFiles.length + '개: ' + (r.files||[]).map(f=>f.name).slice(0,8).join(' · ') + (MAKER.folderFiles.length>8?' …':''))
+    : '이 폴더에 영상·사진이 없습니다.';
+}
+
+async function makerAssemble(){
+  if(PREVIEW){ toast('미리보기 화면입니다 — 실제 조립은 노트북에서 합니다.'); return; }
+  const clips = MAKER.clips.slice();
+  const folder = $('makerFolder').value.trim();
+  const script = $('makerScript').value.trim();
+  if(!clips.length && !folder) return toast('클립을 올리거나 폴더를 골라 주세요.');
+  if(!script && !MAKER.audio) return toast('대본을 넣거나 직접 만든 음성 파일을 올려 주세요.');
+  const btn = $('makerGo'); btn.disabled = true;
+  $('makerStatus').textContent = '조립을 시작합니다…';
+  $('makerOut').innerHTML = '';
+  try{
+    const r = await post('/api/shorts/assemble', {
+      clips, folder, script,
+      hook: $('makerHook').value,
+      voice: $('makerVoice').value,
+      rate: $('makerRate').value,
+      audio_path: MAKER.audio,
+      bgm_path: MAKER.bgm,
+      bgm_db: Number($('makerBgmDb').value || -19),
+    });
+    if(!r) throw new Error('시작하지 못했습니다');
+    const started = Date.now();
+    const j = await waitJob(r.job_id, jj=>{
+      const sec = Math.round((Date.now()-started)/1000);
+      $('makerStatus').textContent = (jj.status==='queued'? '대기 중' : '조립 중') + `… ${sec}초 (음성→컷→자막→합성)`;
+    });
+    if(!j) throw new Error('결과를 받지 못했습니다');
+    if(j.status === 'error'){
+      $('makerStatus').innerHTML = `<span class="warn">${esc(j.error || '조립에 실패했습니다.')}</span>`;
+      toast('조립하지 못했습니다. 위 안내를 확인해 주세요.');
+      return;
+    }
+    $('makerStatus').textContent = '완성했습니다.';
+    renderMaker({at:'방금', result:j.result});
+    toast('쇼츠를 완성했습니다.');
+  }catch(e){
+    $('makerStatus').innerHTML = `<span class="warn">${esc(e.message || '조립하지 못했습니다.')}</span>`;
+  }finally{ btn.disabled = false; }
+}
+
+let MAKER_SIG = '';
+function renderMaker(last){
+  const box = $('makerOut');
+  const res = (last && last.result) || null;
+  // 같은 결과를 3초마다 다시 그리면 영상이 처음으로 되감기므로, 바뀔 때만 그립니다.
+  const sig = res && res.mp4 ? res.mp4 : '';
+  if(sig && sig === MAKER_SIG) return;
+  MAKER_SIG = sig;
+  $('makerHistory').textContent = res && last
+    ? `마지막 조립 ${last.at||''} · ${res.duration||0}초 · ${res.size_mb||0}MB · 자막 ${(res.cues||[]).length}개` : '';
+  if(!res){ box.innerHTML = ''; return; }
+  if(!res.mp4){
+    box.innerHTML = `<div class="hint" style="margin-top:10px">${esc(res.duration||0)}초 · ${esc(res.size_mb||0)}MB · 컷 ${esc(res.clips||0)}개 · 자막 ${esc((res.cues||[]).length)}개 (미리보기 예시)</div>`;
+    return;
+  }
+  const url = '/api/file?path=' + encodeURIComponent(res.mp4);
+  box.innerHTML = `<div class="hint" style="margin-top:10px">${esc(res.name||'')} · ${esc(res.duration)}초 · ${esc(res.size_mb)}MB · 컷 ${esc(res.clips)}개 · 자막 ${esc((res.cues||[]).length)}개${res.hook?' · 후킹 2초':''}</div>
+    <video controls preload="metadata" style="width:100%;max-width:340px;border-radius:14px;border:1px solid var(--line);margin-top:10px;background:#000" src="${url}"></video>
+    <div class="btns"><a class="btn primary" href="${url}" download="${esc(res.name||'shorts.mp4')}">파일 내려받기</a></div>
+    <div class="muted small" style="margin-top:6px">노트북의 output 폴더에 저장했습니다. 틱톡·인스타·유튜브에 그대로 올리면 됩니다.</div>`;
 }
 
 /* ---------- 모니터링 ---------- */
@@ -4209,6 +4455,7 @@ if(chatEl){
   });
 }
 load(true);
+if(!PREVIEW) makerInfo();
 setInterval(()=>load(false), PREVIEW? 100000 : 3000);
 </script>
 </body>
