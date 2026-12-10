@@ -269,6 +269,10 @@
         1회·하루 상한과 4~9초 랜덤 대기가 걸립니다(짧은 시간에 몰아 달면 네이버가 제한할 수 있어서입니다).</p>
       <div class="counts-row" id="socialCounts"></div>
       <div class="muted small" id="socialCaps" style="margin-top:8px"></div>
+      <div id="socialLogin" style="margin-top:10px"></div>
+      <div class="btns" style="margin-top:8px">
+        <button class="btn small" onclick="socialLoginCheck()">네이버 로그인 확인</button>
+      </div>
     </div>
 
     <div class="card">
@@ -511,6 +515,23 @@
       <div class="muted small">전부 이 PC 안에서 돕니다(영상·대본을 밖으로 보내지 않음). 음성만 무료 Edge TTS를 씁니다.</div>
     </div>
 
+    <div class="card" style="border:1.5px solid var(--accent,#2563eb)">
+      <h3 style="margin-top:0">✨ AI로 후킹·대본 자동 작성</h3>
+      <p class="muted small">주제·상품명과 핵심 포인트만 넣으면 저장된 AI 키로 <b>상단 후킹 2줄 + 하단 대본 4~6줄</b>을 바로 써서 아래 ②칸에 채워 넣습니다.
+        <span id="makerRulesNote" class="muted">영상 분석에서 적용한 규칙은 아직 없습니다.</span></p>
+      <div class="grid2">
+        <div class="field"><label>주제 · 상품명</label>
+          <input type="text" id="makerAiTopic" placeholder="예: 겨울 난방기 첫 가동 필터 먼지"></div>
+        <div class="field"><label>올릴 채널 (선택)</label>
+          <input type="text" id="makerAiChannel" placeholder="예: 유자몽만물 · 반짝반짝홈케어"></div>
+      </div>
+      <div class="field"><label>핵심 포인트 (선택 · 쉼표로 나열)</label>
+        <input type="text" id="makerAiPoints" placeholder="예: 냄새 원인은 열교환기, 분해세척 3단계, 셀프로는 한계"></div>
+      <div class="btns"><button class="btn go" id="makerAiGo" onclick="makerAiDraft()">AI로 후킹·대본 자동 작성</button>
+        <button class="btn" onclick="makerAiClearRules()">적용 규칙 비우기</button></div>
+      <div class="muted small" id="makerAiNote" style="margin-top:8px"></div>
+    </div>
+
     <div class="card">
       <h3>① 클립·사진</h3>
       <div class="field"><label>파일 고르기 (여러 개 한 번에, mp4·mov·jpg·png)</label>
@@ -667,15 +688,19 @@
     </div>
   </section>
 
-  <!-- ================= 유튜브 영상 분석 ================= -->
+  <!-- ================= 영상 분석 (유튜브·틱톡·인스타·내 영상) ================= -->
   <section class="pane" id="pane-video">
     <div class="card">
-      <h2>🎬 유튜브 영상 분석</h2>
-      <p class="muted">영상 주소 하나를 넣으면 <b>기본 정보(제목·채널·길이·조회수·태그)와 자막</b>을 읽고,
-        <b>초반 훅 · 전개 구조 · 자막·썸네일 특징 · 성공 요인 · 우리 채널 적용 포인트</b>를 AI로 정리합니다.
-        쇼츠·롱폼·라이브 모두 되고, 결과는 <b>data/video_analysis/</b> 에 파일로 남습니다. (AI 호출 1회)</p>
-      <div class="field"><label>영상 주소</label>
-        <input type="text" id="videoUrl" placeholder="https://youtu.be/…  ·  https://www.youtube.com/shorts/…  ·  https://www.youtube.com/watch?v=…"></div>
+      <h2>🎬 영상 분석 <span class="muted small" style="font-weight:400">유튜브 · 틱톡 · 인스타 · 내 영상</span></h2>
+      <p class="muted">주소 하나(또는 이 PC의 영상 파일)를 넣으면 <b>기본 정보·자막·프레임</b>을 읽고,
+        <b>초반 훅 · 전개 구조 · 편집 템포 · 자막 스타일 · 성공 요인 · 우리 채널 적용 포인트</b>를 AI로 정리합니다.
+        결과는 <b>data/video_analysis/</b> 에 파일로 남고, <b>[쇼츠 조립에 바로 적용]</b>을 누르면 그 규칙이
+        아래 <b>🎬 쇼츠 조립</b> 탭의 AI 대본에 자동으로 반영됩니다. (AI 호출 1회)</p>
+      <div class="field"><label>영상 주소 (또는 내 PC 영상 파일 경로)</label>
+        <input type="text" id="videoUrl" placeholder="유튜브 youtu.be/… · youtube.com/shorts/…  |  틱톡 tiktok.com/@아이디/video/…  |  인스타 instagram.com/reel/…  |  C:\Users\…\영상.mp4"></div>
+      <div class="field"><label>또는 이 PC의 영상 파일 올리기 (mp4·mov · 분석 후 지워도 됩니다)</label>
+        <input type="file" id="videoFile" accept="video/*">
+        <div class="filelist" id="videoFileList">올리면 위 주소칸에 파일 경로가 들어갑니다.</div></div>
       <div class="row" style="gap:10px;align-items:flex-end">
         <div class="field" style="flex:1;min-width:210px;margin-bottom:0"><label>볼 채널 (적용 포인트)</label>
           <select id="videoChannel">
@@ -689,16 +714,19 @@
           <input type="text" id="videoMemo" placeholder="예: 이 후킹 방식을 마음뭉클 12화에 쓸까?"></div>
       </div>
       <div class="row" style="gap:18px;margin-top:12px">
-        <label class="small"><input type="checkbox" id="videoThumb" checked> 썸네일 이미지도 AI에게 보여 주기</label>
-        <label class="small"><input type="checkbox" id="videoCookies" checked> 유튜브가 막으면 크롬 로그인 쿠키 사용</label>
+        <label class="small"><input type="checkbox" id="videoThumb" checked> 썸네일·프레임 이미지도 AI에게 보여 주기</label>
+        <label class="small"><input type="checkbox" id="videoCookies" checked> 막히면 브라우저 로그인 쿠키 사용</label>
       </div>
       <div class="btns">
         <button class="btn primary" onclick="analyzeVideo()">영상 분석</button>
+        <button class="btn" onclick="copyVideoReport()">결과 요약 복사(피클 보고용)</button>
+        <button class="btn go" onclick="applyVideoToShorts()">쇼츠 조립에 바로 적용</button>
         <button class="btn" onclick="copyVideoPrompt()">복사용 요청문 복사</button>
-        <button class="btn" onclick="copyVideoResult()">분석 결과 복사</button>
+        <button class="btn" onclick="copyVideoResult()">분석 결과 전체 복사</button>
         <button class="btn" onclick="loadRecentVideos()">최근 분석 열기</button>
       </div>
       <div class="muted small" id="videoNote" style="margin-top:8px"></div>
+      <div id="videoApplied" style="margin-top:8px"></div>
       <div id="videoRecent" style="margin-top:10px"></div>
     </div>
     <div class="card">
@@ -721,7 +749,11 @@
       <div id="videoCaptions"><div class="muted">화면 글자·말 속도를 정리합니다.</div></div>
     </div>
     <div class="card">
-      <h3>썸네일</h3>
+      <h3>편집 템포 · 프레임</h3>
+      <div id="videoEdit"><div class="muted">컷 길이·전환·효과와 뽑은 프레임을 보여 줍니다.</div></div>
+    </div>
+    <div class="card">
+      <h3>썸네일 · 첫 화면</h3>
       <div id="videoThumbBox"><div class="muted">썸네일 글자·구도·색을 봅니다.</div></div>
     </div>
     <div class="card">
@@ -1049,7 +1081,7 @@
 <script>
 const PREVIEW = true;
 const DEMO = {
- "version": "2.8.1",
+ "version": "2.9.0",
  "now": "2026-12-08 (화) 17:05",
  "preview": true,
  "login": {
@@ -2030,6 +2062,12 @@ const DEMO = {
    "video_id": "HZOs4Khi4A8",
    "kind": "watch",
    "format": "롱폼",
+   "platform": "youtube",
+   "platform_label": "유튜브",
+   "sources": [
+    "yt-dlp",
+    "oembed"
+   ],
    "url": "https://youtu.be/HZOs4Khi4A8",
    "title": "조회수 나오다가 갑자기 멈추는 진짜 이유, 유튜브 업로드 후 절대 금지 행동 7가지",
    "channel": "온라인 사장, 온라인에서 월세받기",
@@ -2048,6 +2086,10 @@ const DEMO = {
     "유튜브 수익"
    ],
    "thumbnail": "https://i.ytimg.com/vi/HZOs4Khi4A8/hqdefault.jpg",
+   "frames": [],
+   "images_used": 1,
+   "resolution": "1920x1080",
+   "fps": "30",
    "note": ""
   },
   "analysis": {
@@ -2095,6 +2137,23 @@ const DEMO = {
     "pacing": "2~3초마다 자막 교체, 말은 빠르게",
     "note": "자동 자막 기준"
    },
+   "edit": {
+    "tempo": "3~4초 간격 컷, 화면 전환 빠름",
+    "cuts": "스튜디오 화면 + 예시 화면을 번갈아",
+    "effects": "숫자 카운터와 그래프 하락 애니메이션",
+    "frames": [
+     {
+      "index": 1,
+      "at": "0.50초",
+      "sees": "빨간 숫자 7과 경고 아이콘"
+     },
+     {
+      "index": 2,
+      "at": "6.25초",
+      "sees": "하락 그래프와 자막 한 줄"
+     }
+    ]
+   },
    "thumbnail": {
     "seen": true,
     "text": "영상 업로드 후 절대 하지말아야 할 7가지",
@@ -2141,7 +2200,36 @@ const DEMO = {
    "path": "data/video_analysis/20261208-165705_조회수-멈추는-이유"
   },
   "markdown": "# 영상 분석 — 조회수 나오다가 갑자기 멈추는 진짜 이유\n\n(미리보기 예시)",
+  "report": "[영상 분석 보고] 유튜브 · 조회수 나오다가 갑자기 멈추는 진짜 이유\n- (미리보기 예시)",
   "copy_prompt": "유튜브 영상 하나 분석해서 우리 채널에 적용할 점을 정리해 줘."
+ },
+ "applied_rules": {
+  "count": 2,
+  "updated_at": "2026-12-11T04:30:00",
+  "rules": [
+   {
+    "kind": "후킹",
+    "text": "첫 2줄 후킹은 이런 방식으로: \"조회수 나오다가 갑자기 멈춘 적 있으시죠?\" (질문형)",
+    "platform": "유튜브",
+    "source_title": "조회수 나오다가 갑자기 멈추는 진짜 이유"
+   },
+   {
+    "kind": "편집",
+    "text": "편집 템포: 3~4초 간격 컷, 화면 전환 빠름",
+    "platform": "유튜브",
+    "source_title": "조회수 나오다가 갑자기 멈추는 진짜 이유"
+   }
+  ],
+  "sources": [
+   {
+    "at": "2026-12-11T04:30:00",
+    "platform": "youtube",
+    "title": "조회수 나오다가 갑자기 멈추는 진짜 이유",
+    "url": "https://youtu.be/HZOs4Khi4A8",
+    "count": 2
+   }
+  ],
+  "path": "data/applied_rules.json"
  },
  "blog_social": {
   "total": {
@@ -2192,7 +2280,24 @@ const DEMO = {
     "post": "대구 수성못 맛집 후기"
    }
   ],
-  "runs": []
+  "runs": [],
+  "last": {
+   "at": "2026-12-10 06:25",
+   "posted": 0,
+   "errors": 4,
+   "login_required": false,
+   "reasons": {
+    "comment_box_missing": 3,
+    "buddy_confirm_missing": 3
+   },
+   "error_samples": [
+    "이석덕생면파스타…: 댓글 입력칸을 찾지 못했습니다(로그아웃됐거나 화면 구조가 바뀌었습니다).",
+    "timothy059: [확인] 버튼을 찾지 못했습니다(화면 구조 확인 필요)"
+   ],
+   "note": "",
+   "stopped": "연속 실패 3회 — 여기서 멈췄습니다."
+  },
+  "login_message": "네이버 로그인이 만료되어 소통을 시작할 수 없습니다. [네이버 로그인] 먼저 진행해 주세요"
  },
  "deal_list": [
   {
@@ -2471,7 +2576,9 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab
 function showTab(name){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
   document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active', p.id==='pane-'+name));
-  if(name==='maker' && !MAKER.info) makerInfo();
+  if(name==='maker'){ if(!MAKER.info) makerInfo(); loadVideoRules(); }
+  if(name==='video') loadVideoRules();
+  if(name==='blogsocial') renderBlogSocial();
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -2638,6 +2745,47 @@ function renderBlogSocial(){
     `1회 상한 대댓글 ${sc.reply_my||15} · 이웃 댓글 ${sc.neighbor_comment||8} · 이웃 신청 ${sc.add_neighbor||8}  |  `+
     `하루 상한 ${dc.reply_my||20} / ${dc.neighbor_comment||12} / ${dc.add_neighbor||15}  |  작업 사이 ${dl[0]}~${dl[1]}초 대기  |  이력 파일 ${bs.history_path||'data/blog_social_history.json'}`;
   if(SOCIAL) renderSocialResult(SOCIAL);
+  const last = bs.last || {};
+  const loginBox = $('socialLogin');
+  if(loginBox){
+    const runAt = last.at ? ('최근 실행 ' + last.at) : '아직 실행 기록이 없습니다';
+    if(last.login_required){
+      loginBox.innerHTML = `<div class="notice" style="border-left:4px solid #d97706"><b>🔒 ${esc(bs.login_message || '네이버 로그인이 만료되어 소통을 시작할 수 없습니다. [네이버 로그인] 먼저 진행해 주세요')}</b>
+        <div class="muted small" style="margin-top:4px">${esc(runAt)} · [네이버 로그인]을 누른 뒤 다시 실행해 주세요.</div></div>`;
+    } else if((last.error_samples||[]).length){
+      loginBox.innerHTML = `<div class="notice"><b>최근 실행에서 걸린 곳</b>
+        <div class="muted small" style="margin-top:4px">${esc(runAt)} · ${esc(reasonText(last.reasons))}</div>
+        <div class="muted small" style="margin-top:2px">${last.error_samples.slice(0,3).map(e=>'· '+esc(String(e).slice(0,100))).join('<br>')}</div></div>`;
+    } else {
+      loginBox.innerHTML = `<div class="muted small">${esc(runAt)}${last.posted? ' · 실제 등록 '+last.posted+'건':''}${last.errors? ' · 실패 '+last.errors+'건':''}</div>`;
+    }
+  }
+}
+
+function reasonText(reasons){
+  const names = {login_expired:'로그인 풀림', blocked:'자동 접속 차단', comment_disabled:'댓글 비허용 글',
+    comment_box_missing:'댓글 입력칸 못 찾음', upload_button_missing:'등록 버튼 못 찾음',
+    verify_failed:'등록 확인 실패', reply_button_missing:'답글 버튼 못 찾음',
+    buddy_next_missing:'이웃신청 다음 버튼 못 찾음', buddy_confirm_missing:'이웃신청 확인 버튼 못 찾음',
+    buddy_unverified:'이웃신청 확인 필요', body_unreadable:'본문 못 읽음', ai_failed:'AI 문구 실패', unknown:'기타'};
+  const rows = Object.keys(reasons||{}).map(k=>`${names[k]||k} ${reasons[k]}`);
+  return rows.length ? rows.join(' · ') : '실패 이유 기록 없음';
+}
+
+async function socialLoginCheck(){
+  if(PREVIEW){ toast('미리보기 화면입니다 — 실제 확인은 노트북에서 합니다.'); return; }
+  const box = $('socialLogin');
+  if(box) box.innerHTML = '<div class="muted small">네이버 화면을 열어 로그인 상태를 확인하는 중… (10~20초)</div>';
+  try{
+    const r = await post('/api/blog/social/login-check', {});
+    if(!r) return;
+    const j = await waitJob(r.job_id, jj=>{ if(box) box.innerHTML = '<div class="muted small">로그인 확인 중…</div>'; });
+    if(!j || j.status === 'error'){ if(box) box.innerHTML = '<div class="warn">확인하지 못했습니다: ' + esc((j&&j.error)||'') + '</div>'; return; }
+    const res = j.result || {};
+    if(box) box.innerHTML = res.ok
+      ? `<div class="notice" style="border-left:4px solid #16a34a"><b>🔓 네이버 로그인 확인됨</b><div class="muted small" style="margin-top:4px">${esc(res.evidence||'')}</div></div>`
+      : `<div class="notice" style="border-left:4px solid #d97706"><b>🔒 ${esc('네이버 로그인이 만료되어 소통을 시작할 수 없습니다. [네이버 로그인] 먼저 진행해 주세요')}</b><div class="muted small" style="margin-top:4px">${esc(res.evidence||'')}</div></div>`;
+  }catch(e){ if(box) box.innerHTML = '<div class="warn">확인하지 못했습니다.</div>'; }
 }
 
 async function socialRun(kind, dry){
@@ -2677,6 +2825,9 @@ async function socialRun(kind, dry){
   if(note) note.textContent='';
   SOCIAL = j.result || null;
   renderSocialResult(SOCIAL);
+  if(SOCIAL && SOCIAL.login_required && note){
+    note.innerHTML = '<span class="warn">🔒 ' + esc(SOCIAL.login_message || '네이버 로그인이 만료되어 소통을 시작할 수 없습니다. [네이버 로그인] 먼저 진행해 주세요') + '</span>';
+  }
   toast(dryRun ? '미리보기를 만들었습니다. 아래에서 확인하세요.' : '실행을 마쳤습니다. 결과를 확인하세요.');
   load(false);
 }
@@ -2692,8 +2843,9 @@ function socialResultBlock(kind, res){
       (res.unverified?` · 확인 필요 ${res.unverified}`:'')+
       (res.errors&&res.errors.length?` · 실패 ${res.errors.length}`:'')+`</span>
     </div>`;
-  if(res.note) return head + `<div class="muted small">${esc(res.note)}</div>`;
-  if(!t.length) return head + '<div class="muted small">새로 처리할 대상이 없습니다.</div>';
+  if(res.note && !t.length && !(res.errors||[]).length) return head + `<div class="muted small">${esc(res.note)}</div>`;
+  let noteRow = res.note ? `<div class="muted small" style="margin-bottom:4px">${esc(res.note)}</div>` : '';
+  if(!t.length) return head + noteRow + '<div class="muted small">새로 처리할 대상이 없습니다.</div>';
   let rows = '';
   if(t[0].reply !== undefined){
     rows = '<table><tr><th>글</th><th>손님 댓글</th><th>AI 대댓글</th><th>결과</th></tr>' +
@@ -2709,6 +2861,9 @@ function socialResultBlock(kind, res){
               `<td class="small">${esc(x.greeting||'')}</td><td class="small">${x.added?(x.verified===false?'신청함 · 확인 필요':(x.mutual?'서로이웃 신청':'이웃 신청')):(x.error?esc(x.error.slice(0,30)):'미리보기')}</td></tr>`).join('') + '</table>';
   }
   let extra = '';
+  if((res.reasons && Object.keys(res.reasons).length) || (res.failed||[]).length){
+    extra += '<div class="muted small" style="margin-top:6px">이유: ' + esc(reasonText(res.reasons||{})) + '</div>';
+  }
   if((res.skipped||[]).length){
     extra += '<div class="muted small" style="margin-top:6px">건너뜀: ' +
       res.skipped.slice(0,6).map(s=>esc((s.post||s.blog||s.comment_no||'')+' — '+(s.reason||''))).join(' / ') + '</div>';
@@ -2717,19 +2872,25 @@ function socialResultBlock(kind, res){
     extra += '<div class="muted small" style="margin-top:6px">실패: ' +
       res.errors.slice(0,4).map(e=>esc(String(e).slice(0,120))).join(' / ') + '</div>';
   }
-  return head + rows + extra;
+  if(res.stopped) extra += `<div class="muted small" style="margin-top:4px">⏸ ${esc(res.stopped)}</div>`;
+  return head + noteRow + rows + extra;
 }
 
 function renderSocialResult(res){
   const box = $('socialResult');
   if(!res){ box.textContent = '결과가 없습니다.'; return; }
   let html = '';
+  if(res.login_required || res.login_message){
+    html += `<div class="notice" style="border-left:4px solid #d97706;margin-bottom:8px"><b>🔒 ${esc(res.login_message || '네이버 로그인이 만료되어 소통을 시작할 수 없습니다. [네이버 로그인] 먼저 진행해 주세요')}</b></div>`;
+  }
   if(res.steps && res.steps.length){
     const names = {reply_my:'① 내 글 대댓글', neighbor_comment:'② 이웃 새글 댓글', add_neighbor:'③ 키워드 이웃하기'};
     res.steps.forEach(s=>{
       html += `<div class="muted small" style="margin-top:8px">${esc(names[s.kind]||s.kind)} — `+
-        (s.error ? '실패: '+esc(s.error) : `대상 ${s.targets||0}건 · 등록 ${s.posted||0}건` + (s.note?' · '+esc(s.note):'')) + '</div>';
-      if(s.targets_detail && s.targets_detail.length) html += socialResultBlock(names[s.kind]||s.kind, {targets:s.targets_detail, posted:s.posted, dry_run:res.dry_run, liked:s.liked, skipped:s.skipped, errors:s.errors});
+        (s.error ? '실패: '+esc(s.error) : `대상 ${s.targets||0}건 · 등록 ${s.posted||0}건` + (s.note?' · '+esc(s.note):'') +
+         (s.reasons && Object.keys(s.reasons).length ? ' · 이유: '+esc(reasonText(s.reasons)) : '') +
+         (s.stopped ? ' · '+esc(s.stopped) : '')) + '</div>';
+      if(s.targets_detail && s.targets_detail.length) html += socialResultBlock(names[s.kind]||s.kind, {targets:s.targets_detail, posted:s.posted, dry_run:res.dry_run, liked:s.liked, skipped:s.skipped, errors:s.errors, reasons:s.reasons, stopped:s.stopped});
     });
     if(res.posted!==undefined) html += `<div class="muted small" style="margin-top:8px">전체 실제 등록 ${res.posted||0}건 · ${res.dry_run?'미리보기였습니다(달지 않음)':'실제로 달았습니다.'}</div>`;
     box.innerHTML = html || '<div class="muted">결과가 비었습니다.</div>';
@@ -3103,6 +3264,37 @@ async function makerAssemble(){
   }catch(e){
     $('makerStatus').innerHTML = `<span class="warn">${esc(e.message || '조립하지 못했습니다.')}</span>`;
   }finally{ btn.disabled = false; }
+}
+
+async function makerAiDraft(){
+  if(PREVIEW){ toast('미리보기 화면입니다 — 실제 AI 작성은 노트북에서 합니다.'); return; }
+  const topic = $('makerAiTopic').value.trim();
+  if(!topic) return toast('주제나 상품명을 넣어 주세요.');
+  const btn = $('makerAiGo'); btn.disabled = true;
+  $('makerAiNote').textContent = 'AI가 후킹 2줄과 대본 4~6줄을 쓰는 중… (10~30초)';
+  try{
+    const r = await post('/api/shorts/ai-draft', {
+      topic, points: $('makerAiPoints').value.trim(), channel: $('makerAiChannel').value.trim()
+    });
+    if(!r) return;
+    $('makerHook').value = r.hook || '';
+    $('makerScript').value = r.script || '';
+    $('makerAiNote').innerHTML = '후킹 2줄·대본 ' + ((r.script||'').split('\n').filter(Boolean).length) + '줄을 ②칸에 넣었습니다.'
+      + (r.rules_used? ` <b>영상 분석 규칙 ${r.rules_used}개 반영</b>` : ' (적용 규칙 없음)');
+    toast('후킹과 대본을 채웠습니다. 필요하면 고쳐서 조립하세요.');
+  }catch(e){
+    $('makerAiNote').innerHTML = '<span class="warn">' + esc(e.message || 'AI 호출에 실패했습니다.') + '</span>';
+  }finally{ btn.disabled = false; }
+}
+
+async function makerAiClearRules(){
+  if(PREVIEW){ toast('미리보기에서는 비울 수 없습니다.'); return; }
+  if(!confirm('영상 분석에서 적용한 규칙을 비울까요? (분석 결과 파일은 그대로 남습니다)')) return;
+  try{
+    const r = await post('/api/analyze/video/rules/clear', {});
+    renderAppliedRules(r || {rules:[]});
+    toast('적용 규칙을 비웠습니다.');
+  }catch(e){ toast('비우지 못했습니다.'); }
 }
 
 let MAKER_SIG = '';
@@ -3744,8 +3936,25 @@ async function ipUpdate(dry){
   else note.textContent = res.message || '저장했지만 공개 페이지에서 확인되지 않았습니다.';
 }
 
-/* ---------- 유튜브 영상 분석 ---------- */
+/* ---------- 영상 분석 (유튜브·틱톡·인스타·내 영상) ---------- */
 let VIDEO = null;
+
+async function videoFileUpload(){
+  if(PREVIEW){ toast('미리보기에서는 파일을 올리지 않습니다.'); return; }
+  const input = $('videoFile');
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  $('videoFileList').textContent = '올리는 중… ' + f.name;
+  try{
+    const res = await fetch('/api/upload', {method:'POST', body:fd});
+    if(!res.ok) throw new Error('업로드 실패');
+    const j = await res.json();
+    $('videoUrl').value = j.path;
+    $('videoFileList').textContent = f.name + ' 올림 — [영상 분석]을 눌러 주세요.';
+  }catch(e){ $('videoFileList').textContent = '업로드 실패: ' + f.name; toast('파일을 올리지 못했습니다.'); }
+}
+$('videoFile').onchange = ()=>videoFileUpload();
 
 async function analyzeVideo(){
   const url = $('videoUrl').value.trim();
@@ -3783,9 +3992,10 @@ function renderVideo(res){
 
   let basic = `<table>
     <tr><th style="width:110px">제목</th><td><b>${esc(v.title||'')}</b></td></tr>
+    <tr><th>플랫폼</th><td>${esc(v.platform_label || '유튜브')}${v.sources && v.sources.length? ' <span class="muted small">('+esc(v.sources.join(' + '))+')</span>':''}</td></tr>
     <tr><th>주소</th><td><a href="${esc(v.url||'')}" target="_blank" rel="noreferrer">${esc(v.url||'')}</a></td></tr>
-    <tr><th>채널</th><td>${esc(v.channel||'')}</td></tr>
-    <tr><th>형식 · 길이</th><td>${esc(v.format||'')} · ${esc(v.length||'확인 못 함')}</td></tr>
+    <tr><th>채널·작성자</th><td>${esc(v.channel||'')}</td></tr>
+    <tr><th>형식 · 길이</th><td>${esc(v.format||'')} · ${esc(v.length||'확인 못 함')}${v.resolution?' · '+esc(v.resolution)+(v.fps?' '+esc(v.fps)+'fps':''):''}</td></tr>
     <tr><th>조회수</th><td>${num(v.views)} <span class="muted small">· 좋아요 ${num(v.likes)} · 댓글 ${num(v.comments)}</span></td></tr>
     <tr><th>올린 날</th><td>${esc(v.published||'확인 못 함')}</td></tr>
     <tr><th>자막</th><td>${(v.transcript||'').length.toLocaleString()}자 ${v.transcript_source? '('+esc(v.transcript_source)+')' : '<span class="muted">— 못 가져옴</span>'}</td></tr>
@@ -3821,7 +4031,11 @@ function renderVideo(res){
     : '<div class="muted">자막 특징 분석이 없습니다.</div>';
 
   const th = a.thumbnail || {};
-  const thumbUrl = v.thumbnail || (v.video_id? 'https://i.ytimg.com/vi/'+v.video_id+'/hqdefault.jpg' : '');
+  const frames = v.frames || [];
+  const folder = (res.saved && res.saved.folder) || '';
+  const frameSrc = (f)=>`/api/analyze/video/frame?id=${encodeURIComponent(folder)}&name=${encodeURIComponent((f.path||'').split(/[\\/]/).pop())}`;
+  let thumbUrl = v.thumbnail || (v.video_id? 'https://i.ytimg.com/vi/'+v.video_id+'/hqdefault.jpg' : '');
+  if(!thumbUrl && frames.length && folder) thumbUrl = frameSrc(frames[0]);
   $('videoThumbBox').innerHTML =
     (thumbUrl? `<img src="${esc(thumbUrl)}" alt="썸네일" style="max-width:100%;border-radius:12px;border:1px solid var(--line);margin-bottom:10px">` : '')
     + `<div class="muted small" style="margin-bottom:6px">이미지: ${th.seen? 'AI가 직접 봄' : 'AI가 못 봄(텍스트만으로 추정)'}</div>`
@@ -3829,6 +4043,24 @@ function renderVideo(res){
     + (th.layout? `<div><b>구도:</b> ${esc(th.layout)}</div>`:'')
     + (th.colors? `<div><b>색·대비:</b> ${esc(th.colors)}</div>`:'')
     + (th.why_click? `<div class="hint" style="margin-top:8px"><b>눌리는 이유:</b> ${esc(th.why_click)}</div>`:'');
+
+  const ed = a.edit || {};
+  let editHtml = '';
+  if(ed.tempo || ed.cuts || ed.effects){
+    editHtml = `<table>
+      ${ed.tempo? `<tr><th style="width:90px">템포</th><td>${esc(ed.tempo)}</td></tr>`:''}
+      ${ed.cuts? `<tr><th>컷 구성</th><td>${esc(ed.cuts)}</td></tr>`:''}
+      ${ed.effects? `<tr><th>효과</th><td>${esc(ed.effects)}</td></tr>`:''}
+    </table>`;
+  }
+  if((ed.frames||[]).length) editHtml += '<table style="margin-top:8px"><tr><th style="width:90px">프레임</th><th>이 화면에서 보이는 것</th></tr>' +
+    ed.frames.map(f=>`<tr><td><b>${esc(f.index||'')}번</b> <span class="muted small">${esc(f.at||'')}</span></td><td>${esc(f.sees||'')}</td></tr>`).join('') + '</table>';
+  if(frames.length && folder){
+    editHtml += `<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">` +
+      frames.map(f=>`<figure style="margin:0;width:150px"><img src="${esc(frameSrc(f))}" alt="프레임 ${esc(f.index||'')}" style="width:150px;border-radius:10px;border:1px solid var(--line)"><figcaption class="muted small">${esc(f.index||'')}번 · ${esc(f.at||'')}</figcaption></figure>`).join('') +
+      `</div>`;
+  }
+  $('videoEdit').innerHTML = editHtml || '<div class="muted">편집·프레임 정보가 없습니다(이미지 없이 분석한 경우 추정하지 않습니다).</div>';
 
   const fs = a.success_factors || [];
   $('videoFactors').innerHTML = fs.length
@@ -3843,6 +4075,7 @@ function renderVideo(res){
     : '<div class="muted">적용 포인트가 없습니다.</div>';
 
   let next = '';
+  if(res.applied) next += `<div class="hint" style="margin-top:10px"><b>쇼츠 조립에 적용됨:</b> ${esc(res.applied.at||'')} · 규칙 ${res.applied.count||0}개 (🎬 쇼츠 조립 탭 AI 대본에 반영)</div>`;
   if((a.risks||[]).length) next += `<div class="notice"><b>위험·주의</b><br>${a.risks.map(r=>'· '+esc(r)).join('<br>')}</div>`;
   if(a.next_action) next += `<div class="hint" style="margin-top:10px"><b>지금 할 한 가지:</b> ${esc(a.next_action)}</div>`;
   if(a.data_note) next += `<div class="muted small" style="margin-top:8px">근거: ${esc(a.data_note)}</div>`;
@@ -3858,6 +4091,50 @@ function copyVideoResult(){
   if(!VIDEO){ toast('먼저 영상을 분석해 주세요.'); return; }
   copyText(VIDEO.markdown || '');
 }
+function copyVideoReport(){
+  if(!VIDEO){ toast('먼저 영상을 분석해 주세요.'); return; }
+  copyText(VIDEO.report || VIDEO.markdown || '');
+  toast('피클에게 붙여넣을 결과 요약을 복사했습니다.');
+}
+
+let RULES = null;
+function renderAppliedRules(rules){
+  RULES = rules || RULES;
+  const box = $('videoApplied');
+  const note = $('makerRulesNote');
+  const r = RULES || {};
+  const rows = r.rules || [];
+  if(note){
+    note.textContent = rows.length
+      ? `영상 분석에서 적용한 규칙 ${rows.length}개가 이 대본에 반영됩니다. (${r.updated_at||''})`
+      : '영상 분석에서 적용한 규칙은 아직 없습니다.';
+  }
+  if(!box) return;
+  if(!rows.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="notice"><b>🎬 쇼츠 조립에 적용 중인 규칙 ${rows.length}개</b>
+    <span class="muted small">${esc(r.updated_at||'')}</span>
+    <div class="muted small" style="margin-top:6px">` +
+    rows.slice(0,6).map(x=>`· [${esc(x.kind||'')}] ${esc((x.text||'').slice(0,90))}`).join('<br>') +
+    `</div></div>`;
+}
+async function loadVideoRules(){
+  if(PREVIEW) return;
+  try{ const r = await api('/api/analyze/video/rules'); if(r) renderAppliedRules(r); }catch(e){}
+}
+async function applyVideoToShorts(){
+  if(PREVIEW){ toast('미리보기에서는 적용되지 않습니다.'); return; }
+  if(!VIDEO){ toast('먼저 영상을 분석해 주세요.'); return; }
+  const id = (VIDEO.saved && VIDEO.saved.folder) || '';
+  if(!id){ toast('저장된 분석을 찾지 못했습니다. 다시 분석해 주세요.'); return; }
+  try{
+    const r = await post('/api/analyze/video/apply', {id});
+    if(!r || r.ok === false){ toast((r && r.message) || '적용하지 못했습니다.'); return; }
+    VIDEO.applied = {at: r.updated_at, count: r.applied};
+    renderAppliedRules({rules: r.rules||[], updated_at: r.updated_at});
+    renderVideo(VIDEO);
+    toast('쇼츠 조립에 적용했습니다. 이제 🎬 쇼츠 조립 탭에서 [AI로 후킹·대본 자동 작성]을 누르면 반영됩니다.');
+  }catch(e){ toast('적용하지 못했습니다.'); }
+}
 
 async function loadRecentVideos(){
   if(PREVIEW){ toast('미리보기입니다 — 실제 목록은 노트북에서 보입니다.'); return; }
@@ -3871,7 +4148,7 @@ function renderRecentVideos(items){
   box.innerHTML = '<div class="muted small" style="margin-bottom:6px">최근 분석 (누르면 다시 엽니다)</div>' +
     items.map(it=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">
       <div><b>${esc((it.title||it.url||'').slice(0,60))}</b>
-      <div class="muted small">${esc(it.at||'')} · ${esc(it.channel||'')} ${it.one_line?'· '+esc(it.one_line):''}</div></div>
+      <div class="muted small">${esc(it.at||'')} · ${esc(it.platform_label||'')} ${esc(it.channel||'')} ${it.one_line?'· '+esc(it.one_line):''}</div></div>
       <button class="btn small" onclick="openVideoItem('${esc(it.id)}')">열기</button></div>`).join('');
 }
 async function openVideoItem(id){

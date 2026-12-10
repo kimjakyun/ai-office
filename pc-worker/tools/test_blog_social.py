@@ -248,11 +248,15 @@ class ReplyMyCommentsTest(SocialTestBase):
         self.assertIn("상한", out["note"])
 
     def test_logged_out_stops_before_doing_anything(self):
+        # v2.9: 로그인이 풀렸으면 예외를 던지는 대신 '바로 안내 문장'을 담은 결과를 돌려주고
+        #       runs 이력에 login_required 로 남깁니다(화면·로그가 같은 말을 보게).
         soc.browser.naver_cookies_logged_in = lambda ctx: False
         soc._read_comments = lambda page: [self.comment_row("1", "안녕하세요")]
-        with self.assertRaises(soc.browser.NotLoggedIn):
-            soc.reply_my_comments(limit=3, dry_run=False, blog_id="free4253", ai=lambda **k: "네 안녕하세요")
+        out = soc.reply_my_comments(limit=3, dry_run=False, blog_id="free4253", ai=lambda **k: "네 안녕하세요")
+        self.assertTrue(out.get("login_required"))
+        self.assertIn("네이버 로그인이 만료되어", out.get("note") or "")
         self.assertEqual(self.writes, [])
+        self.assertTrue((soc.load_history().get("runs") or [])[-1].get("login_required"))
 
     def test_promo_text_is_dropped(self):
         soc._read_comments = lambda page: [self.comment_row("999", "청소 문의요")]

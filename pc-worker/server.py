@@ -29,6 +29,7 @@ from modules import (
 )
 from modules import (
     ai_writer,
+    applied_rules,
     benefit_apply,
     daangn,
     hotdeal_finder,
@@ -272,6 +273,7 @@ def state(request: Request):
         "link_recent": link_analyzer.recent(6),
         "video_recent": video_analyzer.recent(6),
         "video_last": LAST.get("video"),
+        "applied_rules": applied_rules.summary(),
         "blog_social": _safe_social_status(),
         "hotdeal": {"manual": hotdeal_finder.manual_deals()[:10],
                     "affiliate_ready": bool((cfg.get("affiliate") or {}).get("coupang_access_key") and
@@ -482,13 +484,28 @@ def _social_remember(kind: str, res: dict) -> dict:
     LAST[kind] = {"at": datetime.now().strftime("%m-%d %H:%M"),
                   "result": {"ok": res.get("ok"), "dry_run": res.get("dry_run"),
                              "posted": res.get("posted", 0), "targets": len(res.get("targets") or []),
-                             "errors": res.get("errors", []), "note": res.get("note", "")}}
+                             "errors": res.get("errors", []), "note": res.get("note", ""),
+                             "reasons": res.get("reasons", {}), "failed": res.get("failed", []),
+                             "login": res.get("login", {}),
+                             "login_required": bool(res.get("login_required")),
+                             "login_message": res.get("login_message", ""),
+                             "stopped": res.get("stopped", "")}}
     return res
 
 
 @app.get("/api/blog/social/status")
 def blog_social_status():
     return naver_blog_social.status()
+
+
+@app.post("/api/blog/social/login-check")
+def blog_social_login_check():
+    """소통 전에 네이버 로그인 상태를 실제 화면으로 확인합니다(글은 쓰지 않음)."""
+    def run():
+        res = naver_blog_social.login_check()
+        LAST["blog_social_login"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+        return res
+    return {"job_id": start_job("blog_social", "네이버 로그인 확인", run)}
 
 
 @app.get("/api/blog/social/history")
@@ -744,6 +761,31 @@ class ShortsAssembleReq(BaseModel):
 @app.get("/api/shorts/info")
 def shorts_maker_info():
     return shorts_maker.capabilities()
+
+
+class ShortsAiReq(BaseModel):
+    topic: str = ""             # 주제·상품명
+    points: str = ""            # 핵심 포인트(사장님 메모)
+    channel: str = ""           # 올릴 채널(선택)
+
+
+@app.post("/api/shorts/ai-draft")
+def shorts_ai_draft(req: ShortsAiReq):
+    """✨ AI로 후킹·대본 자동 작성 — 저장된 AI 키로 2줄 후킹 + 4~6줄 대본.
+
+    data/applied_rules.json(영상 분석에서 [쇼츠 조립에 바로 적용]한 규칙)을 자동 반영합니다.
+    """
+    try:
+        res = ai_writer.generate_maker_script(req.topic, req.points, req.channel)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        logs.log(f"쇼츠 AI 대본 생성 실패: {str(e)[:160]}", level="warn")
+        raise HTTPException(502, f"AI 호출에 실패했습니다: {str(e)[:200]}")
+    LAST["shorts_ai"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
+                        "result": {"hook": res.get("hook"), "script": res.get("script"),
+                                   "rules_used": res.get("rules_used", 0)}}
+    return {"ok": True, **res}
 
 
 @app.post("/api/shorts/scan")
@@ -1361,9 +1403,55 @@ def analyze_video(req: VideoReq):
         LAST["video"] = {"at": datetime.now().strftime("%m-%d %H:%M"),
                          "result": {"ok": res.get("ok"), "mode": res.get("mode"),
                                     "title": (res.get("video") or {}).get("title", ""),
+                                    "platform": (res.get("video") or {}).get("platform", ""),
                                     "one_line": (res.get("analysis") or {}).get("one_line", "")}}
         return res
-    return {"job_id": start_job("video", "유튜브 영상 분석", run)}
+    title = {"tiktok": "틱톡 영상 분석", "instagram": "인스타 영상 분석",
+             "local": "올린 영상 분석", "youtube": "유튜브 영상 분석"}.get(
+                 video_analyzer.detect(req.url).get("platform", ""), "영상 분석")
+    return {"job_id": start_job("video", title, run)}
+
+
+class VideoApplyReq(BaseModel):
+    id: str = ""                 # 저장된 분석 폴더 이름(최근 목록에서 연 경우)
+
+
+@app.post("/api/analyze/video/apply")
+def video_apply_shorts(req: VideoApplyReq):
+    """[쇼츠 조립에 바로 적용] — 분석에서 뽑은 후킹·자막·편집 규칙을 저장합니다."""
+    try:
+        res = video_analyzer.apply_to_shorts(req.id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    LAST["video_apply"] = {"at": datetime.now().strftime("%m-%d %H:%M"), "result": res}
+    return res
+
+
+@app.get("/api/analyze/video/rules")
+def video_rules():
+    return applied_rules.summary()
+
+
+@app.post("/api/analyze/video/rules/clear")
+def video_rules_clear():
+    res = applied_rules.clear()
+    LAST.pop("video_apply", None)
+    return res
+
+
+@app.get("/api/analyze/video/frame")
+def video_frame(id: str, name: str):
+    """분석 폴더 안의 프레임·썸네일 이미지(화면에서 보여 줄 때)."""
+    if not re.fullmatch(r"[0-9A-Za-z가-힣_.\-]{1,140}", id or ""):
+        raise HTTPException(400, "잘못된 항목 이름입니다.")
+    if not re.fullmatch(r"[0-9A-Za-z가-힣_.\-]{1,80}", name or ""):
+        raise HTTPException(400, "잘못된 파일 이름입니다.")
+    path = os.path.join(paths.VIDEO_DIR, id, name)
+    real = os.path.realpath(path)
+    base = os.path.realpath(os.path.join(paths.VIDEO_DIR, id))
+    if not real.startswith(base + os.sep) or not os.path.exists(real):
+        raise HTTPException(404, "이미지가 없습니다.")
+    return FileResponse(real)
 
 
 @app.get("/api/analyze/video/recent")

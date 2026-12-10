@@ -157,6 +157,56 @@ def generate_shorts_script(topic: str, channel_type: str = "30s_issue") -> dict:
     return _json_block(call_llm(prompt))
 
 
+def generate_maker_script(topic: str, points: str = "", channel: str = "") -> dict:
+    """🎬 쇼츠 조립 탭의 [AI로 후킹·대본 자동 작성].
+
+    주제·상품명·핵심 포인트만 받아
+    - 상단 후킹 **2줄** (0~2초 노란 글씨, 한 줄 14자 안쪽)
+    - 하단 대본 **4~6줄** (줄바꿈 = 자막 한 장, 한 줄 10~16자)
+    을 만들어 입력칸에 그대로 넣습니다.
+    `data/applied_rules.json`(영상 분석에서 [쇼츠 조립에 바로 적용]한 규칙)이 있으면 프롬프트에 반영합니다.
+    """
+    from . import applied_rules
+
+    topic = (topic or "").strip()
+    if not topic:
+        raise ValueError("주제나 상품명을 입력해 주세요.")
+    rules = applied_rules.prompt_block()
+    rules_count = len(applied_rules.active_rules())
+    prompt = f"""주제·상품: {topic}
+핵심 포인트(사장님 메모): {points or '(없음)'}
+올릴 채널: {channel or '(정하지 않음)'}
+
+{rules}
+
+30~40초 세로 쇼츠(9:16) 대본을 JSON으로만 써 주세요.
+{{
+  "hook": "상단 후킹 2줄. 줄바꿈(\\n)으로 나누고 한 줄 14자 안쪽. 첫 2초에 노란 굵은 글씨로 뜸",
+  "script": "하단 자막 대본. 줄바꿈(\\n)으로 4~6줄. 한 줄 10~16자. 말로 읽었을 때 30~40초",
+  "title": "업로드 제목 한 줄(선택)",
+  "tags": ["해시태그1", "...", "해시태그6"]
+}}
+규칙:
+- 첫 줄에서 바로 궁금증·손해·숫자를 던집니다. '알아보겠습니다' 금지.
+- 대본은 사람이 말하듯 짧게. 한 줄에 한 가지 내용만.
+- 확인되지 않은 숫자·가격·효과는 지어내지 말고 빼거나 '확인 필요'로.
+- 이모지·따옴표·마크다운 없이 글자만."""
+    data = _json_block(call_llm(prompt, temperature=0.8))
+    hook = str(data.get("hook") or "").replace("\\n", "\n").strip()
+    script = str(data.get("script") or "").replace("\\n", "\n").strip()
+    hook_lines = [l.strip() for l in hook.split("\n") if l.strip()][:2]
+    script_lines = [l.strip() for l in script.split("\n") if l.strip()]
+    if not hook_lines or not script_lines:
+        raise ValueError("AI가 후킹·대본을 만들지 못했습니다. 주제를 조금 더 구체적으로 넣고 다시 눌러 주세요.")
+    out = {"hook": "\n".join(hook_lines), "script": "\n".join(script_lines[:6]),
+           "title": str(data.get("title") or "").strip(),
+           "tags": [str(t).lstrip("#") for t in (data.get("tags") or [])][:8],
+           "rules_used": rules_count}
+    logs.log(f"✨ 쇼츠 AI 대본 생성: {topic[:30]} (후킹 {len(hook_lines)}줄 · 대본 {len(script_lines[:6])}줄"
+             + (f" · 적용 규칙 {rules_count}개 반영)" if rules_count else ")"))
+    return out
+
+
 def generate_thread_post(topic: str, keywords: str = "") -> dict:
     """인스타 릴스·스레드에 올릴 짧은 글. 본문에 링크를 넣지 않고 댓글용 링크를 따로 돌려줍니다."""
     topic = (topic or "").strip()

@@ -210,26 +210,29 @@ def _clean_clips(clips: list) -> list:
 
 
 def _chunk(line: str, limit: int = 26) -> list:
-    """긴 줄을 비슷한 길이로 나눕니다(가운데 가까운 공백·쉼표에서 끊어 '납니다.'만 남지 않게)."""
+    """긴 줄을 비슷한 길이로 나눕니다 — **단어(공백) 기준**으로만 끊습니다.
+
+    v2.9 수정: 예전에는 글자 수 목표(±7자) 안에 공백이 없으면 글자 중간을 잘라
+    '반짝반짝홈케' / '어는' 처럼 단어가 갈라졌습니다. 이제는
+      ① 공백에서만 나누고
+      ② 한 단어가 혼자 길면(공백이 없는 긴 단어) 그 단어는 자르지 않고 한 줄로 둡니다.
+         (그 줄은 _wrap_chars 가 화면 폭에 맞춰 다시 나누고, 그래도 넘치면 글자를 줄입니다)
+    """
+    line = (line or "").strip()
     if len(line) <= limit + 5:
         return [line]
-    parts, rest = [], line
-    while len(rest) > limit + 5:
-        target = len(rest) / max(2, math.ceil(len(rest) / limit))
-        cut = -1
-        for i in range(max(6, int(target) - 7), min(len(rest) - 2, int(target) + 8)):
-            if rest[i - 1] in " ,、·:;—-":
-                cut = i
-                break
-        if cut < 0:
-            cut = max(6, min(len(rest) - 2, int(target)))
-        piece = rest[:cut].strip(" ,·:;-")
-        if piece:
-            parts.append(piece)
-        rest = rest[cut:].strip()
-    if rest:
-        parts.append(rest)
-    return parts
+    words = [w for w in re.split(r"\s+", line) if w]
+    parts, cur = [], []
+    for word in words:
+        trial = " ".join(cur + [word])
+        if cur and len(trial) > limit + 5:
+            parts.append(" ".join(cur))
+            cur = [word]
+        else:
+            cur.append(word)
+    if cur:
+        parts.append(" ".join(cur))
+    return [p for p in parts if p]
 
 
 def split_script(text: str) -> list:
@@ -315,25 +318,48 @@ def _text_width(text: str, font) -> float:
 
 
 def _wrap_chars(text: str, font, max_w: int) -> list:
-    """글자 폭을 재며 줄을 나눕니다. 공백/쉼표에서 끊는 쪽을 먼저 봅니다."""
+    """화면 폭에 맞춰 줄을 나눕니다 — **공백(단어) 기준 우선**.
+
+    v2.9 수정(단어 중간 끊김 버그):
+    - 줄 안에 공백이 하나라도 있으면 예전의 '55% 이후에서만 자르기' 규칙을 쓰지 않고
+      단어 단위로 먼저 나눕니다. (예: '대전 세종 반짝반짝홈케어는' → 단어가 갈라지지 않음)
+    - 쉼표·가운뎃점·콜론 뒤에서도 끊을 수 있게 토큰을 나눕니다.
+    - 공백 없이 한 단어가 화면보다 길 때만 그 단어를 글자 단위로 나눕니다(마지막 수단).
+    """
+    text = (text or "").replace("\r", " ").replace("\n", " ").strip()
+    if not text:
+        return []
+    if _text_width(text, font) <= max_w:
+        return [text]
+
+    # 공백·쉼표 뒤에서 끊을 수 있는 토큰으로 나눔(구분자는 앞 토큰에 붙여 둠)
+    tokens = re.findall(r"[^\s,、·:;—]+[\s,、·:;—]*", text) or [text]
     lines, cur = [], ""
-    for ch in text:
-        if _text_width(cur + ch, font) <= max_w or not cur:
-            cur += ch
-            continue
-        cut = -1
-        for i in range(len(cur) - 1, max(1, int(len(cur) * 0.55)) - 1, -1):
-            if cur[i] in " ,、·:;—-":
-                cut = i
-                break
-        if cut > 0:
-            lines.append(cur[:cut].strip(" ,·:;-"))
-            cur = cur[cut + 1:] + ch
+    for token in tokens:
+        candidate = (cur + token).rstrip()
+        if not cur:
+            cur = token
+        elif _text_width(candidate, font) <= max_w:
+            cur = cur + token
         else:
-            lines.append(cur)
-            cur = ch
+            lines.append(cur.strip())
+            cur = token.lstrip()
+        # 한 토큰이 혼자 화면보다 길면 그때만 글자 단위로 나눔
+        while _text_width(cur.rstrip(), font) > max_w and len(cur.strip()) > 1:
+            piece = ""
+            for ch in cur.rstrip():
+                if piece and _text_width(piece + ch, font) > max_w:
+                    break
+                piece += ch
+            if piece:
+                lines.append(piece.strip())
+                cur = cur.rstrip()[len(piece):].lstrip()
+            else:
+                break
     if cur.strip():
         lines.append(cur.strip())
+    # 빈 줄 제거
+    lines = [l for l in lines if l]
     return lines or [text]
 
 

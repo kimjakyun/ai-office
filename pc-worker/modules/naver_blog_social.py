@@ -42,6 +42,26 @@ DAILY_CAPS = {"reply_my": 20, "neighbor_comment": 12, "add_neighbor": 15}
 DELAY_RANGE = (4.0, 9.0)          # 작업 사이 랜덤 대기(초)
 MAX_CONSECUTIVE_FAILURES = 3      # 연속 실패가 이만큼 나면 실행을 멈춥니다
 DEFAULT_KEYWORDS = ["대전", "유성구", "세종", "에어컨청소", "청소"]
+
+# v2.9: 로그인이 풀렸을 때 화면·이력·로그에 그대로 남기는 문장(사장님이 읽고 바로 행동할 수 있게).
+LOGIN_REQUIRED_MESSAGE = ("네이버 로그인이 만료되어 소통을 시작할 수 없습니다. "
+                          "[네이버 로그인] 먼저 진행해 주세요")
+# 실패를 '이유 코드'로 남깁니다 — runs·화면·로그에서 같은 말로 보입니다.
+REASON_LABELS = {
+    "login_expired": "로그인 풀림",
+    "blocked": "네이버가 자동 접속을 막음",
+    "comment_disabled": "댓글을 받지 않는 글",
+    "comment_box_missing": "댓글 입력칸을 못 찾음",
+    "upload_button_missing": "등록 버튼을 못 찾음",
+    "verify_failed": "등록을 눌렀지만 화면에서 확인 안 됨",
+    "reply_button_missing": "답글 버튼을 못 찾음",
+    "buddy_next_missing": "이웃신청 '다음' 버튼을 못 찾음",
+    "buddy_confirm_missing": "이웃신청 '확인' 버튼을 못 찾음",
+    "buddy_unverified": "신청은 눌렀지만 완료 문구를 못 봄",
+    "body_unreadable": "본문을 읽지 못함",
+    "ai_failed": "AI 문구를 만들지 못함",
+    "unknown": "기타",
+}
 POST_VIEW = "https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
 BLOG_HOME = "https://blog.naver.com/{blog_id}"
 BUDDY_POSTS = ("https://section.blog.naver.com/connect/ViewMoreBuddyPosts.naver"
@@ -242,16 +262,89 @@ def _is_login_url(url: str) -> bool:
 
 def _check_login(page) -> None:
     if _is_login_url(page.url):
-        raise browser.NotLoggedIn("네이버 로그인이 필요합니다. 위쪽 [네이버 로그인 / 다시 로그인]을 먼저 눌러 주세요.")
+        raise browser.NotLoggedIn(LOGIN_REQUIRED_MESSAGE)
 
 
-def _assert_logged_in(ctx, page=None) -> None:
-    """세션 쿠키로 로그인 여부를 먼저 확인합니다(로그아웃이면 바로 안내)."""
-    if browser.naver_cookies_logged_in(ctx):
-        return
-    if page is not None and _is_login_url(page.url):
+def _login_signals(page) -> dict:
+    """화면 글자·주소에서 로그인 상태의 근거를 모읍니다(로그인 없이 볼 수 없으므로 실제 화면으로 확인)."""
+    url = ""
+    body = ""
+    try:
+        url = page.url or ""
+    except Exception:
         pass
-    raise browser.NotLoggedIn("네이버 로그인이 필요합니다. 위쪽 [네이버 로그인 / 다시 로그인]을 먼저 눌러 주세요.")
+    try:
+        body = page.inner_text("body")[:12000]
+    except Exception:
+        body = ""
+    logout = ("로그아웃" in body)
+    login_form = _is_login_url(url) or ("비밀번호" in body and "아이디" in body and "로그아웃" not in body)
+    return {"url": url, "logout_mark": logout, "login_form": login_form}
+
+
+def check_login(ctx, page, blog_id: str = "") -> dict:
+    """**소통을 시작하기 전에** 실제로 네이버 화면을 열어 로그인 상태를 확인합니다.
+
+    쿠키(NID_AUT·NID_SES)만으로 판단하지 않습니다 — 쿠키가 남아 있어도 세션이 끊기면
+    댓글 입력칸이 안 나오기 때문에, 화면에 '로그아웃'이 보이는지를 함께 봅니다.
+    """
+    cookies = browser.naver_cookies_logged_in(ctx)
+    target = BLOG_HOME.format(blog_id=blog_id) if blog_id else "https://www.naver.com/"
+    state = {"ok": False, "cookies": bool(cookies), "url": "", "evidence": "", "checked_url": target}
+    try:
+        browser.goto(page, target, timeout=30000)
+        page.wait_for_timeout(1200)
+        sig = _login_signals(page)
+        state["url"] = sig["url"]
+        if sig["login_form"] and not sig["logout_mark"]:
+            state["evidence"] = "로그인 화면으로 넘어갔습니다" if _is_login_url(sig["url"]) else "아이디·비밀번호 입력창이 보입니다"
+            return state
+        if sig["logout_mark"]:
+            state["ok"] = True
+            state["evidence"] = "화면에 [로그아웃]이 보입니다" + (" · 쿠키 있음" if cookies else "")
+            return state
+        if cookies:
+            # 로그아웃 글자가 화면 아래(스크롤)에 있는 경우 — 쿠키+로그인 화면 아님이면 로그인으로 봅니다.
+            state["ok"] = True
+            state["evidence"] = "로그인 쿠키(NID_AUT/NID_SES) 있고 로그인 화면이 아닙니다"
+            return state
+        state["evidence"] = "쿠키도 없고 화면에 [로그아웃]도 없습니다"
+        return state
+    except Exception as e:
+        state["evidence"] = f"로그인 확인 중 오류: {str(e)[:120]}"
+        # 화면을 못 열었어도 쿠키가 있으면 진행은 해 봅니다(작업 중에 로그인 화면이 나오면 그때 멈춤).
+        state["ok"] = bool(cookies)
+        return state
+
+
+def _assert_logged_in(ctx, page=None, blog_id: str = "") -> dict:
+    """세션 쿠키 + 실제 화면으로 로그인 여부를 확인합니다(로그아웃이면 바로 안내)."""
+    if page is not None:
+        state = check_login(ctx, page, blog_id)
+        if state["ok"]:
+            return state
+        logs.log(f"🔒 로그인 확인 실패 — {state.get('evidence') or ''}", level="warn")
+        raise browser.NotLoggedIn(LOGIN_REQUIRED_MESSAGE)
+    if browser.naver_cookies_logged_in(ctx):
+        return {"ok": True, "cookies": True, "evidence": "쿠키 확인"}
+    raise browser.NotLoggedIn(LOGIN_REQUIRED_MESSAGE)
+
+
+def login_check(blog_id: str = "") -> dict:
+    """화면 [로그인 확인] 버튼/피클이 쓰는 확인 — 글은 쓰지 않고 상태만 돌려줍니다."""
+    cfg = config.load_config()
+    blog_id = (blog_id or _blog_id(cfg)).strip()
+    try:
+        with browser.session("네이버 로그인 확인", headless=True) as ctx:
+            page = browser.first_page(ctx)
+            state = check_login(ctx, page, blog_id)
+            logs.log(("🔓 네이버 로그인 확인됨 — " if state["ok"] else "🔒 " + LOGIN_REQUIRED_MESSAGE + " — ")
+                     + (state.get("evidence") or ""))
+            return state
+    except browser.BrowserBusy as e:
+        return {"ok": False, "evidence": str(e), "reason_code": "browser_busy"}
+    except Exception as e:
+        return {"ok": False, "evidence": f"확인 중 오류: {str(e)[:160]}", "reason_code": "unknown"}
 
 
 def _blocked(page) -> bool:
@@ -364,43 +457,87 @@ SEARCH_JS = r"""
 """
 
 
-def _expand_comments(page, log_no: str = "") -> bool:
-    """댓글 영역을 엽니다(이미 열려 있으면 그대로)."""
+def _scopes(page) -> list:
+    """댓글 영역을 찾을 때 보는 범위 — 본문 페이지 + iframe(blog.naver.com PostView 등).
+
+    네이버 블로그는 글에 따라 댓글 영역이 iframe 안에 들어갑니다. 예전 코드는 맨 바깥
+    문서만 봐서 '댓글 입력칸을 찾지 못했습니다'로 끝났습니다(12-09 22:35·12-10 06:25 실패 원인).
+    """
+    out = [page]
     try:
-        if page.locator("div.u_cbox_write_area:visible").count() > 0:
-            return True
+        for frame in page.frames:
+            if frame != page.main_frame:
+                out.append(frame)
     except Exception:
         pass
+    return out
+
+
+COMMENT_MARKERS = ("div.u_cbox_write_area", "ul.u_cbox_list", "div.u_cbox_comment_box")
+
+
+def _comment_scope(page):
+    """댓글 위젯이 실제로 있는 범위(문서 또는 iframe). 없으면 None."""
+    for scope in _scopes(page):
+        for mark in COMMENT_MARKERS:
+            try:
+                if scope.locator(mark).count() > 0:
+                    return scope
+            except Exception:
+                continue
+    return None
+
+
+def _expand_comments(page, log_no: str = "") -> bool:
+    """댓글 영역을 엽니다(이미 열려 있으면 그대로). 문서·iframe 을 모두 봅니다."""
+    for scope in _scopes(page):
+        try:
+            if (scope.locator("div.u_cbox_write_area").count() > 0
+                    or scope.locator("div.u_cbox_text").count() > 0
+                    or scope.locator("ul.u_cbox_list").count() > 0):
+                return True
+        except Exception:
+            pass
     selectors = []
     if log_no:
         selectors.append(f"a#Comi{log_no}")
-    selectors += ["a.btn_comment:visible", "a.btn_write_comment:visible", "a:has-text('댓글 쓰기'):visible"]
-    for sel in selectors:
-        try:
-            loc = page.locator(sel).first
-            if loc.count() == 0:
-                continue
-            loc.scroll_into_view_if_needed(timeout=3000)
-            loc.click(timeout=4000)
-        except Exception as e:
-            logs.log(f"댓글 영역 열기 '{sel}' 실패: {str(e)[:100]}", level="warn")
-            continue
-        for _ in range(20):
-            page.wait_for_timeout(300)
+    selectors += ["a.btn_comment", "a.u_cbox_btn_comment",
+                  "a:has-text('댓글 쓰기')", "a:has-text('댓글')",
+                  "button:has-text('댓글')"]
+    for scope in _scopes(page):
+        for sel in selectors:
             try:
-                if (page.locator("div.u_cbox_write_area:visible").count() > 0
-                        or page.locator("ul.u_cbox_list").count() > 0
-                        or "첫 댓글" in page.inner_text("body")[:6000]
-                        or "댓글을 작성할 수 없" in page.inner_text("body")[:6000]):
-                    return True
+                loc = scope.locator(sel)
+                n = min(loc.count(), 3)
             except Exception:
                 continue
-    return False
+            for i in range(n):
+                try:
+                    item = loc.nth(i)
+                    if not item.is_visible(timeout=800):
+                        continue
+                    item.scroll_into_view_if_needed(timeout=3000)
+                    item.click(timeout=4000)
+                except Exception as e:
+                    logs.log(f"댓글 영역 열기 '{sel}' 실패: {str(e)[:100]}", level="warn")
+                    continue
+                for _ in range(20):
+                    page.wait_for_timeout(300)
+                    if _comment_scope(page) is not None:
+                        return True
+    # 마지막 수단: 댓글 영역까지 스크롤하고 잠시 기다림(지연 로딩)
+    try:
+        page.mouse.wheel(0, 4000)
+    except Exception:
+        pass
+    page.wait_for_timeout(1200)
+    return _comment_scope(page) is not None
 
 
 def _read_comments(page) -> list[dict]:
+    scope = _comment_scope(page) or page
     try:
-        rows = page.evaluate(COMMENT_JS) or []
+        rows = scope.evaluate(COMMENT_JS) or []
     except Exception as e:
         logs.log(f"댓글 목록을 읽지 못했습니다: {str(e)[:120]}", level="warn")
         return []
@@ -409,21 +546,37 @@ def _read_comments(page) -> list[dict]:
 
 def _comment_problem(page) -> str:
     """댓글을 달 수 없는 글인지 확인합니다(비밀글·댓글 닫힘 등)."""
-    try:
-        body = page.inner_text("body")[:8000]
-    except Exception:
-        return ""
-    for mark in ("댓글을 작성할 수 없", "댓글쓰기가 제한", "댓글이 허용되지 않", "댓글 작성이 제한"):
-        if mark in body:
-            return mark
+    for scope in _scopes(page):
+        try:
+            body = scope.inner_text("body")[:8000]
+        except Exception:
+            continue
+        for mark in ("댓글을 작성할 수 없", "댓글쓰기가 제한", "댓글이 허용되지 않", "댓글 작성이 제한",
+                     "댓글을 쓸 수 없", "댓글쓰기 제한", "댓글 기능이 제한"):
+            if mark in body:
+                return mark
     return ""
 
 
+WRITE_BOX_SELECTORS = (
+    "div.u_cbox_text",
+    "div.u_cbox_write_area div[contenteditable='true']",
+    "div.u_cbox_input_inner div[contenteditable='true']",
+    "div.u_cbox_write_area textarea",
+    "textarea.u_cbox_textarea",
+    "div[contenteditable='true']",
+)
+
+
 def _visible_write_count(page) -> int:
-    try:
-        return page.locator("div.u_cbox_text:visible").count()
-    except Exception:
-        return 0
+    scope = _comment_scope(page) or page
+    total = 0
+    for sel in WRITE_BOX_SELECTORS:
+        try:
+            total = max(total, scope.locator(sel).count())
+        except Exception:
+            continue
+    return total
 
 
 def _pick_write_location(page, li=None, before: int = 0):
@@ -433,37 +586,76 @@ def _pick_write_location(page, li=None, before: int = 0):
     답글칸을 못 찾았을 때는 None 을 돌려주고, 부르는 쪽에서 실패로 처리합니다.
     """
     if li is not None:
-        try:
-            inner = li.locator("div.u_cbox_text:visible")
-            return inner.last if inner.count() > 0 else None
-        except Exception:
-            return None
-    try:
-        allw = page.locator("div.u_cbox_text:visible")
-        n = allw.count()
-        if n == 0:
-            return None
-        if n > before:               # 새로 생긴 입력칸 = 답글칸
-            return allw.nth(n - 1)
-        return allw.last
-    except Exception:
+        for sel in WRITE_BOX_SELECTORS:
+            try:
+                inner = li.locator(sel)
+                n = inner.count()
+                if n > 0:
+                    for i in range(n - 1, -1, -1):
+                        try:
+                            if inner.nth(i).is_visible(timeout=500):
+                                return inner.nth(i)
+                        except Exception:
+                            continue
+            except Exception:
+                continue
         return None
+    global_before = before
+    for scope in _scopes(page):
+        for sel in WRITE_BOX_SELECTORS:
+            try:
+                allw = scope.locator(sel)
+                n = allw.count()
+                if n == 0:
+                    continue
+                if n > global_before:            # 새로 생긴 입력창 = 답글칸
+                    return allw.nth(n - 1)
+                for i in range(n - 1, -1, -1):
+                    try:
+                        if allw.nth(i).is_visible(timeout=500):
+                            return allw.nth(i)
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+    return None
 
 
 def _click_upload(page, li=None) -> bool:
-    scopes = [li, page] if li is not None else [page]
-    candidates = ["a.u_cbox_btn_upload:visible", "button.u_cbox_btn_upload:visible",
-                  "a.u_cbox_btn_register:visible", "button:has-text('등록'):visible",
-                  "a:has-text('등록'):visible"]
+    scopes = [li] if li is not None else []
+    if li is None:
+        scope = _comment_scope(page)
+        scopes = ([scope] if scope is not None else []) + _scopes(page)
+    candidates_generic = ["a.u_cbox_btn_upload", "button.u_cbox_btn_upload",
+                          "a.u_cbox_btn_register", "button.u_cbox_btn_register"]
     for scope in scopes:
         if scope is None:
             continue
-        for cand in candidates:
+        for cand in candidates_generic:
             try:
-                loc = scope.locator(cand).last
-                if loc.count() == 0 or not loc.is_visible(timeout=800):
+                loc = scope.locator(cand)
+                if loc.count() == 0:
                     continue
-                loc.click(timeout=4000)
+                btn = loc.last
+                if not btn.is_visible(timeout=800):
+                    continue
+                btn.click(timeout=4000)
+                return True
+            except Exception:
+                continue
+    # 글자로 찾는 것은 마지막(다른 '등록' 버튼을 누를 수 있어서) — 댓글 범위 안에서만
+    for scope in scopes:
+        if scope is None:
+            continue
+        for cand in ("button:has-text('등록')", "a:has-text('등록')"):
+            try:
+                loc = scope.locator(cand)
+                if loc.count() == 0:
+                    continue
+                btn = loc.last
+                if not btn.is_visible(timeout=800):
+                    continue
+                btn.click(timeout=4000)
                 return True
             except Exception:
                 continue
@@ -478,8 +670,8 @@ def _write_comment(page, text: str, li=None, log_no: str = "") -> dict:
     if li is not None:
         clicked = False
         try:
-            btn = li.locator("a.u_cbox_btn_reply:visible").last
-            if btn.count() > 0:
+            btn = li.locator("a.u_cbox_btn_reply").last
+            if btn.count() > 0 and btn.is_visible(timeout=800):
                 btn.scroll_into_view_if_needed(timeout=3000)
                 btn.click(timeout=4000)
                 clicked = True
@@ -489,17 +681,26 @@ def _write_comment(page, text: str, li=None, log_no: str = "") -> dict:
         if not clicked:
             raise SocialError("이 댓글의 [답글] 버튼을 찾지 못했습니다.")
     else:
-        _expand_comments(page, log_no)
+        if not _expand_comments(page, log_no):
+            raise SocialError("댓글 영역을 열지 못했습니다(로그아웃됐거나 화면 구조가 바뀌었습니다).")
 
     box = _pick_write_location(page, li=li, before=before)
     if box is None:
-        browser.dump_controls(page)
+        browser.dump_controls(_comment_scope(page) or page)
         browser.shot(page, "블로그소통_입력칸없음")
-        raise SocialError("댓글 입력칸을 찾지 못했습니다(로그인 상태·화면 구조 확인 필요).")
+        if _is_login_url(page.url):
+            raise browser.NotLoggedIn(LOGIN_REQUIRED_MESSAGE)
+        raise SocialError("댓글 입력칸을 찾지 못했습니다(로그아웃됐거나 화면 구조가 바뀌었습니다).")
     try:
-        guide = page.locator("div.u_cbox_guide:visible").first
-        if guide.count() > 0 and "로그인" in (guide.inner_text() or ""):
-            raise browser.NotLoggedIn("네이버 로그인이 필요합니다. [네이버 로그인 / 다시 로그인]을 먼저 눌러 주세요.")
+        for scope in _scopes(page):
+            try:
+                guide = scope.locator("div.u_cbox_guide").first
+                if guide.count() > 0 and "로그인" in (guide.inner_text() or ""):
+                    raise browser.NotLoggedIn(LOGIN_REQUIRED_MESSAGE)
+            except browser.NotLoggedIn:
+                raise
+            except Exception:
+                continue
     except browser.NotLoggedIn:
         raise
     except Exception:
@@ -513,7 +714,7 @@ def _write_comment(page, text: str, li=None, log_no: str = "") -> dict:
     page.wait_for_timeout(400)
 
     if not _click_upload(page, li=li):
-        browser.dump_controls(page)
+        browser.dump_controls(_comment_scope(page) or page)
         browser.shot(page, "블로그소통_등록버튼없음")
         raise SocialError("[등록] 버튼을 찾지 못했습니다(화면 구조 확인 필요).")
 
@@ -521,18 +722,23 @@ def _write_comment(page, text: str, li=None, log_no: str = "") -> dict:
     deadline = time.time() + 15
     while time.time() < deadline:
         page.wait_for_timeout(500)
-        try:
-            shown = page.evaluate(
-                """(t) => Array.from(document.querySelectorAll('span.u_cbox_contents'))
-                          .some(e => (e.innerText || '').includes(t))""",
-                mark,
-            )
-        except Exception:
-            shown = False
-        if shown:
+        if _page_shows_text(page, mark):
             return {"ok": True}
     browser.shot(page, "블로그소통_등록확인실패")
     raise SocialError("등록을 눌렀지만 화면에 댓글이 보이지 않습니다(확인 필요).")
+
+
+def _page_shows_text(page, mark: str) -> bool:
+    """문서·iframe 어디든 그 글자가 보이는지(댓글 등록 확인)."""
+    js = """(t) => Array.from(document.querySelectorAll('span.u_cbox_contents, div.u_cbox_text, .u_cbox_contents'))
+                      .some(e => (e.innerText || '').includes(t))"""
+    for scope in _scopes(page):
+        try:
+            if scope.evaluate(js, mark):
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def _read_post_meta(page) -> dict:
@@ -544,21 +750,23 @@ def _read_post_meta(page) -> dict:
 
 def _like_post(page) -> str:
     """글 공감을 누릅니다. 이미 눌렀으면 'already'."""
-    try:
-        btn = page.locator("a.u_likeit_button:visible").first
-        if btn.count() == 0:
-            return "missing"
-        cls = (btn.get_attribute("class") or "")
-        if " off" not in cls and "off" not in cls.split():
-            return "already"
-        btn.scroll_into_view_if_needed(timeout=3000)
-        btn.click(timeout=4000)
-        page.wait_for_timeout(1200)
-        cls2 = (btn.get_attribute("class") or "")
-        return "ok" if "on" in cls2.split() else "unverified"
-    except Exception as e:
-        logs.log(f"공감 클릭 실패: {str(e)[:100]}", level="warn")
-        return "failed"
+    for scope in _scopes(page):
+        try:
+            btn = scope.locator("a.u_likeit_button").first
+            if btn.count() == 0:
+                continue
+            cls = (btn.get_attribute("class") or "")
+            if "off" not in cls.split():
+                return "already"
+            btn.scroll_into_view_if_needed(timeout=3000)
+            btn.click(timeout=4000)
+            page.wait_for_timeout(1200)
+            cls2 = (btn.get_attribute("class") or "")
+            return "ok" if "on" in cls2.split() else "unverified"
+        except Exception as e:
+            logs.log(f"공감 클릭 실패: {str(e)[:100]}", level="warn")
+            continue
+    return "missing"
 
 
 def _blog_id(cfg: dict) -> str:
@@ -567,19 +775,67 @@ def _blog_id(cfg: dict) -> str:
 
 def _empty_result(kind: str, dry_run: bool) -> dict:
     return {"ok": True, "kind": kind, "dry_run": bool(dry_run), "started": datetime.now().isoformat(timespec="seconds"),
-            "targets": [], "posted": 0, "liked": 0, "skipped": [], "errors": [], "note": ""}
+            "targets": [], "posted": 0, "liked": 0, "skipped": [], "errors": [], "note": "",
+            "reasons": {}, "failed": [], "login": {}, "login_required": False}
 
 
-def _finish(res: dict, ok: bool = True, note: str = "") -> dict:
+def _reason_of(exc) -> str:
+    """예외 문장 → 이유 코드(화면·이력에서 같은 말로 보이게)."""
+    text = str(exc or "")
+    if isinstance(exc, browser.NotLoggedIn) or "로그인" in text and "만료" in text:
+        return "login_expired"
+    if "자동 접속을 막" in text or "차단" in text:
+        return "blocked"
+    if "댓글" in text and ("받지 않" in text or "허용" in text or "제한" in text or "작성할 수 없" in text):
+        return "comment_disabled"
+    if "댓글 입력칸" in text or "댓글 영역" in text:
+        return "comment_box_missing"
+    if "등록" in text and "버튼" in text:
+        return "upload_button_missing"
+    if "답글" in text and "버튼" in text:
+        return "reply_button_missing"
+    if "화면에 댓글이 보이지 않" in text:
+        return "verify_failed"
+    if "본문을 읽지" in text:
+        return "body_unreadable"
+    if "AI 문자" in text or "AI 문구" in text or "AI" in text and "없" in text:
+        return "ai_failed"
+    return "unknown"
+
+
+def _note_failure(res: dict, label: str, exc, code: str = "") -> str:
+    """실패를 한곳에 기록합니다(이력 카운트 + 구체 사유 + 이유 코드)."""
+    code = code or _reason_of(exc)
+    text = f"{label}: {str(exc)[:160]}"
+    res.setdefault("errors", []).append(text)
+    res.setdefault("reasons", {})
+    res["reasons"][code] = int(res["reasons"].get(code, 0)) + 1
+    res.setdefault("failed", []).append({"target": label, "reason_code": code,
+                                         "reason": REASON_LABELS.get(code, code),
+                                         "detail": str(exc)[:240]})
+    return code
+
+
+def _finish(res: dict, ok: bool = True, note: str = "", login_required: bool = False) -> dict:
     res["ok"] = ok
     res["ended"] = datetime.now().isoformat(timespec="seconds")
     res["note"] = note or res.get("note", "")
+    if login_required:
+        res["login_required"] = True
+        res["login_message"] = LOGIN_REQUIRED_MESSAGE
     try:
         _record_run({"kind": res.get("kind"), "at": res["started"], "dry_run": res["dry_run"],
                      "posted": res.get("posted", 0), "targets": len(res.get("targets", [])),
-                     "errors": len(res.get("errors", []))})
+                     "errors": len(res.get("errors", [])),
+                     "error_samples": [str(e)[:140] for e in (res.get("errors") or [])[:5]],
+                     "reasons": res.get("reasons") or {},
+                     "login_required": bool(login_required or res.get("login_required")),
+                     "note": (res.get("note") or "")[:200],
+                     "stopped": res.get("stopped", "")})
     except Exception:
         pass
+    if login_required:
+        logs.log("🔒 " + LOGIN_REQUIRED_MESSAGE, level="warn")
     return res
 
 
@@ -609,12 +865,13 @@ def reply_my_comments(limit=10, max_posts=12, dry_run=True, blog_id="", ai=None)
     try:
         with browser.session("네이버 블로그 소통(내 글 댓글)", headless=True) as ctx:
             page = browser.first_page(ctx)
-            _assert_logged_in(ctx, page)
+            res["login"] = _assert_logged_in(ctx, page, blog_id)
             for post in posts:
                 if posted >= budget:
                     break
                 if failures >= MAX_CONSECUTIVE_FAILURES:
-                    res["errors"].append("연속 실패가 많아 여기서 멈췄습니다.")
+                    res["stopped"] = f"연속 실패 {failures}회 — 여기서 멈췄습니다."
+                    logs.log("⚠️ " + res["stopped"], level="warn")
                     break
                 try:
                     _open(page, post["url"], wait=1800)
@@ -673,10 +930,12 @@ def reply_my_comments(limit=10, max_posts=12, dry_run=True, blog_id="", ai=None)
                             continue
                         try:
                             _write_comment(page, reply, li=_find_comment_li(page, no))
+                        except browser.NotLoggedIn:
+                            raise
                         except SocialError as e:
                             failures += 1
                             target["error"] = str(e)
-                            res["errors"].append(f"{post['title']}: {e}")
+                            target["reason_code"] = _note_failure(res, post["title"], e)
                             continue
                         failures = 0
                         target["posted"] = True
@@ -693,23 +952,24 @@ def reply_my_comments(limit=10, max_posts=12, dry_run=True, blog_id="", ai=None)
                     raise
                 except Exception as e:
                     failures += 1
-                    res["errors"].append(f"{post['title']}: {str(e)[:160]}")
+                    _note_failure(res, post["title"], e)
                     logs.log(f"⚠️ '{post['title']}' 처리 실패: {str(e)[:160]}", level="warn")
     except browser.NotLoggedIn:
-        raise
+        return _finish(res, False, LOGIN_REQUIRED_MESSAGE, login_required=True)
     return _finish(res, not res["errors"] or bool(res["targets"]) or bool(res["skipped"]))
 
 
 def _find_comment_li(page, comment_no: str):
-    """댓글 번호로 그 댓글(li)을 찾습니다."""
+    """댓글 번호로 그 댓글(li)을 찾습니다(문서·iframe 모두)."""
     if not comment_no:
         return None
-    try:
-        loc = page.locator(f"li.u_cbox_comment[class*='__comment_{comment_no}']").first
-        if loc.count() > 0:
-            return loc
-    except Exception:
-        pass
+    for scope in _scopes(page):
+        try:
+            loc = scope.locator(f"li.u_cbox_comment[class*='__comment_{comment_no}']").first
+            if loc.count() > 0:
+                return loc
+        except Exception:
+            continue
     logs.log(f"댓글 {comment_no} 요소를 찾지 못했습니다.", level="warn")
     return None
 
@@ -745,7 +1005,7 @@ def comment_neighbor_posts(limit=5, dry_run=True, blog_id="", max_items=30, max_
     try:
         with browser.session("네이버 블로그 소통(이웃 새글)", headless=True) as ctx:
             page = browser.first_page(ctx)
-            _assert_logged_in(ctx, page)
+            res["login"] = _assert_logged_in(ctx, page, blog_id)
             _open(page, BUDDY_POSTS.format(blog_id=blog_id), wait=2500)
             if _blocked(page):
                 return _finish(res, False, "네이버가 자동 접속을 막았습니다(잠시 뒤 다시 시도).")
@@ -770,7 +1030,8 @@ def comment_neighbor_posts(limit=5, dry_run=True, blog_id="", max_items=30, max_
                 if posted >= budget:
                     break
                 if failures >= MAX_CONSECUTIVE_FAILURES:
-                    res["errors"].append("연속 실패가 많아 여기서 멈췄습니다.")
+                    res["stopped"] = f"연속 실패 {failures}회 — 여기서 멈췄습니다."
+                    logs.log("⚠️ " + res["stopped"], level="warn")
                     break
                 try:
                     _open(page, item["url"], wait=1800)
@@ -796,6 +1057,9 @@ def comment_neighbor_posts(limit=5, dry_run=True, blog_id="", max_items=30, max_
                     problem = _comment_problem(page)
                     if problem:
                         target["error"] = f"댓글을 달 수 없는 글({problem})"
+                        target["reason_code"] = "comment_disabled"
+                        res.setdefault("reasons", {})["comment_disabled"] = \
+                            int(res["reasons"].get("comment_disabled", 0)) + 1
                         res["skipped"].append({"post": title, "url": item["url"], "reason": problem})
                         continue
                     liked = _like_post(page)
@@ -803,7 +1067,9 @@ def comment_neighbor_posts(limit=5, dry_run=True, blog_id="", max_items=30, max_
                     if liked == "ok":
                         res["liked"] += 1
                     page.wait_for_timeout(random.randint(1200, 2600))
-                    _write_comment(page, comment, li=None)
+                    # v2.9: 글 번호를 넘겨 'a#Comi{logNo}' 로 댓글 영역을 정확히 연다.
+                    log_no = (re.search(r"/(\d{6,})(?:[?#]|$)", item["url"]) or [None, ""])[1]
+                    _write_comment(page, comment, li=None, log_no=log_no)
                     target["posted"] = True
                     posted += 1
                     res["posted"] = posted
@@ -820,10 +1086,10 @@ def comment_neighbor_posts(limit=5, dry_run=True, blog_id="", max_items=30, max_
                     raise
                 except Exception as e:
                     failures += 1
-                    res["errors"].append(f"{item.get('title','')}: {str(e)[:160]}")
+                    _note_failure(res, item.get("title", ""), e)
                     logs.log(f"⚠️ 이웃 글 처리 실패: {str(e)[:160]}", level="warn")
     except browser.NotLoggedIn:
-        raise
+        return _finish(res, False, LOGIN_REQUIRED_MESSAGE, login_required=True)
     return _finish(res, not res["errors"] or bool(res["targets"]) or bool(res["skipped"]))
 
 
@@ -879,14 +1145,15 @@ def add_neighbors(keywords=None, limit=5, dry_run=True, mutual=False, greeting="
     try:
         with browser.session("네이버 블로그 소통(키워드 이웃하기)", headless=True) as ctx:
             page = browser.first_page(ctx)
-            _assert_logged_in(ctx, page)
+            res["login"] = _assert_logged_in(ctx, page, blog_id)
             candidates = _search_bloggers(page, kws, max(1, min(int(max_results or 20), 40)))
             res["candidates"] = len(candidates)
             for item in candidates:
                 if added >= budget:
                     break
                 if failures >= MAX_CONSECUTIVE_FAILURES:
-                    res["errors"].append("연속 실패가 많아 여기서 멈췄습니다.")
+                    res["stopped"] = f"연속 실패 {failures}회 — 여기서 멈췄습니다."
+                    logs.log("⚠️ " + res["stopped"], level="warn")
                     break
                 if item["blog"] in done or item["blog"] == blog_id:
                     continue
@@ -918,7 +1185,10 @@ def add_neighbors(keywords=None, limit=5, dry_run=True, mutual=False, greeting="
                     if not ok:
                         failures += 1
                         target["error"] = why
-                        res["errors"].append(f"{item['blog']}: {why}")
+                        target["reason_code"] = _note_failure(
+                            res, item["blog"], why,
+                            code=("buddy_confirm_missing" if "[확인]" in why else
+                                  "buddy_next_missing" if "[다음]" in why else "buddy_unverified"))
                         continue
                     failures = 0
                     target["added"] = True
@@ -940,15 +1210,22 @@ def add_neighbors(keywords=None, limit=5, dry_run=True, mutual=False, greeting="
                     raise
                 except Exception as e:
                     failures += 1
-                    res["errors"].append(f"{item.get('blog','')}: {str(e)[:160]}")
+                    _note_failure(res, item.get("blog", ""), e)
                     logs.log(f"⚠️ 이웃 신청 실패({item.get('blog','')}): {str(e)[:160]}", level="warn")
     except browser.NotLoggedIn:
-        raise
+        return _finish(res, False, LOGIN_REQUIRED_MESSAGE, login_required=True)
     return _finish(res, not res["errors"] or bool(res["targets"]) or bool(res["skipped"]))
 
 
 def _submit_buddy_add(page, mutual: bool, greeting: str) -> tuple[bool, str]:
-    """이웃/서로이웃 신청 폼을 채우고 확인을 누릅니다. (화면 구조는 후보 셀렉터로 시도)"""
+    """이웃/서로이웃 신청 폼을 채우고 확인을 누릅니다.
+
+    v2.9: 네이버 BuddyAddFormBridge 는 **두 단계**입니다.
+      1단계: 이웃/서로이웃 고르기 → [다음]  (a.button_next._buddyAddNext)
+      2단계: 인사말 쓰기 → [확인] (또는 [신청])
+    예전 코드는 첫 화면에서 [확인]만 찾다가 늘 '확인 버튼을 찾지 못했습니다'로 끝났습니다
+    (12-09 22:35 · 12-10 06:25 실패). 이제 [다음]을 누르며 단계를 넘어갑니다.
+    """
     page.wait_for_timeout(600)
     try:
         radios = page.locator("input[type='radio']")
@@ -972,24 +1249,56 @@ def _submit_buddy_add(page, mutual: bool, greeting: str) -> tuple[bool, str]:
     except Exception as e:
         logs.log(f"이웃 종류 선택은 건너뜁니다: {str(e)[:100]}", level="warn")
 
-    for sel in ["textarea:visible", "input[name*='msg']:visible", "input[type='text']:visible"]:
-        try:
-            box = page.locator(sel).first
-            if box.count() == 0 or not box.is_visible(timeout=800):
+    def _fill_greeting() -> bool:
+        for sel in ("textarea", "input[name*='msg']", "input[type='text']"):
+            try:
+                box = page.locator(sel).first
+                if box.count() == 0 or not box.is_visible(timeout=800):
+                    continue
+                box.click(timeout=3000)
+                page.keyboard.insert_text(greeting[:200])
+                return True
+            except Exception:
                 continue
-            box.click(timeout=3000)
-            page.keyboard.insert_text(greeting[:200])
-            break
-        except Exception:
-            continue
+        return False
+
+    def _click_next() -> bool:
+        for sel in ("a.button_next", "a._buddyAddNext", "button._buddyAddNext",
+                    "a:has-text('다음')", "button:has-text('다음')"):
+            try:
+                loc = page.locator(sel)
+                if loc.count() == 0:
+                    continue
+                btn = loc.last
+                if not btn.is_visible(timeout=800):
+                    continue
+                btn.click(timeout=4000)
+                page.wait_for_timeout(1200)
+                return True
+            except Exception:
+                continue
+        return False
+
+    filled = _fill_greeting()
+    steps = 0
+    while steps < 3 and _click_next():
+        steps += 1
+        if not filled:
+            filled = _fill_greeting()
+    if steps == 0 and not any(page.locator(s).count() for s in ("a:has-text('확인')", "button:has-text('신청')")):
+        browser.dump_controls(page)
+        browser.shot(page, "블로그소통_이웃신청_다음없음")
+        return False, "[다음] 버튼을 찾지 못했습니다(화면 구조 확인 필요)"
 
     clicked = False
-    for sel in ["button:has-text('확인'):visible", "a:has-text('확인'):visible",
-                "button:has-text('신청'):visible", "a:has-text('신청'):visible",
-                "input[type='submit']:visible"]:
+    for sel in ("a.button_confirm", "a:has-text('확인')", "button:has-text('확인')",
+                "a:has-text('신청')", "button:has-text('신청')", "input[type='submit']"):
         try:
-            btn = page.locator(sel).last
-            if btn.count() == 0 or not btn.is_visible(timeout=800):
+            loc = page.locator(sel)
+            if loc.count() == 0:
+                continue
+            btn = loc.last
+            if not btn.is_visible(timeout=800):
                 continue
             btn.click(timeout=4000)
             clicked = True
@@ -1005,9 +1314,9 @@ def _submit_buddy_add(page, mutual: bool, greeting: str) -> tuple[bool, str]:
         body = page.inner_text("body")[:4000]
     except Exception:
         body = ""
-    if any(m in body for m in ("신청이 완료", "이웃이 되었", "완료되었습니다", "신청했습니다")):
+    if any(m in body for m in ("신청이 완료", "신청되었습니다", "이웃이 되었", "완료되었습니다", "신청했습니다", "신청을 보냈")):
         return True, ""
-    if any(m in body for m in ("이미 신청", "신청할 수 없", "제한")):
+    if any(m in body for m in ("이미 신청", "신청할 수 없", "이웃 수가", "제한")):
         return False, "이미 신청했거나 신청할 수 없는 블로거"
     browser.shot(page, "블로그소통_이웃신청_확인")
     return True, "UNVERIFIED"     # 신청은 눌렀지만 완료 문구가 없어 '확인 필요'로 남깁니다
@@ -1016,7 +1325,8 @@ def _submit_buddy_add(page, mutual: bool, greeting: str) -> tuple[bool, str]:
 # ------------------------------------------------------------------ 한 번에
 def run_all(reply=10, neighbor=5, add=3, dry_run=True, keywords=None, mutual=False, greeting="",
             blog_id="") -> dict:
-    out = {"ok": True, "dry_run": bool(dry_run), "steps": [], "at": datetime.now().isoformat(timespec="seconds")}
+    out = {"ok": True, "dry_run": bool(dry_run), "steps": [], "at": datetime.now().isoformat(timespec="seconds"),
+           "login_required": False, "login_message": ""}
     for name, fn, kw in (
         ("reply_my", reply_my_comments, {"limit": reply, "dry_run": dry_run, "blog_id": blog_id}),
         ("neighbor_comment", comment_neighbor_posts, {"limit": neighbor, "dry_run": dry_run, "blog_id": blog_id}),
@@ -1031,16 +1341,30 @@ def run_all(reply=10, neighbor=5, add=3, dry_run=True, keywords=None, mutual=Fal
                                  "targets_detail": res.get("targets", []),
                                  "skipped": res.get("skipped", []),
                                  "errors": res.get("errors", []),
-                                 "note": res.get("note", "")})
+                                 "reasons": res.get("reasons", {}),
+                                 "failed": res.get("failed", []),
+                                 "login": res.get("login", {}),
+                                 "login_required": bool(res.get("login_required")),
+                                 "note": res.get("note", ""),
+                                 "stopped": res.get("stopped", "")})
             _ = kw
+            if res.get("login_required"):
+                out["login_required"] = True
+                out["login_message"] = res.get("login_message") or LOGIN_REQUIRED_MESSAGE
+                break
         except browser.NotLoggedIn as e:
             out["ok"] = False
-            out["steps"].append({"kind": name, "ok": False, "error": str(e)})
+            out["login_required"] = True
+            out["login_message"] = LOGIN_REQUIRED_MESSAGE
+            out["steps"].append({"kind": name, "ok": False, "error": str(e),
+                                 "note": LOGIN_REQUIRED_MESSAGE, "login_required": True})
             break
         except Exception as e:
             out["ok"] = False
             out["steps"].append({"kind": name, "ok": False, "error": str(e)[:200]})
     out["posted"] = sum(s.get("posted", 0) for s in out["steps"])
+    if out.get("login_required"):
+        logs.log("🔒 " + LOGIN_REQUIRED_MESSAGE, level="warn")
     return out
 
 
@@ -1050,6 +1374,7 @@ def status(days: int = 7) -> dict:
     today = _today()
     counts = (data.get("counters") or {}).get(today) or {}
     runs = (data.get("runs") or [])[-5:][::-1]
+    last = runs[0] if runs else {}
     replied = data.get("replied") or {}
     commented = data.get("commented") or {}
     neighbors = data.get("neighbors") or {}
@@ -1072,4 +1397,12 @@ def status(days: int = 7) -> dict:
         "history_path": history_path(),
         "recent": recent[:12],
         "runs": runs,
+        # 화면 맨 위에 '지금 상태' 한 줄로 보여 줄 요약(로그인 만료·실패 이유 포함)
+        "last": {"at": last.get("at", ""), "note": last.get("note", ""),
+                 "reasons": last.get("reasons") or {},
+                 "error_samples": last.get("error_samples") or [],
+                 "login_required": bool(last.get("login_required")),
+                 "stopped": last.get("stopped", ""),
+                 "errors": last.get("errors", 0), "posted": last.get("posted", 0)},
+        "login_message": LOGIN_REQUIRED_MESSAGE,
     }
