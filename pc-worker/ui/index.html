@@ -1345,8 +1345,8 @@ const DEMO = {
     "id": "shorts",
     "no": 15,
     "time": "07:30",
-    "name": "영상 조립 (컷편집·자막·TTS)",
-    "desc": "대본 → 음성(Edge TTS) → 9:16 MP4",
+    "name": "영상 조립 (대본 → 정지화면 + TTS)",
+    "desc": "대본 → 음성(Edge TTS) → 9:16 MP4 · 촬영 클립 컷편집은 [🎬 쇼츠 조립] 탭에서",
     "status": "semi",
     "reason": "조립은 로컬 자동 · 생성형 영상·이미지·음악은 유료 크레딧 필요(불가)",
     "module": "shorts_factory",
@@ -2471,7 +2471,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab
 function showTab(name){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
   document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active', p.id==='pane-'+name));
-  if(name==='maker' && !PREVIEW && !MAKER.info) makerInfo();
+  if(name==='maker' && !MAKER.info) makerInfo();
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -4455,7 +4455,7 @@ if(chatEl){
   });
 }
 load(true);
-if(!PREVIEW) makerInfo();
+makerInfo();
 setInterval(()=>load(false), PREVIEW? 100000 : 3000);
 </script>
 </body>
