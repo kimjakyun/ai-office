@@ -412,13 +412,28 @@ def run(fields):
 
     data = _parse_slides(fields.get("slides"))
     used_ai = False
+    ai_error = ""
     if data is None:
-        try:
-            data = _ai_plan(topic, points, brand, cta or "댓글로 문의해 주세요")
-            used_ai = True
-        except Exception as e:
-            data = {}
-            data["_ai_error"] = str(e)[:200]
+        for attempt in range(2):
+            try:
+                data = _ai_plan(topic, points, brand, cta or "댓글로 문의해 주세요")
+                used_ai = True
+                ai_error = ""
+                break
+            except Exception as e:
+                ai_error = str(e)[:200]
+                data = None
+                if attempt == 0:
+                    import time
+                    time.sleep(4)
+    if data is None:
+        pt_list = [p for p in re.split(r"[\n,·]", points) if p.strip()]
+        if len(pt_list) < 5:
+            return {"ok": False, "ai_error": ai_error,
+                    "message": ("AI가 문구를 만들지 못했습니다"
+                                + (f" ({ai_error[:80]})" if ai_error else "")
+                                + ". 1분 뒤 다시 눌러 주세요. 급하면 슬라이드 칸에 10장 문구를 직접 넣을 수도 있습니다.")}
+        data = {"_ai_error": ai_error}
     plan = _norm_plan(data, topic, points, cta)
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -482,7 +497,7 @@ def run(fields):
         "folder": folder,
         "zip": zip_path,
         "used_ai": used_ai,
-        "ai_error": data.get("_ai_error", ""),
+        "ai_error": data.get("_ai_error", "") or ai_error,
         "message": f"{len(shots)}장 만들었습니다 · {w}×{h} · 캡션·해시태그 {len(tags)}개 준비",
     }
 
