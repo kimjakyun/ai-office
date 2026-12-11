@@ -1228,3 +1228,10 @@ html[data-theme="dark"] .pc-hero-txt small { color: #b9c3de; }
   .pc-quick { grid-template-columns: 1fr; }
   .pc-qcard .btn { margin-top: 4px; align-self: flex-start; }
 }
+
+/* ④ 돈 되는 작업 (v1.5.0) */
+.pc-earn { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; background: var(--surface-2); }
+.pc-earn > b { font-size: 12px; letter-spacing: -.02em; }
+.pc-earn textarea { width: 100%; margin-top: 6px; }
+.pc-car-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.pc-car-grid img { width: 100%; display: block; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-3); }

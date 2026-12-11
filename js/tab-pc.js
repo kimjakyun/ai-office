@@ -3,7 +3,7 @@
 import { $, $$, esc, toast, copyText, relDate, fmtNum } from './ui.js';
 import {
   loadCfg, saveCfg, clearCfg, hasCfg, captureFromLocation, autoLink, call,
-  fetchState, fetchLogs, startJob, waitJob, jobOutcome, WorkerError
+  fetchState, fetchLogs, startJob, waitJob, jobOutcome, WorkerError, normUrl
 } from './worker.js';
 
 const TICK_IDLE = 20000;   // 평소 20초
@@ -149,9 +149,87 @@ function mount() {
       </div>
     </details>
 
-    <!-- ④ 최근 작업·로그 -->
+    <!-- ④ 돈 되는 작업 -->
+    <details class="pc-sec">
+      <summary><span class="ic">💰</span>④ 돈 되는 작업</summary>
+      <div class="pc-sec-body">
+        <div class="pc-earn">
+          <b>💰 커넥트 수익 상품 찾기</b>
+          <div class="hint mt6">수수료 0원 상품을 처음부터 걸러 냅니다 — 가격·수수료율·리뷰 수로 조건을 겁니다.</div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcProfitKw" placeholder="상품 검색어 (예: 무선 가습기)" autocomplete="off">
+          </div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcProfitMax" placeholder="최대 가격(원)" inputmode="numeric" autocomplete="off">
+            <input type="text" id="pcProfitRate" placeholder="최소 수수료 %" inputmode="numeric" autocomplete="off">
+            <input type="text" id="pcProfitRev" placeholder="최소 리뷰" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="row mt6">
+            <button class="btn btn-sm btn-primary" type="button" data-act="profit-run">조건으로 찾기</button>
+            <button class="btn btn-sm" type="button" data-act="profit-issue">상위 3개 링크 발급</button>
+          </div>
+          <div class="hint mt6">링크 발급은 노트북에 로그인된 브랜드 커넥트에서 실제로 발급합니다(1개당 10~20초).</div>
+          <div id="pcProfitOut"></div>
+        </div>
+
+        <div class="pc-earn">
+          <b>🖼️ 인스타 캐러셀 10장</b>
+          <div class="hint mt6">주제만 넣으면 카드뉴스 PNG 10장 + 캡션·해시태그·고정댓글을 만듭니다.</div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcCarTopic" placeholder="주제·상품 (예: 창틀 외풍 막는 문풍지)" autocomplete="off">
+          </div>
+          <textarea id="pcCarPoints" rows="2" placeholder="핵심 포인트 (줄바꿈으로 구분)"></textarea>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcCarCta" placeholder="마지막 장 안내 (댓글 키워드)" autocomplete="off">
+          </div>
+          <div class="row mt6">
+            <button class="btn btn-sm btn-primary" type="button" data-act="carousel-run">10장 만들기</button>
+          </div>
+          <div id="pcCarOut"></div>
+        </div>
+
+        <div class="pc-earn">
+          <b>🪄 블로그 원고 (홈피드 / 검색)</b>
+          <div class="hint mt6">홈피드는 첫 3줄로 스크롤을 잡는 경험담형, 검색형은 정보·키워드형입니다.</div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcBlogTopic" placeholder="주제 (예: 겨울 에어컨 난방 첫 가동)" autocomplete="off">
+          </div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcBlogKw" placeholder="키워드 (예: 대전 에어컨청소)" autocomplete="off">
+          </div>
+          <div class="row mt6">
+            <button class="btn btn-sm btn-primary" type="button" data-act="blog-home">홈피드형</button>
+            <button class="btn btn-sm" type="button" data-act="blog-search">검색형</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-act="blog-draft">홈피드 + 임시저장</button>
+          </div>
+          <div id="pcBlogOut"></div>
+        </div>
+
+        <div class="pc-earn">
+          <b>🏷️ 쇼츠 가격·할인 배지</b>
+          <div class="hint mt6">조립한 쇼츠에 정가 취소선·할인가 배지·상단 2줄 후킹·끝 1초 &lsquo;여러분은?&rsquo;을 얹습니다.</div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcBadgeVideo" placeholder="영상 경로 (비우면 가장 최근 MP4)" autocomplete="off">
+          </div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcBadgeList" placeholder="정가(원)" inputmode="numeric" autocomplete="off">
+            <input type="text" id="pcBadgeSale" placeholder="할인가(원)" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="row mt6" style="flex-wrap:nowrap">
+            <input type="text" id="pcBadgeHook1" placeholder="상단 후킹 1줄" autocomplete="off">
+            <input type="text" id="pcBadgeHook2" placeholder="2줄" autocomplete="off">
+          </div>
+          <div class="row mt6">
+            <button class="btn btn-sm btn-primary" type="button" data-act="badge-run">배지 얹기</button>
+          </div>
+          <div id="pcBadgeOut"></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- ⑤ 최근 작업·로그 -->
     <details class="pc-sec" open>
-      <summary><span class="ic">📜</span>④ 최근 작업 · 로그</summary>
+      <summary><span class="ic">📜</span>⑤ 최근 작업 · 로그</summary>
       <div class="pc-sec-body">
         <div id="pcJobs"></div>
         <div class="pc-log" id="pcLog" aria-live="polite"></div>
@@ -205,7 +283,7 @@ function mount() {
   </div>
 
   <p class="tiny muted" style="text-align:center;margin:14px 0 6px">
-    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.4.0<span id="pcAppVer"></span>
+    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.5.0<span id="pcAppVer"></span>
   </p>`
     .replace('{CFG_OPEN}', hasCfg() ? '' : ' open');
 }
@@ -233,6 +311,8 @@ function bind() {
       return;
     }
     if (e.target.closest('#pcMakeLink')) { await makeLink(); return; }
+    const copyBtn = e.target.closest('[data-copytext]');
+    if (copyBtn) { await copyText(copyBtn.dataset.copytext || '', '복사했습니다 ✅'); return; }
   });
 
   root.addEventListener('keydown', (e) => {
@@ -500,6 +580,13 @@ async function onAction(act, btn) {
     if (act === 'bc-search') return await runBcSearch(btn);
     if (act === 'monitor') return await runMonitor(btn);
     if (act === 'place-last') return showPlaceLast();
+    if (act === 'profit-run') return await runProfit(btn, false);
+    if (act === 'profit-issue') return await runProfit(btn, true);
+    if (act === 'carousel-run') return await runCarousel(btn);
+    if (act === 'blog-home') return await runBlog(btn, '홈피드', false);
+    if (act === 'blog-search') return await runBlog(btn, '검색', false);
+    if (act === 'blog-draft') return await runBlog(btn, '홈피드', true);
+    if (act === 'badge-run') return await runBadge(btn);
   } catch (err) {
     toast(errText(err), 3200);
     setBusy(false, btn);
@@ -682,6 +769,149 @@ async function runMonitor(btn) {
       return `<div class="mt10"><div class="tiny muted mb6">${rows.length}곳 확인 · 정상 ${rows.length - bad} · 주의 ${bad}</div>
         ${rows.slice(0, 16).map((x) => `<div class="pc-job"><span class="pc-chip ${x.status === '정상' ? 'on' : 'bad'}">${esc(x.status || '')}</span>
           <span class="pc-job-t">${esc(x.name || '')}<div class="tiny muted">${esc(String(x.detail || x.note || '').slice(0, 70))}</div></span></div>`).join('')}</div>`;
+    }
+  });
+}
+
+/* ④ 돈 되는 작업 — 수익 상품·캐러셀·원고·가격 배지 */
+function fileUrl(path) {
+  const cfg = loadCfg();
+  if (!cfg.url || !path) return '';
+  const base = normUrl(cfg.url).url.replace(/\/+$/, '');
+  return `${base}/api/file?path=${encodeURIComponent(path)}&token=${encodeURIComponent(cfg.token)}`;
+}
+
+function earnFields(ids) {
+  const out = {};
+  ids.forEach((id) => {
+    const el = $(`#${id}`);
+    if (el) out[id] = (el.value || '').trim();
+  });
+  return out;
+}
+
+function copyRow(text, label) {
+  if (!text) return '';
+  return `<button class="btn btn-sm btn-ghost" type="button" data-copytext="${esc(text)}">${esc(label || '복사')}</button>`;
+}
+
+async function runProfit(btn, issue) {
+  const kw = ($('#pcProfitKw')?.value || '').trim();
+  if (!kw) { toast('상품 검색어를 넣어 주세요'); return; }
+  const fields = {
+    keyword: kw,
+    max_price: ($('#pcProfitMax')?.value || '').trim(),
+    min_rate: ($('#pcProfitRate')?.value || '').trim(),
+    min_reviews: ($('#pcProfitRev')?.value || '').trim(),
+    limit: '15',
+    issue: issue ? '발급' : '미리보기',
+    issue_count: '3'
+  };
+  await jobFlow({
+    path: '/api/plugins/connect_profit/run', body: { fields },
+    label: issue ? '수익 상품 링크 발급' : '수익 상품 찾기', outSel: '#pcProfitOut', btn,
+    render: (oc) => {
+      const r = oc.result || {};
+      const rows = Array.isArray(r.rows) ? r.rows : [];
+      if (r.ok === false) {
+        return `<div class="notice bad mt10"><span>🛍️</span><span>${esc(r.message || '결과를 받지 못했습니다.')}</span></div>`;
+      }
+      const head = `<div class="notice good mt10"><span>💰</span><span><b>${esc(r.keyword || kw)}</b><br>${esc(r.summary || r.message || '')}</span></div>`;
+      if (!rows.length) return `${head}${r.note ? `<div class="hint mt6">${esc(r.note)}</div>` : ''}`;
+      const list = rows.map((p) => `<div class="pc-prod"><b>${esc(p.name || '')}</b>
+        <span class="pc-prod-p">${p.price ? `${fmtNum(p.price)}원` : ''}</span>
+        <span class="tiny muted">${p.commission_rate ? `수수료 ${p.commission_rate}%` : ''}${p.profit ? ` · 예상 ${fmtNum(p.profit)}원` : ''}${p.reviews != null ? ` · 리뷰 ${fmtNum(p.reviews)}` : ''}</span>
+        ${p.link ? `<div class="tiny mt6"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.link)}</a></div>` : ''}</div>`).join('');
+      const issued = Array.isArray(r.issued) ? r.issued : [];
+      const issuedHtml = issued.length ? `<div class="mt10"><b class="small">발급한 링크</b>${issued.map((x) => `<div class="pc-job"><span class="pc-chip ${x.link ? 'on' : 'bad'}">${x.link ? '발급' : '실패'}</span><span class="pc-job-t">${esc((x.name || '').slice(0, 30))}${x.link ? `<div class="tiny"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link)}</a></div>` : `<div class="tiny muted">${esc(x.message || x.error || '')}</div>`}</span>${x.link ? copyRow(x.link, '복사') : ''}</div>`).join('')}</div>` : '';
+      const tail = `${r.note ? `<div class="hint mt6">${esc(r.note)}</div>` : ''}
+        <div class="hint mt6">${esc(r.issued_note || '')}${r.csv_path ? `<br>표 저장: ${esc(r.csv_path)}` : ''}</div>`;
+      return `${head}<div class="mt10">${list}</div>${issuedHtml}${tail}`;
+    }
+  });
+}
+
+async function runCarousel(btn) {
+  const topic = ($('#pcCarTopic')?.value || '').trim();
+  if (!topic) { toast('주제나 상품 이름을 넣어 주세요'); return; }
+  const fields = {
+    topic,
+    points: ($('#pcCarPoints')?.value || '').trim(),
+    cta: ($('#pcCarCta')?.value || '').trim(),
+    size: '1080x1350',
+    brand: '반짝반짝홈케어'
+  };
+  await jobFlow({
+    path: '/api/plugins/carousel_maker/run', body: { fields },
+    label: '캐러셀 10장 만들기', outSel: '#pcCarOut', btn,
+    render: (oc) => {
+      const r = oc.result || {};
+      if (r.ok === false) {
+        return `<div class="notice bad mt10"><span>🖼️</span><span>${esc(r.message || r.error || '만들지 못했습니다.')}</span></div>`;
+      }
+      const imgs = Array.isArray(r.images) ? r.images : [];
+      const tags = Array.isArray(r.hashtags) ? r.hashtags : [];
+      const grid = imgs.length ? `<div class="pc-car-grid">${imgs.map((p) => `<a href="${esc(fileUrl(p))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(fileUrl(p))}" alt=""></a>`).join('')}</div>` : '';
+      return `<div class="notice good mt10"><span>🖼️</span><span><b>${esc(r.message || '만들었습니다')}</b><br><span class="tiny">${esc(r.topic || topic)}</span></span></div>
+        ${grid}
+        <div class="row mt10">${r.zip ? `<a class="btn btn-sm" href="${esc(fileUrl(r.zip))}" target="_blank" rel="noopener">ZIP 내려받기</a>` : ''}${copyRow(r.caption_text || r.caption || '', '캡션 복사')}</div>
+        ${r.caption ? `<div class="mt10"><b class="small">캡션</b><div class="tiny" style="white-space:pre-wrap">${esc(r.caption)}</div></div>` : ''}
+        ${tags.length ? `<div class="mt10"><b class="small">해시태그 ${tags.length}개</b><div class="tiny muted">${esc(tags.map((t) => `#${t}`).join(' '))}</div></div>` : ''}
+        ${r.pinned ? `<div class="mt10"><b class="small">고정댓글</b><div class="tiny">${esc(r.pinned)}</div>${copyRow(r.pinned, '댓글 복사')}</div>` : ''}`;
+    }
+  });
+}
+
+async function runBlog(btn, mode, save) {
+  const topic = ($('#pcBlogTopic')?.value || '').trim();
+  if (!topic) { toast('주제를 넣어 주세요'); return; }
+  const fields = {
+    topic,
+    keywords: ($('#pcBlogKw')?.value || '').trim(),
+    mode,
+    save: save ? '임시저장' : '미리보기'
+  };
+  await jobFlow({
+    path: '/api/plugins/blog_homefeed/run', body: { fields },
+    label: save ? '홈피드 원고 + 임시저장' : `${mode} 원고`, outSel: '#pcBlogOut', btn,
+    render: (oc) => {
+      const r = oc.result || {};
+      if (r.ok === false || !r.body) {
+        return `<div class="notice bad mt10"><span>✍️</span><span>${esc(r.message || r.error || '원고를 받지 못했습니다.')}</span></div>`;
+      }
+      const tags = Array.isArray(r.tags) ? r.tags : [];
+      const notes = Array.isArray(r.photo_notes) ? r.photo_notes : [];
+      return `<div class="notice good mt10"><span>✍️</span><span><b>${esc(r.title || '')}</b><br><span class="tiny">${esc(r.mode || mode)} · ${fmtNum(r.char_count || 0)}자${r.saved ? ' · 임시저장 완료' : ''}</span></span></div>
+        ${r.first3 ? `<div class="mt10"><b class="small">첫 3줄</b><div class="tiny" style="white-space:pre-wrap">${esc(r.first3)}</div></div>` : ''}
+        <div class="mt10"><b class="small">본문</b><div class="tiny" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(r.body)}</div></div>
+        ${tags.length ? `<div class="mt10"><b class="small">태그 ${tags.length}개</b><div class="tiny muted">${esc(tags.map((t) => `#${t}`).join(' '))}</div></div>` : ''}
+        ${notes.length ? `<div class="mt10"><b class="small">사진 방향</b><ul class="pc-list">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        <div class="row mt10">${copyRow(r.title || '', '제목 복사')}${copyRow(r.body || '', '본문 복사')}${copyRow((r.tags || []).map((t) => `#${t}`).join(' '), '태그 복사')}</div>
+        ${r.save_note ? `<div class="hint mt6">${esc(r.save_note)}</div>` : ''}`;
+    }
+  });
+}
+
+async function runBadge(btn) {
+  const fields = {
+    video: ($('#pcBadgeVideo')?.value || '').trim() || 'latest',
+    list_price: ($('#pcBadgeList')?.value || '').trim(),
+    sale_price: ($('#pcBadgeSale')?.value || '').trim(),
+    hook1: ($('#pcBadgeHook1')?.value || '').trim(),
+    hook2: ($('#pcBadgeHook2')?.value || '').trim(),
+    ending: '여러분은 어떻게 생각하세요?'
+  };
+  if (!fields.sale_price) { toast('할인가를 넣어 주세요'); return; }
+  await jobFlow({
+    path: '/api/plugins/shorts_badge/run', body: { fields },
+    label: '쇼츠 가격 배지 얹기', outSel: '#pcBadgeOut', btn,
+    render: (oc) => {
+      const r = oc.result || {};
+      if (r.ok === false || !r.video) {
+        return `<div class="notice bad mt10"><span>🏷️</span><span>${esc(r.message || r.error || '영상을 만들지 못했습니다.')}</span></div>`;
+      }
+      return `<div class="notice good mt10"><span>🏷️</span><span><b>${esc(r.message || '완성했습니다')}</b><br><span class="tiny">${esc(r.video || '')}</span></span></div>
+        <div class="row mt10"><a class="btn btn-sm btn-primary" href="${esc(fileUrl(r.video))}" target="_blank" rel="noopener">결과 영상 열기</a>${copyRow(r.video || '', '경로 복사')}</div>`;
     }
   });
 }

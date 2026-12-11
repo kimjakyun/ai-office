@@ -223,7 +223,28 @@ export function jobOutcome(job) {
   }
   if (r.rows) {
     out.kind = 'rows';
-    out.result = { ok: r.ok, checked_at: r.checked_at, rows: (r.rows || []).slice(0, 20), summary: r.summary };
+    out.result = { ok: r.ok, checked_at: r.checked_at, rows: (r.rows || []).slice(0, 20), summary: r.summary,
+      message: r.message, keyword: r.keyword, scanned: r.scanned, count: r.count, filters: r.filters,
+      issued: (r.issued || []).slice(0, 6), issued_note: r.issued_note, note: r.note,
+      csv_path: r.csv_path, json_path: r.json_path };
+    return out;
+  }
+  if (r.images || r.body || r.video || r.caption) {
+    // 새 기능(캐러셀·원고·가격 배지)은 결과를 그대로 넘깁니다.
+    out.kind = 'rich';
+    out.result = {
+      ok: r.ok, message: r.message, error: r.error,
+      images: (r.images || []).slice(0, 12), count: r.count, size: r.size,
+      caption: String(r.caption || '').slice(0, 4000),
+      caption_text: String(r.caption_text || '').slice(0, 6000),
+      hashtags: (r.hashtags || []).slice(0, 20), pinned: r.pinned, zip: r.zip, folder: r.folder,
+      title: String(r.title || '').slice(0, 200), body: String(r.body || '').slice(0, 12000),
+      first3: String(r.first3 || '').slice(0, 600), tags: (r.tags || []).slice(0, 20),
+      photo_notes: (r.photo_notes || []).slice(0, 12), char_count: r.char_count, mode: r.mode,
+      saved: r.saved, save_note: r.save_note, save_url: r.save_url, path: r.path,
+      video: r.video, source: r.source, size_mb: r.size_mb, seconds: r.seconds,
+      resolution: r.resolution, topic: r.topic, used_ai: r.used_ai
+    };
     return out;
   }
   if (r.dry_run !== undefined && Array.isArray(r.steps)) {
