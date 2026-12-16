@@ -508,7 +508,14 @@ function findExt(id) {
 function renderEditor() {
   const box = $('#arEditor');
   if (!box) return;
-  if (!view.editor) { box.innerHTML = ''; return; }
+  if (!view.editor) {
+    box.dataset.ed = '';
+    box.innerHTML = '';
+    return;
+  }
+  // 같은 AI 편집창이 이미 열려 있으면 다시 그리지 않습니다(15초 새로고침에 입력 중인 값이 지워지지 않게).
+  if (box.dataset.ed === view.editor && box.children.length) return;
+  box.dataset.ed = view.editor;
   const cur = view.editor === 'new' ? null : findExt(view.editor);
   const group = (cur && cur.group) || 'tool';
   box.innerHTML = `<div class="ar-editor">
