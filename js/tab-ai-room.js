@@ -313,13 +313,14 @@ function renderFlags() {
 
 /* ---- 대상 목록 ---- */
 function targetOptions() {
-  const d = view.data || {};
+  const d = view.data;
+  if (!d) return [];               // 상태를 받기 전에는 목록을 만들지 않습니다(방 전체가 기본으로 잡히지 않게)
   const out = [];
   (d.members || []).forEach((m) => out.push({
     v: `pickle:${m.id}`,
     label: `${m.ico || '•'} ${m.name}${m.rel ? ` · ${m.rel}` : ''}`
   }));
-  out.push({ v: 'all:all', label: '👥 방 전체 (피클 7인 + 노트북)' });
+  if (out.length) out.push({ v: 'all:all', label: '👥 방 전체 (피클 7인 + 노트북)' });
   (d.externals || []).forEach((m) => out.push({
     v: `external:${m.id}`,
     label: `${m.ico || '🤖'} ${m.name}${m.group === 'assistant' ? ' (AI 비서)' : (m.role ? ` · ${m.role}` : '')}`
