@@ -357,7 +357,7 @@ function renderTargetHint() {
     const e = (d.externals || []).find((x) => x.id === id);
     txt = !e ? '' : e.url
       ? `보내면 지시문이 복사되고 ${e.name} 화면이 열립니다 — 붙여넣기만 하면 됩니다.`
-      : `${e.name}은 연결 주소가 없습니다. [설정]에서 넣어 주세요.`;
+      : `‘${e.name}’에 연결 주소가 없습니다. [설정]에서 넣어 주세요.`;
   } else if (kind === 'all') {
     txt = '방에 있는 피클 모두에게 같은 지시를 남깁니다 — 보내기 전에 확인해 주세요.';
   } else {
@@ -597,7 +597,7 @@ async function setStatus(id, status, btn) {
 function openUrl(id) {
   const e = findExt(id);
   if (!e) { toast('그 AI를 찾지 못했습니다.'); return; }
-  if (!e.url) { toast(`${e.name}은 아직 연결 주소가 없습니다. [설정]에서 넣어 주세요.`); view.editor = id; renderEditor(); return; }
+  if (!e.url) { toast(`‘${e.name}’에 아직 연결 주소가 없습니다. [설정]에서 넣어 주세요.`); view.editor = id; renderEditor(); return; }
   window.open(e.url, '_blank');
 }
 
