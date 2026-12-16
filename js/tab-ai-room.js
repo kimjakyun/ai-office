@@ -111,7 +111,6 @@ function mount() {
         <h3>방 안 지시</h3>
         <div class="desc" id="arTaskCnt">대기 → 진행중 → 완료 · 누르면 바로 상태가 바뀝니다</div>
       </div>
-      <button class="btn btn-sm btn-ghost right" id="arTaskMore" type="button">전체</button>
     </div>
     <div id="arTasks"><div class="tiny muted">불러오는 중…</div></div>
   </div>
@@ -382,14 +381,12 @@ function renderTasks() {
   const rows = d.tasks || [];
   const c = d.counts || {};
   const cnt = $('#arTaskCnt');
-  if (cnt) cnt.textContent = `대기 ${c.pending || 0} · 작업중 ${c.working || 0} · 완료 ${c.done || 0} · 전체 ${c.total || rows.length} · 누르면 상태가 바뀝니다`;
+  if (cnt) cnt.textContent = `대기 ${c.pending || 0} · 작업중 ${c.working || 0} · 완료 ${c.done || 0} · 전체 ${c.total || rows.length}`;
   if (!rows.length) {
     box.innerHTML = '<div class="tiny muted">아직 지시가 없습니다. 위에서 첫 지시를 남겨 보세요.</div>';
     return;
   }
   const limit = view.showAll ? 40 : 8;
-  const moreBtn = $('#arTaskMore');
-  if (moreBtn) moreBtn.textContent = view.showAll ? '접기' : '전체';
   const show = rows.slice(0, limit);
   box.innerHTML = show.map((t) => {
     const st = t.status || 'pending';
@@ -415,6 +412,9 @@ function renderTasks() {
     </div>`;
   }).join('') + (rows.length > limit
     ? `<button class="btn btn-sm btn-block mt10" type="button" id="arTaskMore">${rows.length - limit}건 더 보기</button>`
+    : '')
+   + (view.showAll && rows.length > 8
+    ? '<button class="btn btn-sm btn-block mt10" type="button" id="arTaskMore">접기</button>'
     : '');
 }
 
