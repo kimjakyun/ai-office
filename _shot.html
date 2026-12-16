@@ -14,8 +14,9 @@
 <iframe id="b" title="PC작업실 작업실"></iframe>
 <script>
   // 이 페이지는 폰 세로(390px) 화면 검수용 임시 페이지입니다. 검수 후 지웁니다.
-  document.getElementById('a').src = '/ai-office/pc/#airoom';
-  document.getElementById('b').src = '/ai-office/pc/#work';
+  const bust = '?v=' + Date.now();
+  document.getElementById('a').src = '/ai-office/pc/' + bust + '#airoom';
+  document.getElementById('b').src = '/ai-office/pc/' + bust + '#work';
 </script>
 </body>
 </html>
