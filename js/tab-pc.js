@@ -283,7 +283,7 @@ function mount() {
   </div>
 
   <p class="tiny muted" style="text-align:center;margin:14px 0 6px">
-    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.5.0<span id="pcAppVer"></span>
+    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.6.0<span id="pcAppVer"></span>
   </p>`
     .replace('{CFG_OPEN}', hasCfg() ? '' : ' open');
 }
