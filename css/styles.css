@@ -1279,7 +1279,7 @@ html[data-theme="dark"] .ar-hero-txt small { color: #b9c3de; }
 }
 .ar-who { flex: 1; min-width: 0; }
 .ar-who b { display: block; font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ar-meta { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
 
 .ar-st {
   flex: none; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 99px;
@@ -1294,7 +1294,7 @@ html[data-theme="dark"] .ar-hero-txt small { color: #b9c3de; }
 .ar-url { font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
 
 .ar-nums { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
-.ar-nums span { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--surface-3); border: 1px solid var(--line); border-radius: 99px; padding: 2px 7px; }
+.ar-nums span { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--surface-3); border: 1px solid var(--line); border-radius: 99px; padding: 2px 7px; white-space: nowrap; }
 
 .ar-sched { margin-top: 8px; }
 .ar-sched > summary {
