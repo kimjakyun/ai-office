@@ -15,7 +15,7 @@ const TICK = 20000;
 const view = {
   mounted: false, standalone: false, isActive: null,
   data: null, chat: null, error: '', busy: '', timer: null,
-  copies: null, selItem: '', sig: '', chatSig: ''
+  copies: null, selItem: '', sig: '', chatSig: '', tpl: [], tplLabel: ''
 };
 
 export function initHotdealTab({ standalone = false, isActive = null } = {}) {
@@ -88,6 +88,34 @@ function mount() {
     <div id="hdRooms"><div class="tiny muted">불러오는 중…</div></div>
   </div>
 
+  <div class="card" id="hdTplCard">
+    <div class="card-head">
+      <div class="ic">📣</div>
+      <div><h3>기본 템플릿 · 오늘의 오픈방 카드</h3><div class="desc">스하리(품앗이) 부탁 글 · 오픈채팅방 홍보글 · 신규 오픈 인사글 · 매일 오픈방 카드(상품+제휴 링크)</div></div>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">
+      <select id="hdTplRoom" style="max-width:200px"></select>
+      <button class="btn btn-sm btn-primary" type="button" data-hdtpl="sahari">🤝 스하리 품앗이 글</button>
+      <button class="btn btn-sm" type="button" data-hdtpl="openchat_promo">📣 오픈방 홍보글</button>
+      <button class="btn btn-sm" type="button" data-hdtpl="openchat_new">👋 신규 오픈 인사글</button>
+      <button class="btn btn-sm" type="button" id="hdDailyBtn">📅 오늘의 오픈방 카드</button>
+    </div>
+    <div id="hdTplOut"></div>
+    <div class="hr" style="margin:12px 0 8px"></div>
+    <h4 style="margin:0 0 6px">🤝 스하리·반하리 자동 품앗이 <span class="tiny muted">스하리한 사람 글에 하트·리포·반하리 답글 (홍보 링크 없음)</span></h4>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <select id="hdSeuHandle" style="max-width:210px">
+        <option value="yujamong.mall">@yujamong.mall (유자몽만물)</option>
+        <option value="youja087809">@youja087809 (명품실속상회)</option>
+        <option value="jakyun_kim">@jakyun_kim (반짝반짝홈케어)</option>
+      </select>
+      <button class="btn btn-sm" type="button" id="hdSeuPreview">👀 미리보기</button>
+      <button class="btn btn-sm btn-primary" type="button" id="hdSeuGo">🤝 자동으로 돌리기</button>
+    </div>
+    <div class="tiny muted mt6">스하리 글 검색·활동·내 글 반응에서 상대를 찾아 좋아요 + 리포스트 + 반하리 답글을 답니다. 건당 25초 간격 · 하루 20곳까지 · 같은 글 다시 안 함.</div>
+    <div id="hdSeuOut"></div>
+  </div>
+
   <details class="pc-sec" id="hdAddSec">
     <summary><span class="ic">➕</span>핫딜 상품 넣기 (노트북에 저장)</summary>
     <div class="pc-sec-body">
@@ -148,6 +176,13 @@ function bind() {
       const cop = e.target.closest('[data-hdcopies]');
       if (cop) { await copiesForItem(cop.dataset.hdcopies, cop); return; }
       if (e.target.closest('#hdAddGo')) { await addItem(); return; }
+      const tplBtn = e.target.closest('[data-hdtpl]');
+      if (tplBtn) { await loadTemplate(tplBtn.dataset.hdtpl, tplBtn); return; }
+      if (e.target.closest('#hdDailyBtn')) { await loadDailyCards(e.target.closest('#hdDailyBtn')); return; }
+      const tp = e.target.closest('[data-tplcopy]');
+      if (tp) { const b = view.tpl[Number(tp.dataset.tplcopy)]; if (b) await copyText(b.text || '', '복사했습니다 ✅'); return; }
+      if (e.target.closest('#hdSeuPreview')) { await runSeuhari(false, e.target.closest('#hdSeuPreview')); return; }
+      if (e.target.closest('#hdSeuGo')) { await runSeuhari(true, e.target.closest('#hdSeuGo')); return; }
     });
   }
   const ac = $('#aichatRoot');
@@ -200,6 +235,7 @@ function renderAll() {
   renderList();
   renderRooms();
   renderCopies();
+  renderTpl();
   renderChat();
 }
 
@@ -291,6 +327,57 @@ function renderRooms() {
     sel.innerHTML = rooms.map((r) => `<option value="${esc(r.id)}">${esc(r.name || r.id)}</option>`).join('');
     if (cur && rooms.some((r) => r.id === cur)) sel.value = cur;
   }
+  const tsel = $('#hdTplRoom');
+  if (tsel) {
+    const cur = tsel.value;
+    tsel.innerHTML = rooms.map((r) => `<option value="${esc(r.id)}">${esc(r.short || r.name || r.id)}</option>`).join('');
+    if (cur && rooms.some((r) => r.id === cur)) tsel.value = cur;
+  }
+}
+
+function renderTpl() {
+  const box = $('#hdTplOut');
+  if (!box) return;
+  if (!view.tpl.length) { box.innerHTML = '<div class="tiny muted" style="margin-top:8px">템플릿 버튼을 누르면 여기에 나옵니다 — 복사해서 스레드·오픈채팅방에 붙여넣으세요.</div>'; return; }
+  box.innerHTML = `<div class="small" style="margin-top:8px"><b>${esc(view.tplLabel)}</b></div>` + view.tpl.map((b, i) => `
+    <div class="hd-copybox">
+      <div class="row" style="justify-content:space-between"><b class="small">${esc(b.label)}</b>
+        <button class="btn btn-sm" type="button" data-tplcopy="${i}">복사</button></div>
+      <div class="hd-text">${esc(b.text)}</div>
+      ${b.note ? `<div class="tiny muted mt6">${esc(b.note)}</div>` : ''}
+    </div>`).join('');
+}
+
+async function loadTemplate(kind, btn) {
+  const room = $('#hdTplRoom')?.value || '';
+  setBusy(btn, '생성');
+  try {
+    const r = await call('/api/hotdeal/template', { method: 'POST', body: { kind, room_id: room }, timeout: 15000 });
+    view.tplLabel = `${r.label || kind} — ${(r.room || {}).channel || ''} @${(r.room || {}).threads_handle || '계정 없음'}`;
+    view.tpl = [{ label: '본문', text: r.text || '' }, { label: '첫 댓글', text: r.first_comment || '' }];
+    if (r.openchat_url) view.tpl.push({ label: '오픈채팅방 주소', text: r.openchat_url, note: r.warn || '' });
+    renderTpl();
+    await copyText(r.text || '', '템플릿 글을 복사했습니다 ✅');
+    const box = $('#hdTplOut'); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) { toast(errText(err), 3200); }
+  finally { setBusy(null); }
+}
+
+async function loadDailyCards(btn) {
+  setBusy(btn, '생성');
+  try {
+    const r = await call('/api/hotdeal/daily', { timeout: 15000 });
+    const cards = r.cards || [];
+    view.tplLabel = `📅 오늘의 오픈방 카드 ${cards.length}장 — ${r.note || ''}`;
+    view.tpl = cards.map((c) => ({
+      label: (c.openchat_name || c.room_name || '') + (c.openchat_url ? ' · ' + c.openchat_url : ''),
+      text: c.text || '', note: c.warn || ''
+    }));
+    renderTpl();
+    const box = $('#hdTplOut'); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(cards.length ? '오픈방 카드를 만들었습니다 — [복사]로 붙여넣으세요' : '상품을 먼저 넣어 주세요');
+  } catch (err) { toast(errText(err), 3200); }
+  finally { setBusy(null); }
 }
 
 function renderCopies() {
@@ -484,4 +571,41 @@ function setBusy(btn, label) {
       b.disabled = false;
     });
   }
+}
+
+
+/* ---------- 🤝 스하리·반하리 자동 품앗이 ---------- */
+async function runSeuhari(confirm, btn) {
+  const handle = $('#hdSeuHandle')?.value || '';
+  const box = $('#hdSeuOut');
+  if (!handle) { toast('스레드 계정을 골라 주세요'); return; }
+  if (confirm) {
+    if (view.seuArmed !== handle) {
+      view.seuArmed = handle;
+      toast('상대 글에 실제로 좋아요·리포스트·반하리 답글을 답니다. 한 번 더 누르면 시작합니다.');
+      if (btn) btn.textContent = '한 번 더 누르면 실제 실행';
+      setTimeout(() => { view.seuArmed = ''; if (btn) btn.textContent = '🤝 자동으로 돌리기'; }, 6000);
+      return;
+    }
+    view.seuArmed = '';
+    if (btn) btn.textContent = '🤝 자동으로 돌리기';
+  }
+  setBusy(btn, '스하리');
+  if (box) box.innerHTML = '<div class="tiny muted mt6">스레드에서 스하리 글을 찾는 중…</div>';
+  try {
+    const r = await call('/api/hotdeal/seuhari', { method: 'POST', body: { handle, confirm: !!confirm }, timeout: 15000 });
+    const job = await waitJob(r.job_id, (j) => { if (box) box.innerHTML = `<div class="tiny muted mt6">진행 중… (${j.status === 'queued' ? '대기' : '진행'})</div>`; }, { interval: 2500, limit: 90 }).catch(() => null);
+    const res = job?.result || {};
+    const rows = res.done || res.targets || [];
+    const head = res.preview ? `미리보기 — 찾은 글 ${res.found || 0} · 할 일 ${rows.length}곳 (오늘 이미 ${res.today_done || 0}곳)`
+      : (res.error ? ('실패: ' + (res.message || res.error)) : (res.note || '끝났습니다.'));
+    if (box) {
+      box.innerHTML = `<div class="small mt6"><b>${esc(head)}</b></div>` + (rows.length ? rows.map((x) => `
+        <div class="hd-item"><div class="tiny"><b>@${esc(x.author || '?')}</b> · ${esc(String(x.why || '글'))}</div>
+        ${x.url ? `<div class="tiny muted">${esc(x.url)}</div>` : ''}
+        <div class="tiny">${res.preview ? '예정' : ('좋아요 ' + esc(x.liked) + ' · 리포 ' + esc(x.reposted) + ' · 답글 ' + esc(x.replied))}</div></div>`).join('') : '');
+    }
+    toast(res.preview ? '미리보기를 만들었습니다' : (res.error ? ('실패 — ' + (res.message || res.error)) : '스하리·반하리 자동 품앗이 완료'), 3200);
+  } catch (err) { toast(errText(err), 3200); }
+  finally { setBusy(null); }
 }
