@@ -1,6 +1,6 @@
 /* PC작업실 서비스워커 — 화면 파일만 캐시합니다(노트북 응답·열쇠는 저장하지 않음).
    온라인일 때는 최신 파일을 먼저 받아 오고, 오프라인일 때만 캐시를 씁니다. */
-const VERSION = 'pc-1.6.0';
+const VERSION = 'pc-1.7.0';
 const CACHE = `pc-office-v${VERSION}`;
 const ASSETS = [
   './',
@@ -11,6 +11,7 @@ const ASSETS = [
   '../js/worker.js',
   '../js/tab-pc.js',
   '../js/tab-ai-room.js',
+  '../js/tab-hotdeal.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PC작업실">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="../css/styles.css?v=160e">
+<link rel="stylesheet" href="../css/styles.css?v=170a">
 <style>
   /* 홈 화면 앱 껍데기 — 아래 탭바가 없어서 여백만 조정합니다 */
   main.wrap { padding: 0 16px calc(34px + env(safe-area-inset-bottom, 0px)); }
@@ -24,8 +24,22 @@
   .pcapp-back { font-size: 11.5px; color: var(--muted); text-decoration: none; }
   #toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
   .pcapp-foot { text-align: center; font-size: 10.5px; color: var(--muted); padding: 6px 0 2px; }
-  /* 두 화면(작업실 · AI 방) 중 하나만 보입니다 */
-  #pcRoot[hidden], #aiRoomRoot[hidden] { display: none !important; }
+  /* 한 번에 한 화면(작업실 · 핫딜·오픈방 · AI 채팅 · AI 방)만 보입니다 */
+  #pcRoot[hidden], #aiRoomRoot[hidden], #hotdealRoot[hidden], #aichatRoot[hidden] { display: none !important; }
+  .hd-item { padding: 10px 0; border-bottom: 1px dashed var(--line, rgba(127,127,127,.25)); }
+  .hd-item:last-child { border-bottom: 0; }
+  .hd-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hd-copybox { margin-top: 10px; padding: 12px; border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 12px; background: var(--surface-2, rgba(127,127,127,.06)); }
+  .hd-text { margin-top: 6px; padding: 10px; border-radius: 10px; background: rgba(127,127,127,.08); white-space: pre-wrap; font-size: 13px; line-height: 1.5; word-break: break-word; }
+  .hd-chat { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 12px; background: rgba(127,127,127,.06); }
+  .hd-msg { padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  .hd-msg .who { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; }
+  .hd-msg.user { background: color-mix(in srgb, var(--accent, #3b82f6) 18%, transparent); align-self: flex-end; max-width: 92%; }
+  .hd-msg.ai { background: rgba(127,127,127,.12); align-self: flex-start; max-width: 96%; }
+  .hd-msg.result { background: color-mix(in srgb, #22c55e 12%, transparent); align-self: stretch; }
+  .hd-msg.result.bad { background: color-mix(in srgb, #e5484d 14%, transparent); }
+  .hd-plan { margin-top: 8px; padding: 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, #f59e0b 45%, transparent); background: color-mix(in srgb, #f59e0b 10%, transparent); font-size: 13px; }
+  .pc-hotdeal-root { margin-top: 12px; }
 </style>
 <script>
   /* 테마: 지난 번에 고른 값을 그대로 (처음이면 폰 설정을 따름) */
@@ -55,11 +69,15 @@
 
 <nav class="pcapp-tabs" aria-label="화면 고르기">
   <a class="pcapp-tab on" id="tabWork" href="#work">🖥️ 작업실</a>
+  <a class="pcapp-tab" id="tabHotdeal" href="#hotdeal">🔥 핫딜·오픈방</a>
+  <a class="pcapp-tab" id="tabChat" href="#aichat">💬 AI 채팅</a>
   <a class="pcapp-tab" id="tabRoom" href="#airoom">🏢 AI 방 <span class="n" id="tabRoomN" hidden>0</span></a>
 </nav>
 
 <main class="wrap">
   <div id="pcRoot"></div>
+  <div id="hotdealRoot" class="pc-hotdeal-root" hidden></div>
+  <div id="aichatRoot" class="pc-hotdeal-root" hidden></div>
   <div id="aiRoomRoot" hidden></div>
   <p class="pcapp-foot">연결 주소·열쇠는 이 기기 브라우저에만 저장됩니다 · 반짝반짝홈케어</p>
 </main>
@@ -67,8 +85,9 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-  import { capturePcLink, initPcTab, showPc } from '../js/tab-pc.js?v=160e';
-  import { initAiRoom, showAiRoom, hideAiRoom } from '../js/tab-ai-room.js?v=160e';
+  import { capturePcLink, initPcTab, showPc } from '../js/tab-pc.js?v=170a';
+  import { initAiRoom, showAiRoom, hideAiRoom } from '../js/tab-ai-room.js?v=170a';
+  import { initHotdealTab, showHotdeal, hideHotdeal } from '../js/tab-hotdeal.js?v=170a';
 
   const themeBtn = document.getElementById('themeBtn');
   function applyTheme() {
@@ -89,33 +108,48 @@
   capturePcLink();
   initPcTab({ standalone: true });
 
-  /* ---------- 화면 고르기: 🖥️ 작업실 / 🏢 AI 방 ---------- */
+  /* ---------- 화면 고르기: 🖥️ 작업실 / 🔥 핫딜·오픈방 / 💬 AI 채팅 / 🏢 AI 방 ---------- */
   let viewName = 'work';
   const tabWork = document.getElementById('tabWork');
+  const tabHotdeal = document.getElementById('tabHotdeal');
+  const tabChat = document.getElementById('tabChat');
   const tabRoom = document.getElementById('tabRoom');
   const tabRoomN = document.getElementById('tabRoomN');
+  const VIEW_BY_HASH = { '#airoom': 'room', '#hotdeal': 'hotdeal', '#aichat': 'aichat' };
 
   function setView(name, { keepHash = false } = {}) {
-    viewName = name === 'room' ? 'room' : 'work';
+    viewName = ['room', 'hotdeal', 'aichat'].includes(name) ? name : 'work';
     const room = viewName === 'room';
+    const hotdeal = viewName === 'hotdeal';
+    const chat = viewName === 'aichat';
     const work = document.getElementById('pcRoot');
     const area = document.getElementById('aiRoomRoot');
-    if (work) work.hidden = room;
+    const hdRoot = document.getElementById('hotdealRoot');
+    const acRoot = document.getElementById('aichatRoot');
+    if (work) work.hidden = room || hotdeal || chat;
     if (area) area.hidden = !room;
-    tabWork?.classList.toggle('on', !room);
+    if (hdRoot) hdRoot.hidden = !hotdeal;
+    if (acRoot) acRoot.hidden = !chat;
+    tabWork?.classList.toggle('on', viewName === 'work');
+    tabHotdeal?.classList.toggle('on', hotdeal);
+    tabChat?.classList.toggle('on', chat);
     tabRoom?.classList.toggle('on', room);
     if (!keepHash) {
-      try { history.replaceState(null, '', room ? '#airoom' : '#work'); } catch (e) {}
+      const h = room ? '#airoom' : hotdeal ? '#hotdeal' : chat ? '#aichat' : '#work';
+      try { history.replaceState(null, '', h); } catch (e) {}
     }
-    if (room) showAiRoom();
-    else { showPc(); hideAiRoom(); }
+    if (room) showAiRoom(); else hideAiRoom();
+    if (viewName === 'work') showPc();
+    if (hotdeal || chat) showHotdeal(); else hideHotdeal();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   tabWork?.addEventListener('click', (e) => { e.preventDefault(); setView('work'); });
+  tabHotdeal?.addEventListener('click', (e) => { e.preventDefault(); setView('hotdeal'); });
+  tabChat?.addEventListener('click', (e) => { e.preventDefault(); setView('aichat'); });
   tabRoom?.addEventListener('click', (e) => { e.preventDefault(); setView('room'); });
   window.addEventListener('hashchange', () => {
-    setView(location.hash === '#airoom' ? 'room' : 'work', { keepHash: true });
+    setView(VIEW_BY_HASH[location.hash] || 'work', { keepHash: true });
   });
   window.addEventListener('airoom:counts', (e) => {
     const d = (e && e.detail) || {};
@@ -126,7 +160,8 @@
   });
 
   initAiRoom({ standalone: true, isActive: () => viewName === 'room' });
-  setView(location.hash === '#airoom' ? 'room' : 'work', { keepHash: true });
+  initHotdealTab({ standalone: true, isActive: () => viewName === 'hotdeal' || viewName === 'aichat' });
+  setView(VIEW_BY_HASH[location.hash] || 'work', { keepHash: true });
 
   // 홈 화면 앱이 아닐 때만 '앱으로 깔기' 안내를 보여 줍니다
   const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;

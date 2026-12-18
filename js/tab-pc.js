@@ -3,8 +3,11 @@
 import { $, $$, esc, toast, copyText, relDate, fmtNum } from './ui.js';
 import {
   loadCfg, saveCfg, clearCfg, hasCfg, captureFromLocation, autoLink, call,
-  fetchState, fetchLogs, startJob, waitJob, jobOutcome, WorkerError, normUrl
+  fetchState, fetchLogs, startJob, waitJob, jobOutcome, WorkerError, normUrl,
+  connectWithCode, pairWithCode, autoReconnect, listRecent, forgetRecent,
+  nativeScanQr, nativeScanLan, hasNativeBridge, isLanUrl, probeUrl
 } from './worker.js';
+import { initHotdealTab, showHotdeal } from './tab-hotdeal.js';
 
 const TICK_IDLE = 20000;   // 평소 20초
 const TICK_BUSY = 5000;    // 작업 중 5초
@@ -34,10 +37,12 @@ export function initPcTab({ standalone = false } = {}) {
   mount();
   fillCfgInputs();
   bind();
+  renderRecent();
   view.mounted = true;
   if (hasCfg() && isActive()) refresh({ quiet: false });
   else renderAll();
   schedule();
+  if (!standalone) initHotdealTab({ standalone: false, isActive: isActive });
 }
 
 /* 이 화면이 지금 보이는 중인지 — 안 보이면 20초 새로고침을 멈춥니다 */
@@ -49,8 +54,10 @@ function isActive() {
 export function showPc() {
   if (!view.mounted) return;
   renderAll();
+  renderRecent();
   if (hasCfg()) refresh({ quiet: true });
   schedule();
+  showHotdeal();
 }
 
 /* ---------------- 뼈대 ---------------- */
@@ -78,6 +85,34 @@ function mount() {
   </div>
 
   <div class="notice" id="pcHelp" hidden></div>
+
+  <div class="card" id="pcQuick">
+    <div class="card-head">
+      <div class="ic">📱</div>
+      <div>
+        <h3>폰 ↔ 노트북 간편 연결</h3>
+        <div class="desc">긴 주소·열쇠를 따로 넣지 않아도 됩니다 — QR · 1줄 코드 · 같은 와이파이 자동 찾기</div>
+      </div>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <button class="btn btn-sm btn-primary" id="pcQrScan" type="button">📷 QR 스캔</button>
+      <button class="btn btn-sm" id="pcLanScan" type="button">📡 같은 와이파이 PC 찾기</button>
+      <button class="btn btn-sm" id="pcPasteToggle" type="button">📋 1줄 코드 붙여넣기</button>
+    </div>
+    <div id="pcPasteBox" hidden>
+      <div class="field" style="margin-top:8px"><label for="pcOneLine">1줄 연결코드 (노트북 화면 [📱 폰 연결] 창에서 복사)</label>
+        <input type="text" id="pcOneLine" placeholder="bjk1.eyJ2Ijox…" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+      <div class="row"><button class="btn btn-sm btn-primary" id="pcOneLineGo" type="button">이 코드로 연결</button></div>
+    </div>
+    <div id="pcPairBox" hidden>
+      <div class="field" style="margin-top:8px"><label for="pcPairCode">노트북 화면의 6자리 짝짓기 코드</label>
+        <input type="text" id="pcPairCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="off"></div>
+      <div class="row"><button class="btn btn-sm btn-primary" id="pcPairGo" type="button">코드로 연결</button></div>
+      <div class="hint mt6" id="pcPairHint">같은 와이파이로 찾은 노트북에 이 코드를 보내 열쇠를 받아옵니다.</div>
+    </div>
+    <div id="pcRecent" class="mt10"></div>
+    <div class="hint mt6" id="pcQuickHint"></div>
+  </div>
 
   <div class="card" id="pcActions">
     <div class="card-head">
@@ -282,8 +317,10 @@ function mount() {
     </div>
   </div>
 
+  ${view.standalone ? '' : '<div id="hotdealRoot"></div><div id="aichatRoot"></div>'}
+
   <p class="tiny muted" style="text-align:center;margin:14px 0 6px">
-    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.6.0<span id="pcAppVer"></span>
+    PC 작업실 원격 화면 · 연결 정보는 이 기기에만 저장 · 화면 v1.7.0<span id="pcAppVer"></span>
   </p>`
     .replace('{CFG_OPEN}', hasCfg() ? '' : ' open');
 }
@@ -311,6 +348,14 @@ function bind() {
       return;
     }
     if (e.target.closest('#pcMakeLink')) { await makeLink(); return; }
+    if (e.target.closest('#pcQrScan')) { await quickQr(); return; }
+    if (e.target.closest('#pcLanScan')) { await quickLan(); return; }
+    if (e.target.closest('#pcPasteToggle')) { const b = $('#pcPasteBox'); if (b) b.hidden = !b.hidden; return; }
+    if (e.target.closest('#pcOneLineGo')) { await quickCode($('#pcOneLine')?.value || ''); return; }
+    if (e.target.closest('#pcPairGo')) { await quickPair(); return; }
+    const rc = e.target.closest('[data-recent]');
+    if (rc) { await useRecent(Number(rc.dataset.recent)); return; }
+    if (e.target.closest('#pcRecentClear')) { forgetRecent(); renderRecent(); toast('최근 연결을 지웠습니다'); return; }
     const copyBtn = e.target.closest('[data-copytext]');
     if (copyBtn) { await copyText(copyBtn.dataset.copytext || '', '복사했습니다 ✅'); return; }
   });
@@ -319,6 +364,8 @@ function bind() {
     if (e.key !== 'Enter') return;
     if (e.target.id === 'pcVideoUrl') { e.preventDefault(); onAction('video', $('#pcVideoGo')); }
     if (e.target.id === 'pcBcKeyword') { e.preventDefault(); onAction('bc-search', null); }
+    if (e.target.id === 'pcOneLine') { e.preventDefault(); quickCode(e.target.value || ''); }
+    if (e.target.id === 'pcPairCode') { e.preventDefault(); quickPair(); }
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -395,6 +442,7 @@ async function refresh({ quiet = true } = {}) {
     view.state = data;
     view.online = true;
     view.error = '';
+    view.autoTried = false;
     view.lastAt = new Date().toISOString();
     const jobs = Array.isArray(data.jobs) ? data.jobs : [];
     if (!view.busy && jobs.some((j) => j.status === 'queued' || j.status === 'running')) {
@@ -406,6 +454,16 @@ async function refresh({ quiet = true } = {}) {
     view.online = false;
     view.error = errText(err);
     view.state = null;
+    // 주소가 바뀌었거나 다른 와이파이로 왔으면: 저장된 후보·같은 와이파이에서 자동 재연결 한 번
+    if (err && err.kind === 'offline' && !view.reconnecting && !view.autoTried) {
+      view.reconnecting = true;
+      try {
+        const hit = await autoReconnect({ timeout: 4000 });
+        if (hit) { view.autoTried = false; view.reconnecting = false; fillCfgInputs(); renderRecent(); return refresh({ quiet: true }); }
+      } catch (e) { /* 계속 아래 안내 */ }
+      view.autoTried = true;
+      view.reconnecting = false;
+    }
     renderAll();
     if (!quiet) toast(errText(err));
   }
@@ -440,6 +498,7 @@ async function pullLogs() {
 function renderAll() {
   if (!view.mounted) return;
   fillCfgInputs();
+  renderRecent();
   renderConn();
   renderFlags();
   renderGauges();
@@ -476,7 +535,8 @@ function renderConn() {
   const st = view.state || {};
   const login = st.login || {};
   const who = login.logged_in === true ? '네이버 로그인 유지' : login.logged_in === false ? '네이버 로그인 필요' : '로그인 미확인';
-  setConn(view.busy ? 'busy' : 'on', `노트북 연결됨 · v${esc(st.version || '?')}`, `${esc(who)} · 확인 ${relDate(view.lastAt)}`);
+  const via = isLanUrl(loadCfg().url) ? '같은 와이파이(LAN)' : '원격(터널)';
+  setConn(view.busy ? 'busy' : 'on', `노트북 연결됨 · v${esc(st.version || '?')}`, `${via} · ${esc(who)} · 확인 ${relDate(view.lastAt)}`);
   if (help) help.hidden = true;
 }
 
@@ -922,4 +982,115 @@ function showPlaceLast() {
   const r = place.result || {};
   out('#pcQuickOut', `<div class="notice mt10"><span>🏠</span><span><b>스마트플레이스 최근 실행</b><br>
     ${esc(place.at || '')} · ${r.ok === false ? '실패' : '완료'}${r.title ? `<br>${esc(r.title)}` : ''}${r.error ? `<br><span class="tiny">${esc(String(r.error).slice(0, 200))}</span>` : ''}</span></div>`);
+}
+
+
+/* ---------------- 📱 간편 연결 (QR · 1줄 코드 · 같은 와이파이 · 최근 연결) ---------------- */
+function qcNote(text, cls) {
+  const el = $('#pcQuickHint');
+  if (!el) return;
+  el.textContent = text || '';
+  el.style.color = cls === 'bad' ? '#e5484d' : (cls === 'good' ? '#22c55e' : '');
+}
+
+function renderRecent() {
+  const box = $('#pcRecent');
+  if (!box) return;
+  const rows = listRecent();
+  box.innerHTML = rows.length
+    ? '<div class="tiny muted">최근 연결 (눌러서 바로 연결)</div>' + rows.map((r, i) => {
+        const when = String(r.at || '').replace('T', ' ').slice(5, 16);
+        const via = isLanUrl(r.url) ? '같은 와이파이' : '원격(터널)';
+        const host = (() => { try { return new URL(r.url).host; } catch (e) { return r.url; } })();
+        return `<div><button class="btn btn-sm" type="button" data-recent="${i}" style="text-align:left;width:100%;margin-top:4px">
+            <b>${esc(r.name || host)}</b> <span class="tiny muted">· ${via} · ${when}</span></button></div>`;
+      }).join('') + '<div class="row mt6"><button class="btn btn-sm btn-ghost" id="pcRecentClear" type="button">최근 연결 지우기</button></div>'
+    : '<div class="tiny muted">아직 저장된 연결이 없습니다.</div>';
+  const hint = $('#pcQuickHint');
+  if (hint && !hint.textContent.trim()) {
+    hint.textContent = hasNativeBridge()
+      ? '앱(반짝반짝 PC작업실)입니다 — [📷 QR 스캔]으로 노트북 화면의 QR을 찍거나, 같은 와이파이면 [📡 PC 찾기] 뒤 6자리 코드를 넣으세요.'
+      : '브라우저에서는 [📋 1줄 코드 붙여넣기] 또는 아래 [주소·열쇠]를 쓰세요. 같은 와이파이 자동 찾기·QR 스캔은 폰 앱(반짝반짝 PC작업실)에서 바로 됩니다.';
+  }
+  const qrBtn = $('#pcQrScan'); if (qrBtn) qrBtn.hidden = !hasNativeBridge();
+}
+
+async function applyConnResult(res, how) {
+  view.autoTried = false;
+  fillCfgInputs(); renderRecent();
+  toast(`연결됐습니다 ✅ (${how || (isLanUrl(res.url) ? '같은 와이파이' : '원격')})`);
+  await refresh({ quiet: true });
+}
+
+async function quickCode(text) {
+  const raw = String(text || '').trim();
+  if (!raw) { toast('1줄 연결코드를 붙여넣어 주세요'); const b = $('#pcPasteBox'); if (b) b.hidden = false; return; }
+  qcNote('연결코드로 노트북을 찾는 중…');
+  try {
+    const res = await connectWithCode(raw);
+    qcNote('연결됐습니다.', 'good');
+    await applyConnResult(res, res.via === 'lan' ? '같은 와이파이' : '원격');
+  } catch (err) { qcNote(errText(err), 'bad'); toast(errText(err), 3200); }
+}
+
+async function quickQr() {
+  if (!hasNativeBridge()) { toast('QR 스캔은 폰 앱(반짝반짝 PC작업실)에서 됩니다'); return; }
+  qcNote('카메라로 노트북 화면의 QR을 비춰 주세요…');
+  const text = await nativeScanQr();
+  if (!text) { qcNote('QR 스캔을 취소했습니다.'); return; }
+  await quickCode(text);
+}
+
+async function quickLan() {
+  if (!hasNativeBridge()) {
+    qcNote('같은 와이파이 자동 찾기는 폰 앱에서 됩니다. 지금은 1줄 코드를 붙여넣어 주세요.', 'bad');
+    const b = $('#pcPasteBox'); if (b) b.hidden = false;
+    return;
+  }
+  qcNote('같은 와이파이에서 노트북을 찾는 중… (최대 15초)');
+  const hosts = await nativeScanLan();
+  if (!hosts.length) { qcNote('같은 와이파이에서 노트북을 찾지 못했습니다. 노트북 [시작하기.bat]이 켜져 있고 같은 와이파이인지 확인해 주세요.', 'bad'); return; }
+  const rows = listRecent(); const cfg = loadCfg();
+  const tokens = Array.from(new Set([cfg.token, ...rows.map((r) => r.token)].filter(Boolean)));
+  for (const t of tokens) {
+    for (const h of hosts) {
+      const st = await probeUrl(h, t, 5000);
+      if (st) { saveCfg(h, t, { lan: hosts, via: 'lan' }); await applyConnResult({ url: h }, '같은 와이파이'); return; }
+    }
+  }
+  view.lanHosts = hosts;
+  const box = $('#pcPairBox'); if (box) box.hidden = false;
+  const ph = $('#pcPairHint'); if (ph) ph.textContent = `노트북 ${hosts.length}대를 찾았습니다 — 노트북 화면의 6자리 코드를 넣어 주세요.`;
+  const inp = $('#pcPairCode'); if (inp) { inp.value = ''; inp.focus(); }
+  qcNote('노트북을 찾았습니다. 6자리 짝짓기 코드를 넣어 주세요.');
+}
+
+async function quickPair() {
+  const hosts = (view.lanHosts && view.lanHosts.length) ? view.lanHosts : [];
+  const code = ($('#pcPairCode')?.value || '').replace(/[^0-9]/g, '');
+  if (!hosts.length) { toast('먼저 [📡 같은 와이파이 PC 찾기]를 눌러 주세요'); return; }
+  if (code.length !== 6) { toast('6자리 코드를 넣어 주세요'); return; }
+  qcNote('짝짓기 코드를 확인하는 중…');
+  let lastErr = null;
+  for (const h of hosts) {
+    try {
+      const res = await pairWithCode(h, code);
+      const box = $('#pcPairBox'); if (box) box.hidden = true;
+      const inp = $('#pcPairCode'); if (inp) inp.value = '';
+      qcNote('짝짓기 완료 — 연결됐습니다.', 'good');
+      await applyConnResult(res, '같은 와이파이');
+      return;
+    } catch (e) { lastErr = e; }
+  }
+  qcNote(lastErr ? errText(lastErr) : '짝짓기에 실패했습니다.', 'bad');
+  toast(lastErr ? errText(lastErr) : '짝짓기 실패', 3200);
+}
+
+async function useRecent(i) {
+  const r = listRecent()[i];
+  if (!r) return;
+  qcNote('저장된 연결로 다시 연결하는 중…');
+  const st = await probeUrl(r.url, r.token, 6000);
+  if (st) { saveCfg(r.url, r.token, { lan: r.lan, name: r.name, via: isLanUrl(r.url) ? 'lan' : 'tunnel' }); await applyConnResult({ url: r.url }); return; }
+  qcNote('저장된 주소에 닿지 못했습니다 — 같은 와이파이면 [📡 PC 찾기]를 눌러 보세요.', 'bad');
 }
