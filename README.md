@@ -89,6 +89,7 @@ python3 -m http.server 8080
 |---|---|---|
 | AI 비서실 안 | <https://대전에어컨청소.kr/ai-office/#pc> | 하단 탭 `🖥️ PC작업` |
 | 폰 홈 화면 앱 | <https://대전에어컨청소.kr/ai-office/pc/> | 이름 `반짝반짝 PC작업실` · 주소창 없는 standalone · 위쪽 탭 `🖥️ 작업실` / `🏢 AI 방` |
+| 폰 앱 설치 파일(APK) | <https://대전에어컨청소.kr/ai-office/pc/banjjak-pc-v1.7.0.apk> | v1.7.0 (656,671B) — 폰 브라우저에서 누르면 바로 내려받아 설치 |
 
 ### 연결 (한 번만)
 

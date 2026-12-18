@@ -65,6 +65,8 @@ function mount() {
   const root = $('#pcRoot');
   if (!root || root.dataset.mounted === '1') return;
   root.dataset.mounted = '1';
+  // 폰 앱(APK) 설치 파일 — pc/index.html(홈 화면 앱)은 같은 폴더, AI 비서실(#pc)은 pc/ 아래에 있습니다.
+  const apkHref = view.standalone ? 'banjjak-pc-v1.7.0.apk' : 'pc/banjjak-pc-v1.7.0.apk';
   root.innerHTML = `
   <div class="pc-hero">
     <div class="pc-hero-top">
@@ -98,6 +100,9 @@ function mount() {
       <button class="btn btn-sm btn-primary" id="pcQrScan" type="button">📷 QR 스캔</button>
       <button class="btn btn-sm" id="pcLanScan" type="button">📡 같은 와이파이 PC 찾기</button>
       <button class="btn btn-sm" id="pcPasteToggle" type="button">📋 1줄 코드 붙여넣기</button>
+    </div>
+    <div class="row mt10" style="flex-wrap:wrap;gap:8px">
+      <a class="btn btn-sm" id="pcApkGet" href="${apkHref}" download="banjjak-pc-v1.7.0.apk" rel="noopener">📱 폰 앱 v1.7.0 받기 (APK)</a>
     </div>
     <div id="pcPasteBox" hidden>
       <div class="field" style="margin-top:8px"><label for="pcOneLine">1줄 연결코드 (노트북 화면 [📱 폰 연결] 창에서 복사)</label>
@@ -311,6 +316,7 @@ function mount() {
     <div class="md small">
       <h5>📲 홈 화면에 앱으로 깔기</h5>
       <ul>
+        <li><b>Android 설치 파일(APK)</b> — <a href="${apkHref}" download="banjjak-pc-v1.7.0.apk" rel="noopener">📱 폰 앱 v1.7.0 받기</a> 를 누르면 내려받아 바로 설치할 수 있습니다 (앱 v1.6.0이 깔려 있으면 덮어 설치 · 641KB).</li>
         <li><b>Android Chrome</b> — 오른쪽 위 <b>⋮</b> → <b>앱 설치</b>(또는 홈 화면에 추가). 아이콘 이름은 <b>PC작업실</b>.</li>
         <li><b>iPhone Safari</b> — 아래 <b>공유</b> → <b>홈 화면에 추가</b>.</li>
       </ul>

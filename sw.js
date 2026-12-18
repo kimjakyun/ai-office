@@ -78,6 +78,7 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (_) { return; }
   // 다른 출처(AI API, YouTube, 네이버 등)는 그대로 통과
   if (url.origin !== self.location.origin) return;
+  if (/\.apk$/i.test(url.pathname)) return;   // 앱 설치 파일(APK)은 서비스워커를 거치지 않고 바로 내려받기
 
   if (req.mode === 'navigate') {
     event.respondWith(networkFirst(req, './index.html'));

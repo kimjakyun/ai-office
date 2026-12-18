@@ -40,6 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   // 노트북(터널) 응답은 절대 가로채지 않습니다
+  if (/\.apk$/i.test(url.pathname)) return;          // 앱 설치 파일(APK)은 브라우저가 바로 내려받게 그대로 둡니다
 
   event.respondWith((async () => {
     try {
